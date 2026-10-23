@@ -1,0 +1,24 @@
+// Shown only for users in more than one organization.  Tags: SEC-AUTHZ (server validates choice)
+'use client'
+import { useRouter } from 'next/navigation'
+import { api } from '@/lib/client/api'
+
+export function OrgSwitcher({ current, options }: { current: string; options: { id: string; name: string }[] }) {
+  const router = useRouter()
+  if (options.length < 2) return <span className="font-medium">{options[0]?.name}</span>
+  return (
+    <label className="flex items-center gap-1">
+      <span className="sr-only">Organization</span>
+      <select
+        className="input min-h-8 py-1"
+        defaultValue={current}
+        onChange={async (e) => {
+          const r = await api('/api/org/select', 'POST', { organization_id: e.target.value })
+          if (r.ok) router.refresh()
+        }}
+      >
+        {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+      </select>
+    </label>
+  )
+}

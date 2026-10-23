@@ -1,0 +1,147 @@
+// Shared input contracts (client forms + API). The database re-validates
+// everything; these give fast, friendly feedback and reject junk early.
+// Tags: SEC-INPUT FR-003 FR-005 FR-007 FR-011 FR-013 (PRD §15 Input safety)
+import { z } from 'zod'
+import { PRIORITIES, ROLES, TASK_STATUSES } from '@/lib/types'
+
+export const uuid = z.uuid()
+export const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
+  .refine((v) => {
+    const d = new Date(`${v}T00:00:00Z`)
+    return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(v)
+  }, 'Invalid date')
+const text = (max: number) => z.string().trim().max(max)
+const httpsUrl = z.url({ protocol: /^https$/, error: 'Must be an https:// link' }).max(2000)
+const requestId = uuid.optional()
+
+export const taskFields = z.object({
+  title: z.string().trim().min(1, 'Title is required').max(200),
+  description: text(10000).default(''),
+  expected_output: text(4000).default(''),
+  acceptance_criteria: text(4000).default(''),
+  priority: z.enum(PRIORITIES).default('medium'),
+  planned_date: isoDate,
+  due_at: z.iso.datetime({ offset: true }).nullable().default(null),
+})
+
+export const createTaskSchema = taskFields.extend({
+  assignee_id: uuid.nullable().default(null),
+  request_id: requestId,
+})
+
+export const updateTaskSchema = taskFields.extend({ expected_version: z.number().int().positive() })
+
+export const assignSchema = z.object({ assignee_id: uuid, request_id: requestId })
+export const transitionSchema = z.object({ request_id: requestId })
+export const submitSchema = z.object({
+  note: text(5000).default(''),
+  deliverable_url: httpsUrl.nullable().default(null),
+  request_id: requestId,
+})
+export const approveSchema = z.object({ note: text(5000).default(''), request_id: requestId })
+export const requestChangesSchema = z.object({
+  feedback: z.string().trim().min(1, 'Feedback is required').max(5000),
+  request_id: requestId,
+})
+export const reopenSchema = z.object({
+  target: z.enum(['in_progress', 'changes_requested']),
+  reason: z.string().trim().min(1, 'A reason is required').max(2000),
+  request_id: requestId,
+})
+export const cancelSchema = z.object({
+  reason: z.string().trim().min(1, 'A reason is required').max(2000),
+  request_id: requestId,
+})
+export const carryForwardSchema = z.object({ new_date: isoDate, reason: text(2000).default('') })
+export const commentSchema = z
+  .object({
+    body: z.string().trim().min(1, 'Write something').max(5000),
+    kind: z.enum(['comment', 'progress', 'deliverable_link']).default('comment'),
+    url: httpsUrl.nullable().default(null),
+  })
+  .refine((v) => v.kind !== 'deliverable_link' || v.url, { message: 'A link is required', path: ['url'] })
+
+export const ALLOWED_ATTACHMENT_TYPES = [
+  'application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'text/plain', 'text/csv', 'application/zip',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+] as const
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+
+export const attachmentSchema = z.object({
+  storage_path: z
+    .string()
+    .max(512)
+    .regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/[^/]+$/, 'Invalid path')
+    .refine((p) => !p.includes('..'), 'Invalid path'),
+  filename: z.string().trim().min(1).max(255),
+  content_type: z.enum(ALLOWED_ATTACHMENT_TYPES),
+  size_bytes: z.number().int().positive().max(MAX_ATTACHMENT_BYTES),
+})
+
+/** Strip path separators/control chars so the object key is predictable. */
+export function safeFilename(name: string) {
+  const cleaned = name
+    .normalize('NFKC')
+    .replace(/[^\w.\- ]+/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^\.+/, '')
+  return (cleaned || 'file').slice(-120)
+}
+
+export const taskFilterSchema = z.object({
+  date: isoDate.optional(),
+  status: z.enum(TASK_STATUSES).optional(),
+  priority: z.enum(PRIORITIES).optional(),
+  assignee: uuid.optional(),
+  page: z.coerce.number().int().min(1).max(10000).default(1),
+  per_page: z.coerce.number().int().min(1).max(100).default(25),
+})
+
+export const closeReportSchema = z.object({
+  summary: text(10000).default(''),
+  blockers: text(10000).default(''),
+  notes: text(10000).default(''),
+  carry_forward: z.array(z.object({ task_id: uuid, date: isoDate })).max(500).default([]),
+})
+export const reopenReportSchema = z.object({ reason: z.string().trim().min(1, 'A reason is required').max(2000) })
+
+export const inviteSchema = z.object({
+  email: z.email().max(320).transform((e) => e.toLowerCase()),
+  role: z.enum(ROLES).default('member'),
+})
+export const memberUpdateSchema = z
+  .object({ role: z.enum(ROLES).optional(), status: z.enum(['active', 'deactivated']).optional() })
+  .refine((v) => v.role || v.status, 'Nothing to update')
+export const orgSettingsSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  timezone: z
+    .string()
+    .min(1)
+    .max(64)
+    .refine((tz) => {
+      try {
+        new Intl.DateTimeFormat('en-US', { timeZone: tz })
+        return true
+      } catch {
+        return false
+      }
+    }, 'Unknown timezone'),
+})
+export const profileSchema = z.object({ full_name: text(120), notify_email: z.boolean().optional() })
+export const paginationSchema = z.object({
+  page: z.coerce.number().int().min(1).max(10000).default(1),
+  per_page: z.coerce.number().int().min(1).max(100).default(30),
+})
+
+/** Only allow same-site relative paths for post-login redirects (open-redirect guard). */
+export function safeNextPath(next: string | null | undefined) {
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\') || /[\r\n\t]/.test(next)) {
+    return '/'
+  }
+  return next
+}

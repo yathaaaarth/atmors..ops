@@ -1,0 +1,45 @@
+/* Tags: UX-A11Y UX-RESPONSIVE (PRD §8 UX, §16 Accessibility) */
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0f1b2d;
+  --color-ink-soft: #475569;
+  --color-line: #dbe2ea;
+  --color-surface: #ffffff;
+  --color-canvas: #f4f6f9;
+  --color-brand: #1f6f6b;
+  --color-brand-strong: #17524f;
+  --color-info: #1d4ed8;
+  --color-warn: #a15c00;
+  --color-danger: #b42318;
+  --color-success: #157347;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html { color-scheme: light; }
+body { background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); }
+
+/* Visible focus for keyboard users everywhere. */
+:focus-visible { outline: 3px solid var(--color-brand); outline-offset: 2px; }
+
+@layer components {
+  .card { @apply rounded-xl border border-line bg-surface p-4 sm:p-5; }
+  .btn, .btn-primary, .btn-secondary, .btn-danger, .btn-ghost {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-transparent px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary { @apply bg-brand text-white hover:bg-brand-strong; }
+  .btn-secondary { @apply border-line bg-surface text-ink hover:bg-canvas; }
+  .btn-danger { @apply bg-danger text-white hover:opacity-90; }
+  .btn-ghost { @apply text-ink-soft hover:bg-canvas; }
+  .input { @apply block w-full min-h-10 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-slate-400 focus:border-brand; }
+  .label { @apply mb-1 block text-sm font-medium text-ink; }
+  .hint { @apply mt-1 text-xs text-ink-soft; }
+  .field-error { @apply mt-1 text-xs font-medium text-danger; }
+  .h1 { @apply text-2xl font-semibold tracking-tight; }
+  .h2 { @apply text-lg font-semibold; }
+  .muted { @apply text-sm text-ink-soft; }
+  .table { @apply w-full border-collapse text-left text-sm; }
+  .table th { @apply border-b border-line px-3 py-2 text-xs font-semibold uppercase tracking-wide text-ink-soft; }
+  .table td { @apply border-b border-line px-3 py-2 align-top; }
+  .link { @apply font-medium text-brand underline-offset-2 hover:underline; }
+}
