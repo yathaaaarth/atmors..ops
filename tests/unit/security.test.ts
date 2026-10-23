@@ -20,6 +20,15 @@ describe('CSRF origin check', () => {
     expect(isSameOrigin(null, 'same-origin', app)).toBe(true)
   })
   it('rejects garbage', () => expect(isSameOrigin('null', null, app)).toBe(false))
+  it('accepts the host the request was sent to even if APP_URL differs', () => {
+    expect(isSameOrigin('https://atmorsops-seven.vercel.app', 'same-origin', 'https://atmors-ops.vercel.app', 'atmorsops-seven.vercel.app')).toBe(true)
+    expect(isSameOrigin('https://atmorsops-seven.vercel.app', 'same-origin', 'not a url', 'atmorsops-seven.vercel.app')).toBe(true)
+  })
+  it('still rejects a foreign origin when only the host matches', () => {
+    expect(isSameOrigin('https://evil.example', 'cross-site', app, 'ops.example.com')).toBe(false)
+    expect(isSameOrigin('https://evil.example', null, app, 'ops.example.com')).toBe(false)
+    expect(isSameOrigin('https://ops.example.com.evil.io', null, app, 'ops.example.com')).toBe(false)
+  })
 })
 
 describe('open-redirect guard', () => {

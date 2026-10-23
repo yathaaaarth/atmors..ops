@@ -5,7 +5,8 @@ import { isSameOrigin } from '@/lib/api/origin'
 import { serverEnv } from '@/lib/server-env'
 
 export async function POST(req: NextRequest) {
-  if (!isSameOrigin(req.headers.get('origin'), req.headers.get('sec-fetch-site'), serverEnv().APP_URL)) {
+  const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host')
+  if (!isSameOrigin(req.headers.get('origin'), req.headers.get('sec-fetch-site'), serverEnv().APP_URL, host)) {
     return new NextResponse('Forbidden', { status: 403 })
   }
   const supabase = await createClient()

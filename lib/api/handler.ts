@@ -34,7 +34,8 @@ export function route<P extends Record<string, string>, S extends z.ZodType | un
   return async (req: NextRequest, context: { params: Promise<P> }) => {
     try {
       if (MUTATING.has(req.method)) {
-        if (!isSameOrigin(req.headers.get('origin'), req.headers.get('sec-fetch-site'), serverEnv().APP_URL)) {
+        const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host')
+        if (!isSameOrigin(req.headers.get('origin'), req.headers.get('sec-fetch-site'), serverEnv().APP_URL, host)) {
           throw new ApiError(403, 'forbidden', 'Cross-site request rejected.')
         }
         if (!(req.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) {
