@@ -71,7 +71,7 @@ export function NotificationPopups({ userId }: { userId: string }) {
     const supabase = getBrowserClient()
     const channel = supabase
       .channel(`popups-${userId}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${userId}` }, (msg) => {
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${userId}` }, (msg: { new: unknown }) => {
         const row = msg.new as Row
         if (!row?.id || seen.current.has(row.id)) return
         seen.current.add(row.id)
