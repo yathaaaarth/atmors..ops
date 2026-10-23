@@ -4,7 +4,7 @@ import { isSameOrigin } from '@/lib/api/origin'
 import { fromDbError } from '@/lib/api/errors'
 import { rateLimit } from '@/lib/api/rate-limit'
 import { csvCell, toCsv } from '@/lib/reports/csv'
-import { attachmentSchema, commentSchema, inviteSchema, safeFilename, safeNextPath, submitSchema, createTaskSchema, isoDate } from '@/lib/validation/schemas'
+import { attachmentSchema, commentSchema, inviteSchema, passwordSchema, safeFilename, safeNextPath, submitSchema, createTaskSchema, isoDate } from '@/lib/validation/schemas'
 
 describe('CSRF origin check', () => {
   const app = 'https://ops.example.com'
@@ -78,6 +78,12 @@ describe('input validation', () => {
     expect(safeFilename('')).toBe('file')
   })
   it('normalizes invite emails', () => expect(inviteSchema.parse({ email: 'A@B.CO' }).email).toBe('a@b.co'))
+  it('password policy rejects weak passwords and accepts a passphrase', () => {
+    for (const bad of ['short1', 'aaaaaaaaaaaa', 'password1234', ' leading-space-pass', 'x'.repeat(73)]) {
+      expect(passwordSchema.safeParse(bad).success).toBe(false)
+    }
+    expect(passwordSchema.safeParse('river-lamp-orbit-73').success).toBe(true)
+  })
 })
 
 describe('error mapping never leaks internals', () => {

@@ -13,7 +13,8 @@ export function AcceptInvitation({ id }: { id: string }) {
         onClick={async () => {
           setBusy(true)
           const r = await api(`/api/invitations/${id}/accept`)
-          if (r.ok) window.location.assign('/')
+          // Straight to "set a password" so future sign-ins need no email.
+          if (r.ok) window.location.assign('/settings?welcome=1#password')
           else { setError(r.message); setBusy(false) }
         }}
       >

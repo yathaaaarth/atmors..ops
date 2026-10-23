@@ -1,18 +1,25 @@
-// Organization (admin) + personal settings.  Tags: RPT-TZ §8 Settings §13 preferences
+// Organization (admin) + personal settings, including password sign-in.
+// Tags: RPT-TZ §8 Settings §13 preferences SEC-AUTHN
 import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
 import { PageHeader } from '@/components/ui/states'
 import { OrgSettingsForm, ProfileForm } from './forms'
+import { PasswordForm } from './password-form'
 
 export const metadata: Metadata = { title: 'Settings' }
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const ctx = await requireContext()
+  const welcome = (await searchParams).welcome === '1'
   const zones = Intl.supportedValuesOf('timeZone')
   return (
     <>
       <PageHeader title="Settings" />
       <div className="grid gap-6 lg:grid-cols-2">
+        <section id="password" className={`card ${welcome ? 'border-brand ring-2 ring-brand/30' : ''}`} aria-labelledby="pw-h">
+          <h2 id="pw-h" className="h2 mb-3">Password</h2>
+          <PasswordForm email={ctx.email} highlight={welcome} />
+        </section>
         <section className="card" aria-labelledby="me-h">
           <h2 id="me-h" className="h2 mb-3">Your profile</h2>
           <ProfileForm fullName={ctx.profile.full_name} email={ctx.email} notifyEmail={ctx.profile.notify_email} />

@@ -11,7 +11,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <main id="main" className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4">
       <h1 className="h1 mb-1">Ops Tracker</h1>
-      <p className="muted mb-6">Sign in with your work email. We&apos;ll send you a one-time link.</p>
+      <p className="muted mb-6">Sign in with your work email and password, or get a one-time link by email.</p>
       <LoginForm next={safeNextPath(sp.next)} linkError={sp.error === 'link'} />
     </main>
   )
