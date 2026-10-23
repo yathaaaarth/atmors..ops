@@ -14,12 +14,20 @@ export const POST = route({ body: inviteSchema, limit: 20 }, async ({ body, supa
     await supabase.rpc('invite_member', { p_organization_id: ctx.organization.id, p_email: body.email, p_role: body.role }),
   )
   let emailSent = false
-  if (serverEnv().SUPABASE_SERVICE_ROLE_KEY) {
+  let emailIssue: 'not_configured' | 'already_registered' | 'send_failed' | null = null
+  if (!serverEnv().SUPABASE_SERVICE_ROLE_KEY) {
+    emailIssue = 'not_configured'
+    console.error('[invite] SUPABASE_SERVICE_ROLE_KEY is not set; invitation email not sent')
+  } else {
     const { error } = await createAdminClient().auth.admin.inviteUserByEmail(body.email, {
       redirectTo: `${serverEnv().APP_URL}/auth/callback?next=/onboarding`,
     })
-    // "Already registered" is fine: that person signs in normally and accepts in-app.
     emailSent = !error
+    if (error) {
+      // "Already registered" is fine: that person signs in normally and accepts in-app.
+      emailIssue = /already|registered|exists/i.test(error.message) ? 'already_registered' : 'send_failed'
+      console.error('[invite] invitation email failed:', error.status, error.code, error.message)
+    }
   }
-  return { invitation, email_sent: emailSent }
+  return { invitation, email_sent: emailSent, email_issue: emailIssue }
 })
