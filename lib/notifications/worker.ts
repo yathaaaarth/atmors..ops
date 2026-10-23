@@ -18,11 +18,16 @@ type Claimed = {
   task_id: string | null
 }
 
+// Look-ahead must cover the gap between cron runs. Vercel Hobby allows one
+// run per day (vercel.json: 03:30 UTC = 09:00 IST), so remind 24h ahead; on a
+// 5-minute schedule set REMINDER_WINDOW_MINUTES=120.
+const REMINDER_WINDOW_MINUTES = Number(process.env.REMINDER_WINDOW_MINUTES) || 24 * 60
+
 export async function runNotificationJobs() {
   const env = serverEnv()
   const admin = createAdminClient()
 
-  const reminders = await admin.rpc('enqueue_deadline_reminders', { p_window_minutes: 120 })
+  const reminders = await admin.rpc('enqueue_deadline_reminders', { p_window_minutes: REMINDER_WINDOW_MINUTES })
   if (reminders.error) throw new Error(`enqueue_deadline_reminders failed: ${reminders.error.code}`)
 
   // Without a configured provider, leave deliveries queued (they are durable).
