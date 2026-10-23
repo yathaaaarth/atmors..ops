@@ -11,7 +11,11 @@ const schema = z.object({
   NOTIFICATION_WEBHOOK_SECRET: z.string().min(16).optional(),
 })
 
-const blankToUndefined = (v: string | undefined) => (v && v.trim() !== '' ? v : undefined)
+// Trim whitespace/newlines and one pair of wrapping quotes — common copy-paste damage.
+const blankToUndefined = (v: string | undefined) => {
+  const s = (v ?? '').trim().replace(/^(['"])(.*)\1$/s, '$2').trim()
+  return s !== '' ? s : undefined
+}
 
 let cached: z.infer<typeof schema> | undefined
 
