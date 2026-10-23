@@ -138,6 +138,18 @@ export const paginationSchema = z.object({
   per_page: z.coerce.number().int().min(1).max(100).default(30),
 })
 
+/**
+ * Password policy (enforced again by Supabase Auth's own minimum length).
+ * 10+ chars; 72 max because bcrypt ignores bytes beyond 72.   Tags: SEC-AUTHN
+ */
+export const passwordSchema = z
+  .string()
+  .min(10, 'Use at least 10 characters')
+  .max(72, 'Use at most 72 characters')
+  .refine((p) => p.trim().length === p.length, 'Remove spaces at the start or end')
+  .refine((p) => new Set(p).size >= 5, 'Too repetitive — use a mix of characters')
+  .refine((p) => !/^(password|qwerty|letmein|welcome|admin|atmors)/i.test(p), 'Too easy to guess')
+
 /** Only allow same-site relative paths for post-login redirects (open-redirect guard). */
 export function safeNextPath(next: string | null | undefined) {
   if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\') || /[\r\n\t]/.test(next)) {

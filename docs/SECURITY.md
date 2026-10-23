@@ -44,7 +44,10 @@ These mirror `supabase/config.toml` and are **not** applied by migrations:
 2. Auth → URL configuration: Site URL = your HTTPS domain; redirect allow-list = `https://<domain>/auth/callback`, `https://<domain>/auth/confirm`.
 3. Auth → Email templates (Magic link, Invite): use
    `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/` (invite: `type=invite`).
-4. Auth → enable leaked-password protection & MFA for admins if you add passwords later.
+4. Auth → Providers → Email: set **Minimum password length = 10** (matches the app's policy) and,
+   if your plan offers it, enable **leaked-password protection**. Passwords are optional per user
+   (set in Settings after accepting an invite); one-time email links remain available as the
+   fallback / "forgot password" path. Passwords are hashed and verified by Supabase Auth only.
 5. API → exposed schemas: `public` only.
 6. Storage → confirm bucket `task-attachments` is **private**.
 7. Rotate the service-role key if it was ever pasted anywhere outside the hosting provider's secret store.

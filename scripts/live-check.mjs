@@ -27,7 +27,8 @@ const get = (path, init = {}) => fetch(base + path, { redirect: 'manual', ...ini
 await check('login page loads (200)', async () => {
   const r = await get('/login')
   assert(r.status === 200, `status ${r.status}`)
-  assert((await r.text()).includes('Send sign-in link'), 'login form missing')
+  const html = await r.text()
+  assert(html.includes('type="password"') && html.includes('Email me a sign-in link instead'), 'login form missing')
 })
 
 // ---- security headers ----------------------------------------------------
