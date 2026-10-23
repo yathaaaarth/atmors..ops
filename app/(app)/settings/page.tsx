@@ -5,6 +5,7 @@ import { requireContext } from '@/lib/auth/context'
 import { PageHeader } from '@/components/ui/states'
 import { OrgSettingsForm, ProfileForm } from './forms'
 import { PasswordForm } from './password-form'
+import { DesktopNotificationSetting } from '@/components/layout/notification-popups'
 
 export const metadata: Metadata = { title: 'Settings' }
 
@@ -19,6 +20,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <section id="password" className={`card ${welcome ? 'border-brand ring-2 ring-brand/30' : ''}`} aria-labelledby="pw-h">
           <h2 id="pw-h" className="h2 mb-3">Password</h2>
           <PasswordForm email={ctx.email} highlight={welcome} />
+        </section>
+        <section className="card" aria-labelledby="pop-h">
+          <h2 id="pop-h" className="h2 mb-3">Pop-up notifications</h2>
+          <p className="muted mb-3">In-app pop-ups always appear while Atmors Ops is open. Desktop pop-ups also alert you when the tab is in the background.</p>
+          <DesktopNotificationSetting />
         </section>
         <section className="card" aria-labelledby="me-h">
           <h2 id="me-h" className="h2 mb-3">Your profile</h2>

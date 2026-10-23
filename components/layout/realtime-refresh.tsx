@@ -20,8 +20,7 @@ export function RealtimeRefresh({ organizationId, userId }: { organizationId: st
     const channel = supabase
       .channel(`org-${organizationId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks', filter: `organization_id=eq.${organizationId}` }, refresh)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${userId}` }, refresh)
-      .subscribe()
+      .subscribe() // notification inserts are handled (and refreshed) by NotificationPopups
     return () => {
       if (timer.current) clearTimeout(timer.current)
       void supabase.removeChannel(channel)
