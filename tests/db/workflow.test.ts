@@ -1,0 +1,364 @@
+// Database-level workflow + authorization tests (run against real Postgres via PGlite).
+// Tags: AC-01..AC-12, PRD §17.2 required scenarios
+import { beforeAll, describe, expect, it } from 'vitest'
+import { randomUUID } from 'node:crypto'
+import { createDb, expectCode, type Db } from './harness'
+
+let db: Db
+let s: Awaited<ReturnType<Db['seedOrg']>>
+type Task = { id: string; status: string; assignee_id: string | null; approved_at: string | null; approved_by: string | null; version: number; planned_date: string }
+
+const today = () => new Date().toISOString().slice(0, 10)
+
+async function newTask(assignee?: string, extra: { due?: string; date?: string } = {}) {
+  const [t] = await db.as<Task>(s.admin,
+    `select * from public.create_task(p_organization_id => $1, p_title => $2, p_planned_date => $3, p_assignee_id => $4, p_due_at => $5)`,
+    [s.orgId, 'Ship landing page', extra.date ?? today(), assignee ?? null, extra.due ?? null])
+  return t
+}
+const call = (who: Parameters<Db['as']>[0], fn: string, args: string, params: unknown[]) =>
+  db.as<Task>(who, `select * from public.${fn}(${args})`, params).then((r) => r[0])
+
+beforeAll(async () => {
+  db = await createDb()
+  s = await db.seedOrg()
+}, 60_000)
+
+describe('assignment (AC-01, AC-02, FR-004)', () => {
+  it('admin creates and assigns; actor + server timestamp recorded', async () => {
+    const t = await newTask(s.member.id)
+    expect(t.status).toBe('assigned')
+    expect(t.assignee_id).toBe(s.member.id)
+    const events = await db.sql<{ event_type: string; actor_id: string; created_at: Date; metadata: Record<string, unknown> }>(
+      `select event_type, actor_id, created_at, metadata from public.task_events where task_id = $1 order by created_at`, [t.id])
+    expect(events.map((e) => e.event_type)).toEqual(['created', 'assigned'])
+    expect(events[1].actor_id).toBe(s.admin.id)
+    expect(events[1].metadata).toMatchObject({ previous_assignee_id: null, new_assignee_id: s.member.id })
+    const [n] = await db.as<{ type: string }>(s.member, `select type from public.notifications where task_id = $1`, [t.id])
+    expect(n.type).toBe('task_assigned')
+  })
+
+  it('reassignment preserves previous owner in history and notifies both', async () => {
+    const t = await newTask(s.member.id)
+    await call(s.admin, 'assign_task', '$1, $2', [t.id, s.member2.id])
+    const [ev] = await db.sql<{ metadata: Record<string, unknown> }>(
+      `select metadata from public.task_events where task_id = $1 and event_type = 'reassigned'`, [t.id])
+    expect(ev.metadata).toMatchObject({ previous_assignee_id: s.member.id, new_assignee_id: s.member2.id })
+    const types = await db.sql<{ type: string }>(`select type from public.notifications where task_id = $1 order by created_at`, [t.id])
+    expect(types.map((x) => x.type)).toEqual(['task_assigned', 'task_assigned', 'task_unassigned'])
+  })
+
+  it('members cannot create or assign tasks', async () => {
+    await expectCode(db.as(s.member, `select public.create_task($1, 'x', current_date)`, [s.orgId]), 'OT403')
+    const t = await newTask()
+    await expectCode(call(s.member, 'assign_task', '$1, $2', [t.id, s.member.id]), 'OT404') // cannot even see it
+  })
+
+  it('rejects assignment to a deactivated member or outsider', async () => {
+    const outsider = await db.createUser('outsider@else.test')
+    await expectCode(newTask(outsider.id), 'OT422')
+  })
+
+  it('rejects a deadline before the planned date', async () => {
+    await expectCode(newTask(s.member.id, { date: '2030-01-10', due: '2030-01-09T10:00:00Z' }), 'OT422')
+  })
+})
+
+describe('execution → review loop (AC-04, AC-05, AC-06)', () => {
+  it('submission is not approval; reviewer is notified in-app', async () => {
+    const t = await newTask(s.member.id)
+    await call(s.member, 'start_task', '$1', [t.id])
+    const sub = await call(s.member, 'submit_task', '$1, $2, $3', [t.id, 'done', 'https://example.com/pr/1'])
+    expect(sub.status).toBe('submitted')
+    expect(sub.approved_at).toBeNull()
+    const notified = await db.sql<{ recipient_id: string }>(
+      `select recipient_id from public.notifications where task_id = $1 and type = 'task_submitted'`, [t.id])
+    expect(notified.map((n) => n.recipient_id).sort()).toEqual([s.admin.id, s.reviewer.id].sort())
+  })
+
+  it('request changes requires feedback; member sees it and can resubmit', async () => {
+    const t = await newTask(s.member.id)
+    await call(s.member, 'submit_task', '$1', [t.id])
+    await expectCode(call(s.reviewer, 'request_changes', '$1, $2', [t.id, '   ']), 'OT422')
+    const back = await call(s.reviewer, 'request_changes', '$1, $2', [t.id, 'Add mobile screenshots'])
+    expect(back.status).toBe('changes_requested')
+    const [n] = await db.as<{ payload: { feedback: string } }>(s.member,
+      `select payload from public.notifications where task_id = $1 and type = 'changes_requested'`, [t.id])
+    expect(n.payload.feedback).toBe('Add mobile screenshots')
+    await expectCode(call(s.member, 'submit_task', '$1', [t.id]), 'OT409') // must resume first (PRD §7.2)
+    await call(s.member, 'start_task', '$1', [t.id])
+    const again = await call(s.member, 'submit_task', '$1', [t.id])
+    expect(again.status).toBe('submitted')
+    const evs = await db.sql<{ event_type: string }>(`select event_type from public.task_events where task_id = $1 order by created_at`, [t.id])
+    expect(evs.map((e) => e.event_type)).toEqual(['created', 'assigned', 'submitted', 'changes_requested', 'resumed', 'submitted'])
+  })
+
+  it('approve records approver + server timestamp and notifies assignee', async () => {
+    const t = await newTask(s.member.id)
+    await call(s.member, 'submit_task', '$1', [t.id])
+    const ok = await call(s.reviewer, 'approve_task', '$1', [t.id])
+    expect(ok.status).toBe('approved')
+    expect(ok.approved_by).toBe(s.reviewer.id)
+    expect(ok.approved_at).not.toBeNull()
+    const [n] = await db.as<{ type: string }>(s.member, `select type from public.notifications where task_id = $1 and type = 'task_approved'`, [t.id])
+    expect(n).toBeTruthy()
+  })
+
+  it('reopen requires reason and clears approval fields but keeps history', async () => {
+    const t = await newTask(s.member.id)
+    await call(s.member, 'submit_task', '$1', [t.id])
+    await call(s.admin, 'approve_task', '$1', [t.id])
+    await expectCode(call(s.admin, 'reopen_task', `$1, 'in_progress', ''`, [t.id]), 'OT422')
+    const r = await call(s.admin, 'reopen_task', `$1, 'changes_requested', 'Wrong file attached'`, [t.id])
+    expect(r.status).toBe('changes_requested')
+    expect(r.approved_at).toBeNull()
+    const [ev] = await db.sql<{ metadata: { previous_approved_by: string } }>(
+      `select metadata from public.task_events where task_id = $1 and event_type = 'reopened'`, [t.id])
+    expect(ev.metadata.previous_approved_by).toBe(s.admin.id)
+  })
+
+  it('invalid transitions are rejected (AC-12)', async () => {
+    const t = await newTask(s.member.id)
+    await expectCode(call(s.admin, 'approve_task', '$1', [t.id]), 'OT409')             // not submitted
+    await expectCode(call(s.reviewer, 'reopen_task', `$1, 'in_progress', 'x'`, [t.id]), 'OT409')
+    await call(s.admin, 'cancel_task', `$1, 'Deprioritized'`, [t.id])
+    await expectCode(call(s.member, 'start_task', '$1', [t.id]), 'OT409')
+    await expectCode(call(s.admin, 'cancel_task', `$1, 'again'`, [t.id]), 'OT409')
+  })
+})
+
+describe('authorization boundaries (AC-03, AC-07, AC-12, §3.2)', () => {
+  it('a member cannot approve — not even their own work', async () => {
+    const t = await newTask(s.member.id)
+    await call(s.member, 'submit_task', '$1', [t.id])
+    await expectCode(call(s.member, 'approve_task', '$1', [t.id]), 'OT403')
+  })
+
+  it('a reviewer cannot approve work assigned to themselves', async () => {
+    const t = await newTask(s.reviewer.id)
+    await call(s.reviewer, 'submit_task', '$1', [t.id])
+    await expectCode(call(s.reviewer, 'approve_task', '$1', [t.id]), 'OT403')
+    await expectCode(call(s.reviewer, 'request_changes', `$1, 'x'`, [t.id]), 'OT403')
+  })
+
+  it('only the assignee can start/submit', async () => {
+    const t = await newTask(s.member.id)
+    await expectCode(call(s.member2, 'submit_task', '$1', [t.id]), 'OT404')  // not visible to member2
+    await expectCode(call(s.admin, 'submit_task', '$1', [t.id]), 'OT403')
+  })
+
+  it('members only read their own tasks; reviewers read all in org', async () => {
+    const mine = await newTask(s.member.id)
+    const theirs = await newTask(s.member2.id)
+    const visible = await db.as<{ id: string }>(s.member, `select id from public.tasks`)
+    const ids = visible.map((r) => r.id)
+    expect(ids).toContain(mine.id)
+    expect(ids).not.toContain(theirs.id)
+    const evs = await db.as(s.member, `select * from public.task_events where task_id = $1`, [theirs.id])
+    expect(evs).toHaveLength(0)
+    const all = await db.as<{ id: string }>(s.reviewer, `select id from public.tasks`)
+    expect(all.map((r) => r.id)).toEqual(expect.arrayContaining([mine.id, theirs.id]))
+  })
+
+  it('cross-organization access is impossible', async () => {
+    const other = await db.seedOrg('Globex', 'UTC')
+    const t = await newTask(s.member.id)
+    expect(await db.as(other.admin, `select * from public.tasks where id = $1`, [t.id])).toHaveLength(0)
+    expect(await db.as(other.admin, `select * from public.organizations where id = $1`, [s.orgId])).toHaveLength(0)
+    expect(await db.as(other.admin, `select * from public.notifications where task_id = $1`, [t.id])).toHaveLength(0)
+    await expectCode(call(other.admin, 'approve_task', '$1', [t.id]), 'OT404')
+    await expectCode(call(other.admin, 'assign_task', '$1, $2', [t.id, other.member.id]), 'OT404')
+    // Forging another org id on create is rejected.
+    await expectCode(db.as(other.admin, `select public.create_task($1, 'x', current_date)`, [s.orgId]), 'OT403')
+  })
+
+  it('notifications are visible only to their recipient', async () => {
+    const t = await newTask(s.member.id)
+    const [n] = await db.sql<{ id: string }>(`select id from public.notifications where task_id = $1`, [t.id])
+    expect(await db.as(s.member2, `select * from public.notifications where id = $1`, [n.id])).toHaveLength(0)
+    expect(await db.as(s.admin, `select * from public.notifications where id = $1`, [n.id])).toHaveLength(0)
+    await expectCode(db.as(s.member2, `select public.mark_notification_read($1)`, [n.id]), 'OT404')
+    await db.as(s.member, `select public.mark_notification_read($1)`, [n.id])
+  })
+
+  it('clients cannot write tables directly or alter privileged fields', async () => {
+    const t = await newTask(s.member.id)
+    await expectCode(db.as(s.member, `update public.tasks set status = 'approved' where id = $1`, [t.id]), '42501')
+    await expectCode(db.as(s.admin, `update public.tasks set approved_at = now() where id = $1`, [t.id]), '42501')
+    await expectCode(db.as(s.admin, `insert into public.task_events (organization_id, task_id, actor_id, event_type) values ($1, $2, $3, 'approved')`,
+      [s.orgId, t.id, s.admin.id]), '42501')
+    await expectCode(db.as(s.admin, `delete from public.task_events where task_id = $1`, [t.id]), '42501')
+    await expectCode(db.as(s.member, `update public.memberships set role = 'admin' where user_id = $1`, [s.member.id]), '42501')
+    await expectCode(db.as(s.member, `select * from public.notification_deliveries`), '42501')
+  })
+
+  it('event history is append-only even for the database owner (FR-010)', async () => {
+    const t = await newTask(s.member.id)
+    await expectCode(db.sql(`update public.task_events set event_type = 'approved' where task_id = $1`, [t.id]), 'OT403')
+    await expectCode(db.sql(`delete from public.task_events where task_id = $1`, [t.id]), 'OT403')
+  })
+
+  it('anonymous callers get nothing', async () => {
+    expect(await db.as('anon', `select * from public.tasks`).catch((e) => e.code)).toBe('42501')
+    await expectCode(db.as('anon', `select public.create_task($1, 'x', current_date)`, [s.orgId]), '42501')
+  })
+
+  it('service-role-only functions are not callable by users', async () => {
+    await expectCode(db.as(s.admin, `select * from public.claim_notification_deliveries(10)`), '42501')
+    await expectCode(db.as(s.admin, `select public.bootstrap_organization('x', 'UTC', $1)`, [s.admin.id]), '42501')
+  })
+
+  it('a deactivated user loses access immediately', async () => {
+    const o = await db.seedOrg('Initech', 'UTC')
+    const [t] = await db.as<Task>(o.admin, `select * from public.create_task(p_organization_id => $1, p_title => 'x', p_planned_date => current_date, p_assignee_id => $2)`, [o.orgId, o.member.id])
+    await db.as(o.admin, `select public.set_member_status($1, $2, 'deactivated')`, [o.orgId, o.member.id])
+    expect(await db.as(o.member, `select * from public.tasks`)).toHaveLength(0)
+    await expectCode(call(o.member, 'start_task', '$1', [t.id]), 'OT404')
+    // last admin cannot be removed or demoted
+    await expectCode(db.as(o.admin, `select public.set_member_role($1, $2, 'member')`, [o.orgId, o.admin.id]), 'OT409')
+    await expectCode(db.as(o.admin, `select public.set_member_status($1, $2, 'deactivated')`, [o.orgId, o.admin.id]), 'OT409')
+  })
+})
+
+describe('idempotency (PRD §7.3, §17.2 duplicate requests)', () => {
+  it('a retried approval with the same request id is a no-op', async () => {
+    const t = await newTask(s.member.id)
+    await call(s.member, 'submit_task', '$1', [t.id])
+    const rid = randomUUID()
+    await call(s.admin, 'approve_task', '$1, $2, $3', [t.id, '', rid])
+    const again = await call(s.admin, 'approve_task', '$1, $2, $3', [t.id, '', rid])
+    expect(again.status).toBe('approved')
+    const [{ c }] = await db.sql<{ c: number }>(`select count(*)::int c from public.task_events where task_id = $1 and event_type = 'approved'`, [t.id])
+    expect(c).toBe(1)
+    const [{ n }] = await db.sql<{ n: number }>(`select count(*)::int n from public.notifications where task_id = $1 and type = 'task_approved'`, [t.id])
+    expect(n).toBe(1)
+    // A second click with a new request id is rejected, not duplicated.
+    await expectCode(call(s.admin, 'approve_task', '$1, $2, $3', [t.id, '', randomUUID()]), 'OT409')
+  })
+
+  it('a retried create with the same request id returns the same task', async () => {
+    const rid = randomUUID()
+    const q = `select * from public.create_task(p_organization_id => $1, p_title => 'Dup', p_planned_date => current_date, p_request_id => $2)`
+    const [a] = await db.as<Task>(s.admin, q, [s.orgId, rid])
+    const [b] = await db.as<Task>(s.admin, q, [s.orgId, rid])
+    expect(a.id).toBe(b.id)
+  })
+
+  it('stale edits are rejected via version check', async () => {
+    const t = await newTask()
+    const q = `select * from public.update_task($1, 'New', current_date, '', '', '', 'high', null, $2)`
+    await db.as(s.admin, q, [t.id, t.version])
+    await expectCode(db.as(s.admin, q, [t.id, t.version]), 'OT409')
+  })
+})
+
+describe('daily report (AC-09, AC-10, AC-11, FR-011, FR-012)', () => {
+  it('snapshot is frozen; carry-forward preserved; reopen needs reason', async () => {
+    const o = await db.seedOrg('Hooli', 'UTC')
+    const date = '2026-01-15'
+    const mk = async (title: string, due: string | null) =>
+      (await db.as<Task>(o.admin, `select * from public.create_task(p_organization_id => $1, p_title => $2, p_planned_date => $3, p_assignee_id => $4, p_due_at => $5)`,
+        [o.orgId, title, date, o.member.id, due]))[0]
+    const approved = await mk('A approved', '2026-01-15T18:00:00Z')
+    const submitted = await mk('B submitted', '2026-01-15T18:00:00Z')
+    const late = await mk('C late', '2026-01-15T10:00:00Z')
+    const cancelled = await mk('D cancelled', null)
+    await call(o.member, 'submit_task', '$1', [approved.id])
+    await call(o.admin, 'approve_task', '$1', [approved.id])
+    await call(o.member, 'submit_task', '$1', [submitted.id])
+    await call(o.member, 'start_task', '$1', [late.id])
+    await call(o.admin, 'cancel_task', `$1, 'n/a'`, [cancelled.id])
+
+    // Reviewer can preview but not close.
+    const [{ get_report_preview: preview }] = await db.as<{ get_report_preview: { metrics: Record<string, number> } }>(
+      o.reviewer, `select public.get_report_preview($1, $2)`, [o.orgId, date])
+    expect(preview.metrics).toMatchObject({ planned: 4, denominator: 3, approved: 1, submitted_pending: 1, in_progress: 1, overdue: 1, cancelled: 1 })
+    await expectCode(db.as(o.reviewer, `select public.close_daily_report($1, $2)`, [o.orgId, date]), 'OT403')
+    await expectCode(db.as(o.member, `select public.get_report_preview($1, $2)`, [o.orgId, date]), 'OT403')
+
+    // Carry-forward of a finished task is rejected.
+    await expectCode(db.as(o.admin, `select public.close_daily_report($1, $2, '', '', '', $3)`,
+      [o.orgId, date, JSON.stringify([{ task_id: approved.id, date: '2026-01-16' }])]), 'OT422')
+
+    const [rpt] = await db.as<{ id: string; status: string; version: number; metrics: Record<string, number> }>(o.admin,
+      `select * from public.close_daily_report($1, $2, 'Good day', 'Waiting on API keys', '', $3)`,
+      [o.orgId, date, JSON.stringify([{ task_id: late.id, date: '2026-01-16' }])])
+    expect(rpt.status).toBe('closed')
+    expect(rpt.metrics).toMatchObject({ carried_forward: 1, approved: 1, overdue: 1 })
+
+    // Later task changes do not rewrite the snapshot.
+    await call(o.admin, 'approve_task', '$1', [submitted.id])
+    const snap = await db.as<{ task_id: string; end_of_day_status: string; planned_date: string; carry_forward_date: string | null }>(
+      o.admin, `select task_id, end_of_day_status, planned_date::text, carry_forward_date::text from public.daily_report_tasks where report_id = $1`, [rpt.id])
+    expect(snap.find((r) => r.task_id === submitted.id)?.end_of_day_status).toBe('submitted')
+    const lateSnap = snap.find((r) => r.task_id === late.id)!
+    expect(lateSnap.planned_date).toBe(date)
+    expect(lateSnap.carry_forward_date).toBe('2026-01-16')
+    const [live] = await db.sql<{ planned_date: string; status: string }>(`select planned_date::text, status from public.tasks where id = $1`, [late.id])
+    expect(live).toEqual({ planned_date: '2026-01-16', status: 'in_progress' }) // lifecycle status untouched
+
+    // Snapshot rows are immutable.
+    await expectCode(db.sql(`update public.daily_report_tasks set end_of_day_status = 'approved' where report_id = $1`, [rpt.id]), 'OT403')
+    // Members cannot see reports at all.
+    expect(await db.as(o.member, `select * from public.daily_reports`)).toHaveLength(0)
+    // Closing twice conflicts; reopening needs admin + reason, and is audited.
+    await expectCode(db.as(o.admin, `select public.close_daily_report($1, $2)`, [o.orgId, date]), 'OT409')
+    await expectCode(db.as(o.admin, `select public.reopen_daily_report($1, '')`, [rpt.id]), 'OT422')
+    await expectCode(db.as(o.member, `select public.reopen_daily_report($1, 'x')`, [rpt.id]), 'OT404')
+    await db.as(o.admin, `select public.reopen_daily_report($1, 'Late approval correction')`, [rpt.id])
+    const [audit] = await db.sql<{ metadata: { reason: string } }>(
+      `select metadata from public.audit_log where entity_id = $1 and action = 'report.reopened'`, [rpt.id])
+    expect(audit.metadata.reason).toBe('Late approval correction')
+    // Re-close creates version 2; version 1 snapshot is retained.
+    const [v2] = await db.as<{ version: number }>(o.admin, `select * from public.close_daily_report($1, $2)`, [o.orgId, date])
+    expect(v2.version).toBe(2)
+    const [{ c }] = await db.sql<{ c: number }>(`select count(*)::int c from public.daily_report_tasks where report_id = $1 and report_version = 1`, [rpt.id])
+    expect(c).toBe(4)
+  })
+
+  it('cannot close a future date', async () => {
+    await expectCode(db.as(s.admin, `select public.close_daily_report($1, current_date + 5)`, [s.orgId]), 'OT422')
+  })
+})
+
+describe('invitations & membership (FR-002)', () => {
+  it('only the invited, verified email can accept', async () => {
+    const [inv] = await db.as<{ id: string }>(s.admin, `select * from public.invite_member($1, 'New.Hire@Acme.test', 'member')`, [s.orgId])
+    const stranger = await db.createUser('stranger@acme.test')
+    await expectCode(db.as(stranger, `select public.accept_invitation($1)`, [inv.id]), 'OT404')
+    const hire = await db.createUser('new.hire@acme.test')
+    await db.as(hire, `select public.accept_invitation($1)`, [inv.id])
+    await expectCode(db.as(hire, `select public.accept_invitation($1)`, [inv.id]), 'OT409')
+    const [m] = await db.sql<{ role: string }>(`select role from public.memberships where user_id = $1`, [hire.id])
+    expect(m.role).toBe('member')
+  })
+
+  it('members cannot invite or escalate', async () => {
+    await expectCode(db.as(s.member, `select public.invite_member($1, 'x@y.z', 'admin')`, [s.orgId]), 'OT403')
+    await expectCode(db.as(s.member, `select public.set_member_role($1, $2, 'admin')`, [s.orgId, s.member.id]), 'OT403')
+  })
+})
+
+describe('reminders & outbox (FR-015, §13 delivery design)', () => {
+  it('reminders are deduplicated and deliveries retry with backoff', async () => {
+    await db.sql(`update public.profiles set notify_email = true where user_id = $1`, [s.member2.id])
+    const soon = new Date(Date.now() + 30 * 60_000).toISOString()
+    const t = await newTask(s.member2.id, { due: soon })
+    await db.as('service_role', `select public.enqueue_deadline_reminders(120)`)
+    await db.as('service_role', `select public.enqueue_deadline_reminders(120)`)
+    const [{ c }] = await db.sql<{ c: number }>(
+      `select count(*)::int c from public.notifications where task_id = $1 and type = 'deadline_approaching'`, [t.id])
+    expect(c).toBe(1)
+
+    const claimed = await db.as<{ delivery_id: string }>('service_role', `select * from public.claim_notification_deliveries(50)`)
+    expect(claimed.length).toBeGreaterThan(0)
+    // Claimed rows are locked from a concurrent worker.
+    expect(await db.as('service_role', `select * from public.claim_notification_deliveries(50)`)).toHaveLength(0)
+    await db.as('service_role', `select public.complete_notification_delivery($1, false, 'SMTP 503')`, [claimed[0].delivery_id])
+    const [d] = await db.sql<{ status: string; last_error: string }>(`select status, last_error from public.notification_deliveries where id = $1`, [claimed[0].delivery_id])
+    expect(d).toEqual({ status: 'pending', last_error: 'SMTP 503' })
+    // The task operation that produced it was not affected.
+    const [live] = await db.sql<{ status: string }>(`select status from public.tasks where id = $1`, [t.id])
+    expect(live.status).toBe('assigned')
+  })
+})

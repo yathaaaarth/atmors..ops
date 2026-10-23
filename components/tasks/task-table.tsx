@@ -1,0 +1,62 @@
+// Responsive task list: table on desktop, cards on phones.  Tags: FR-013 UX-RESPONSIVE
+import Link from 'next/link'
+import { StatusBadge, PriorityBadge, OverdueBadge } from '@/components/ui/status-badge'
+import { formatDateTime, isOverdue } from '@/lib/dates'
+import type { Task } from '@/lib/types'
+
+type Row = Pick<Task, 'id' | 'title' | 'status' | 'priority' | 'planned_date' | 'due_at' | 'assignee_id'>
+
+export function TaskTable({ tasks, names, timeZone, hint }: { tasks: Row[]; names: Map<string, string>; timeZone: string; hint?: (t: Row) => string | null }) {
+  const now = new Date()
+  return (
+    <>
+      <ul className="space-y-2 md:hidden">
+        {tasks.map((t) => (
+          <li key={t.id} className="card p-3">
+            <Link href={`/tasks/${t.id}`} className="link block text-base">{t.title}</Link>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <StatusBadge status={t.status} />
+              <PriorityBadge priority={t.priority} />
+              {isOverdue(t, now) && <OverdueBadge />}
+            </div>
+            <p className="muted mt-2">
+              {t.assignee_id ? names.get(t.assignee_id) ?? 'Member' : 'Unassigned'} · Due {formatDateTime(t.due_at, timeZone)}
+            </p>
+            {hint?.(t) && <p className="mt-1 text-sm font-medium text-brand">→ {hint(t)}</p>}
+          </li>
+        ))}
+      </ul>
+      <div className="card hidden overflow-x-auto p-0 md:block">
+        <table className="table">
+          <thead>
+            <tr>
+              <th scope="col">Task</th>
+              <th scope="col">Status</th>
+              <th scope="col">Priority</th>
+              <th scope="col">Owner</th>
+              <th scope="col">Planned</th>
+              <th scope="col">Deadline</th>
+            </tr>
+          </thead>
+          <tbody>
+            {tasks.map((t) => (
+              <tr key={t.id}>
+                <td>
+                  <Link href={`/tasks/${t.id}`} className="link">{t.title}</Link>
+                  {hint?.(t) && <div className="text-xs font-medium text-brand">→ {hint(t)}</div>}
+                </td>
+                <td>
+                  <div className="flex flex-wrap gap-1"><StatusBadge status={t.status} />{isOverdue(t, now) && <OverdueBadge />}</div>
+                </td>
+                <td><PriorityBadge priority={t.priority} /></td>
+                <td>{t.assignee_id ? names.get(t.assignee_id) ?? 'Member' : <span className="text-ink-soft">Unassigned</span>}</td>
+                <td className="whitespace-nowrap">{t.planned_date}</td>
+                <td className="whitespace-nowrap">{formatDateTime(t.due_at, timeZone)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )
+}

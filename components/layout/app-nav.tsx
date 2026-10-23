@@ -1,0 +1,54 @@
+// Primary navigation; items shown per role (convenience only — every page and
+// API re-checks access server-side).  Tags: UX-RESPONSIVE §8 IA
+'use client'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import type { Role } from '@/lib/types'
+
+const ITEMS: { href: string; label: string; roles: Role[] }[] = [
+  { href: '/dashboard', label: 'Dashboard', roles: ['admin', 'reviewer'] },
+  { href: '/my-work', label: 'My work', roles: ['admin', 'reviewer', 'member'] },
+  { href: '/tasks', label: 'Tasks', roles: ['admin', 'reviewer', 'member'] },
+  { href: '/approvals', label: 'Approvals', roles: ['admin', 'reviewer'] },
+  { href: '/reports', label: 'Reports', roles: ['admin', 'reviewer'] },
+  { href: '/team', label: 'Team', roles: ['admin', 'reviewer', 'member'] },
+  { href: '/settings', label: 'Settings', roles: ['admin', 'reviewer', 'member'] },
+]
+
+export function AppNav({ role, unread, pendingReviews }: { role: Role; unread: number; pendingReviews: number }) {
+  const path = usePathname()
+  return (
+    <nav aria-label="Main" className="-mx-1 flex gap-1 overflow-x-auto pb-1">
+      {ITEMS.filter((i) => i.roles.includes(role)).map((i) => {
+        const active = path === i.href || path.startsWith(`${i.href}/`)
+        return (
+          <Link
+            key={i.href}
+            href={i.href}
+            aria-current={active ? 'page' : undefined}
+            className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium ${active ? 'bg-brand text-white' : 'text-ink-soft hover:bg-canvas'}`}
+          >
+            {i.label}
+            {i.href === '/approvals' && pendingReviews > 0 && (
+              <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-xs text-amber-900">
+                {pendingReviews}<span className="sr-only"> pending</span>
+              </span>
+            )}
+          </Link>
+        )
+      })}
+      <Link
+        href="/notifications"
+        aria-current={path === '/notifications' ? 'page' : undefined}
+        className={`ml-auto whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium ${path === '/notifications' ? 'bg-brand text-white' : 'text-ink-soft hover:bg-canvas'}`}
+      >
+        <span aria-hidden="true">🔔</span> Notifications
+        {unread > 0 && (
+          <span className="ml-1.5 rounded-full bg-danger px-1.5 text-xs text-white">
+            {unread}<span className="sr-only"> unread</span>
+          </span>
+        )}
+      </Link>
+    </nav>
+  )
+}
