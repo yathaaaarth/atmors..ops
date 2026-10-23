@@ -16,7 +16,11 @@ export function InviteForm() {
     const form = e.currentTarget
     const fd = new FormData(form)
     setBusy(true)
-    const r = await api<{ email_sent: boolean; email_issue: 'not_configured' | 'bad_key' | 'already_registered' | 'send_failed' | null }>(
+    const r = await api<{
+      email_sent: boolean
+      email_issue: 'not_configured' | 'bad_key' | 'already_registered' | 'send_failed' | null
+      diagnostics?: { configured_key: string; supabase_error: string | null }
+    }>(
       '/api/team/invitations', 'POST', { email: fd.get('email'), role: fd.get('role') })
     setBusy(false)
     if (!r.ok) return setMsg({ tone: 'error', text: r.details?.[0]?.message ?? r.message })
@@ -27,7 +31,9 @@ export function InviteForm() {
       bad_key: 'Invitation recorded, but NO email was sent: the server’s SUPABASE_SERVICE_ROLE_KEY is wrong (Supabase refused it). In Vercel, paste the service_role / secret key from Supabase → Project Settings → API Keys, redeploy, then revoke and re-invite.',
       send_failed: 'Invitation recorded, but the email could not be sent. Check Supabase → Logs → Auth and your SMTP settings, then revoke and re-invite.',
     }[r.data.email_sent ? 'sent' : r.data.email_issue ?? 'send_failed']
-    setMsg({ tone: r.data.email_sent || r.data.email_issue === 'already_registered' ? 'success' : 'error', text })
+    const d = r.data.diagnostics
+    const detail = d ? ` [Server has: ${d.configured_key}${d.supabase_error ? ` · Supabase said: ${d.supabase_error}` : ''}]` : ''
+    setMsg({ tone: r.data.email_sent || r.data.email_issue === 'already_registered' ? 'success' : 'error', text: text + detail })
     form.reset()
     router.refresh()
   }

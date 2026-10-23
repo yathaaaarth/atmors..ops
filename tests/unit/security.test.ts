@@ -4,6 +4,7 @@ import { isSameOrigin } from '@/lib/api/origin'
 import { fromDbError } from '@/lib/api/errors'
 import { rateLimit } from '@/lib/api/rate-limit'
 import { csvCell, toCsv } from '@/lib/reports/csv'
+import { describeSupabaseKey } from '@/lib/supabase/key-info'
 import { attachmentSchema, commentSchema, inviteSchema, passwordSchema, safeFilename, safeNextPath, submitSchema, createTaskSchema, isoDate } from '@/lib/validation/schemas'
 
 describe('CSRF origin check', () => {
@@ -111,6 +112,24 @@ describe('CSV export (FR-016)', () => {
     expect(csvCell('line1\nline2')).toBe('"line1\nline2"')
     expect(csvCell(null)).toBe('')
     expect(toCsv(['a', 'b'], [[1, 'x,y']])).toBe('a,b\r\n1,"x,y"\r\n')
+  })
+})
+
+describe('Supabase key diagnostics never reveal the key', () => {
+  const jwt = (role: string) => `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ role })).toString('base64url')}.c2lnbmF0dXJl`
+  it('identifies the key kind', () => {
+    expect(describeSupabaseKey(jwt('service_role'))).toBe('service_role key')
+    expect(describeSupabaseKey(jwt('anon'))).toMatch(/^ANON key/)
+    expect(describeSupabaseKey('sb_secret_abc123')).toMatch(/^secret key/)
+    expect(describeSupabaseKey('sb_publishable_abc123')).toMatch(/^PUBLISHABLE/)
+    expect(describeSupabaseKey(undefined)).toBe('missing')
+  })
+  it('output never contains the key material', () => {
+    for (const k of [jwt('anon'), 'sb_secret_SUPERSECRETVALUE', 'garbage-key-value-123']) {
+      const out = describeSupabaseKey(k)
+      expect(out).not.toContain('SUPERSECRETVALUE')
+      expect(out).not.toContain(k)
+    }
   })
 })
 

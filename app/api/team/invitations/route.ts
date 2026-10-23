@@ -7,6 +7,7 @@ import { apiContext } from '@/lib/api/context'
 import { inviteSchema } from '@/lib/validation/schemas'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { serverEnv } from '@/lib/server-env'
+import { describeSupabaseKey } from '@/lib/supabase/key-info'
 
 export const POST = route({ body: inviteSchema, limit: 20 }, async ({ body, supabase }) => {
   const ctx = await apiContext(['admin'])
@@ -15,6 +16,7 @@ export const POST = route({ body: inviteSchema, limit: 20 }, async ({ body, supa
   )
   let emailSent = false
   let emailIssue: 'not_configured' | 'bad_key' | 'already_registered' | 'send_failed' | null = null
+  let lastError: string | null = null
   if (!serverEnv().SUPABASE_SERVICE_ROLE_KEY) {
     emailIssue = 'not_configured'
     console.error('[invite] SUPABASE_SERVICE_ROLE_KEY is not set; invitation email not sent')
@@ -24,6 +26,7 @@ export const POST = route({ body: inviteSchema, limit: 20 }, async ({ body, supa
     })
     emailSent = !error
     if (error) {
+      lastError = `${error.status ?? '?'} ${error.code ?? ''}`.trim()
       // "Already registered" is fine: that person signs in normally and accepts in-app.
       emailIssue = /already|registered|exists/i.test(error.message)
         ? 'already_registered'
@@ -33,5 +36,9 @@ export const POST = route({ body: inviteSchema, limit: 20 }, async ({ body, supa
       console.error('[invite] invitation email failed:', error.status, error.code, error.message)
     }
   }
-  return { invitation, email_sent: emailSent, email_issue: emailIssue }
+  // Admin-only diagnostics: key KIND (never the key) + Supabase's status/code.
+  const diagnostics = emailIssue && emailIssue !== 'already_registered'
+    ? { configured_key: describeSupabaseKey(serverEnv().SUPABASE_SERVICE_ROLE_KEY), supabase_error: lastError }
+    : undefined
+  return { invitation, email_sent: emailSent, email_issue: emailIssue, diagnostics }
 })
