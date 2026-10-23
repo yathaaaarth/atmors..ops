@@ -19,6 +19,8 @@ function buildCsp(nonce: string) {
     `img-src 'self' blob: data:`,
     `font-src 'self'`,
     `connect-src 'self' ${supabase} ${supabaseWs}`,
+    `worker-src 'self'`, // public/sw.js (notification clicks); 'strict-dynamic' would otherwise block it
+    `manifest-src 'self'`,
     `object-src 'none'`,
     `base-uri 'self'`,
     `form-action 'self'`,
@@ -75,7 +77,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      source: '/((?!_next/static|_next/image|favicon.ico|robots.txt).*)',
+      source: '/((?!_next/static|_next/image|favicon.ico|robots.txt|sw.js|icon.svg).*)',
       missing: [
         { type: 'header', key: 'next-router-prefetch' },
         { type: 'header', key: 'purpose', value: 'prefetch' },

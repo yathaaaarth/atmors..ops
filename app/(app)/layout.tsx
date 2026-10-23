@@ -5,6 +5,7 @@ import { requireContext, isReviewer } from '@/lib/auth/context'
 import { createClient } from '@/lib/supabase/server'
 import { AppNav } from '@/components/layout/app-nav'
 import { RealtimeRefresh } from '@/components/layout/realtime-refresh'
+import { NotificationPopups } from '@/components/layout/notification-popups'
 import { OrgSwitcher } from '@/components/layout/org-switcher'
 
 export const dynamic = 'force-dynamic'
@@ -40,6 +41,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </header>
       <main id="main">{children}</main>
       <RealtimeRefresh organizationId={ctx.organization.id} userId={ctx.userId} />
+      <NotificationPopups userId={ctx.userId} />
     </div>
   )
 }
