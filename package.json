@@ -20,7 +20,9 @@
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
     "db:push": "supabase db push",
-    "bootstrap": "node --env-file=.env.local scripts/bootstrap.mjs"
+    "bootstrap": "node --env-file=.env.local scripts/bootstrap.mjs",
+    "check:live": "node scripts/live-check.mjs https://atmorsops-seven.vercel.app",
+    "check:live-db": "node scripts/live-db-check.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "5.9.1",
