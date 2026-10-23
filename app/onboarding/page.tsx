@@ -19,6 +19,8 @@ export default async function Onboarding() {
     .is('revoked_at', null)
     .gt('expires_at', new Date().toISOString())
     .returns<{ id: string; role: string; expires_at: string; organization_id: string }[]>()
+  // Already a member (e.g. the bootstrapped admin following their invite link) and nothing to accept.
+  if (ctx !== 'no-membership' && !invites?.length) redirect('/')
 
   return (
     <main id="main" className="mx-auto max-w-lg px-4 py-16">
