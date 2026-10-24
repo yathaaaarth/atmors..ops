@@ -20,7 +20,6 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const parsed = taskFilterSchema.safeParse(raw)
   const f = parsed.success ? parsed.data : taskFilterSchema.parse({})
   const supabase = await createClient()
-  const members = await getMembers(ctx.organization.id)
 
   let q = supabase.from('tasks').select('id,title,status,priority,planned_date,due_at,assignee_id', { count: 'exact' }).eq('organization_id', ctx.organization.id)
   if (f.date) q = q.eq('planned_date', f.date)
@@ -28,7 +27,10 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   if (f.priority) q = q.eq('priority', f.priority)
   if (f.assignee) q = q.eq('assignee_id', f.assignee)
   const from = (f.page - 1) * f.per_page
-  const { data, count } = await q.order('planned_date', { ascending: false }).order('created_at', { ascending: false }).range(from, from + f.per_page - 1).returns<Task[]>()
+  const [{ data, count }, members] = await Promise.all([
+    q.order('planned_date', { ascending: false }).order('created_at', { ascending: false }).range(from, from + f.per_page - 1).returns<Task[]>(),
+    getMembers(ctx.organization.id),
+  ])
   const total = count ?? 0
   const pages = Math.max(1, Math.ceil(total / f.per_page))
   const qs = (page: number) => new URLSearchParams({ ...raw, page: String(page) }).toString()

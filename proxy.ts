@@ -54,8 +54,11 @@ export async function proxy(request: NextRequest) {
     },
   )
 
-  // getUser() validates the JWT with the auth server (not just decodes it).
-  const { data: { user } } = await supabase.auth.getUser()
+  // getClaims() verifies the JWT signature against the project's asymmetric
+  // signing keys (JWKS, cached) — no auth-server round trip per request — and
+  // refreshes the session when it is about to expire.
+  const { data } = await supabase.auth.getClaims()
+  const user = data?.claims.sub ? data.claims : null
   const path = request.nextUrl.pathname
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(p))
 

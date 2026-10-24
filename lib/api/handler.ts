@@ -8,7 +8,6 @@
 import 'server-only'
 import { NextResponse, type NextRequest } from 'next/server'
 import type { z } from 'zod'
-import type { User } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { ApiError, fromDbError } from '@/lib/api/errors'
 import { isSameOrigin } from '@/lib/api/origin'
@@ -19,7 +18,7 @@ const MAX_BODY_BYTES = 64 * 1024
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 type Supabase = Awaited<ReturnType<typeof createClient>>
-type Ctx<P, B> = { req: NextRequest; params: P; body: B; user: User; supabase: Supabase }
+type Ctx<P, B> = { req: NextRequest; params: P; body: B; user: { id: string }; supabase: Supabase }
 
 type Options<S extends z.ZodType | undefined> = {
   body?: S
@@ -44,8 +43,10 @@ export function route<P extends Record<string, string>, S extends z.ZodType | un
       }
 
       const supabase = await createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) throw new ApiError(401, 'unauthenticated', 'Sign in required.')
+      // Signature-verified JWT (local check against cached JWKS, see proxy.ts).
+      const { data: auth } = await supabase.auth.getClaims()
+      if (!auth?.claims.sub) throw new ApiError(401, 'unauthenticated', 'Sign in required.')
+      const user = { id: auth.claims.sub }
 
       if (!rateLimit(`${user.id}:${req.method}:${new URL(req.url).pathname.split('/').slice(0, 3).join('/')}`, options.limit ?? 120)) {
         throw new ApiError(429, 'rate_limited', 'Too many requests. Slow down and try again shortly.')
