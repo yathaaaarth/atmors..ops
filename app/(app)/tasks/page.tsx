@@ -1,6 +1,7 @@
 // Task list with filters + pagination. Members see only their own (RLS).
 // Tags: FR-013 AC-03 §12 pagination
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { requireContext, canReview } from '@/lib/auth/context'
 import { createClient } from '@/lib/supabase/server'
@@ -16,6 +17,8 @@ export const metadata: Metadata = { title: 'Tasks' }
 
 export default async function TasksPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const ctx = await requireContext()
+  // Team members work from My work; the full task list is the admin view.
+  if (!canReview(ctx.role)) redirect('/my-work')
   const raw = Object.fromEntries(Object.entries(await searchParams).filter(([, v]) => v))
   const parsed = taskFilterSchema.safeParse(raw)
   const f = parsed.success ? parsed.data : taskFilterSchema.parse({})

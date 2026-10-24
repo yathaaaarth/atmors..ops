@@ -20,7 +20,7 @@ const GROUPS: { title: string; statuses: Task['status'][] }[] = [
 export default async function MyWorkPage() {
   const ctx = await requireContext()
   const supabase = await createClient()
-  const [{ data: tasks }, members] = await Promise.all([
+  const [{ data: tasks }, members, { data: done }] = await Promise.all([
     supabase
       .from('tasks')
       .select('*')
@@ -31,6 +31,17 @@ export default async function MyWorkPage() {
       .limit(200)
       .returns<Task[]>(),
     getMembers(ctx.organization.id),
+    // Finished work stays reachable for the team (they have no Tasks list).
+    supabase
+      .from('tasks')
+      .select('*')
+      .eq('organization_id', ctx.organization.id)
+      .eq('assignee_id', ctx.userId)
+      .in('status', ['approved', 'cancelled'])
+      .gte('updated_at', new Date(Date.now() - 30 * 86400_000).toISOString())
+      .order('updated_at', { ascending: false })
+      .limit(20)
+      .returns<Task[]>(),
   ])
   const names = nameMap(members)
   const actor = { userId: ctx.userId, role: ctx.role }
@@ -54,6 +65,12 @@ export default async function MyWorkPage() {
             )
           })}
         </div>
+      )}
+      {!!done?.length && (
+        <details className="mt-8">
+          <summary className="h2 flex min-h-11 cursor-pointer items-center">Done recently <span className="muted ml-1">({done.length}, last 30 days)</span></summary>
+          <div className="mt-2"><TaskTable tasks={done} names={names} timeZone={ctx.organization.timezone} /></div>
+        </details>
       )}
     </>
   )

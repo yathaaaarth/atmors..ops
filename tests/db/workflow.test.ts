@@ -440,3 +440,75 @@ describe('push + email delivery (FR-008 §13)', () => {
     await db.as(s.member2, `select public.delete_push_subscription($1)`, [endpoint])
   })
 })
+
+describe('ask a teammate for help', () => {
+  type Help = { id: string; status: string; task_title: string | null; helper_id: string }
+  const ask = (who: Parameters<Db['as']>[0], helper: string, msg: string, task: string | null = null) =>
+    db.as<Help>(who, `select * from public.ask_for_help($1, $2, $3, $4)`, [s.orgId, helper, msg, task]).then((r) => r[0])
+
+  it('asker, helper and admin can read; other teammates cannot', async () => {
+    const t = await newTask(s.member.id)
+    const h = await ask(s.member, s.member2.id, 'How do I export the deck?', t.id)
+    expect(h.task_title).toBe('Ship landing page')
+    for (const who of [s.member, s.member2, s.admin]) {
+      expect(await db.as(who, `select id from public.help_requests where id = $1`, [h.id])).toHaveLength(1)
+    }
+    expect(await db.as(s.reviewer, `select id from public.help_requests where id = $1`, [h.id])).toHaveLength(0)
+    // The helper is told, but still cannot open the asker's task itself.
+    const [n] = await db.as<{ type: string; task_id: string | null; payload: { help_id: string } }>(s.member2,
+      `select type, task_id, payload from public.notifications where payload->>'help_id' = $1`, [h.id])
+    expect(n).toMatchObject({ type: 'help_requested', task_id: null, payload: { help_id: h.id } })
+    expect(await db.as(s.member2, `select id from public.tasks where id = $1`, [t.id])).toHaveLength(0)
+  })
+
+  it('validates who and what', async () => {
+    await expectCode(ask(s.member, s.member.id, 'me?'), 'OT422')
+    await expectCode(ask(s.member, s.member2.id, '   '), 'OT422')
+    const other = await db.seedOrg('Initech', 'UTC')
+    await expectCode(ask(s.member, other.member.id, 'hi'), 'OT422') // not in this org
+    const notMine = await newTask(s.member2.id)
+    await expectCode(ask(s.member, s.admin.id, 'look at this', notMine.id), 'OT404') // can't attach others' tasks
+    await expectCode(db.as(s.member, `insert into public.help_requests (organization_id, requester_id, helper_id, message) values ($1, $2, $3, 'x')`,
+      [s.orgId, s.member.id, s.member2.id]), '42501')
+  })
+
+  it('replies notify the other side; only participants (or admin) can reply or solve', async () => {
+    const h = await ask(s.member, s.member2.id, 'Stuck on the API key')
+    await db.as(s.member2, `select public.reply_to_help($1, $2)`, [h.id, 'Use the secret key'])
+    const toAsker = await db.as<{ type: string }>(s.member, `select type from public.notifications where payload->>'help_id' = $1`, [h.id])
+    expect(toAsker.map((n) => n.type)).toEqual(['help_replied'])
+    await expectCode(db.as(s.reviewer, `select public.reply_to_help($1, 'hi')`, [h.id]), 'OT404')
+    await expectCode(db.as(s.reviewer, `select public.set_help_status($1, true)`, [h.id]), 'OT404')
+    const [solved] = await db.as<Help>(s.member, `select * from public.set_help_status($1, true)`, [h.id])
+    expect(solved.status).toBe('solved')
+    const [reopened] = await db.as<Help>(s.admin, `select * from public.set_help_status($1, false)`, [h.id])
+    expect(reopened.status).toBe('open')
+    const replies = await db.as<{ body: string }>(s.member, `select body from public.help_replies where request_id = $1`, [h.id])
+    expect(replies.map((r) => r.body)).toEqual(['Use the secret key'])
+    expect(await db.as(s.reviewer, `select id from public.help_replies where request_id = $1`, [h.id])).toHaveLength(0)
+  })
+})
+
+describe('deleting notifications', () => {
+  it('hides only your own; deleted reminders are not re-created', async () => {
+    const soon = new Date(Date.now() + 20 * 60_000).toISOString()
+    const t = await newTask(s.member2.id, { due: soon })
+    await db.as('service_role', `select public.enqueue_deadline_reminders(120)`)
+    const [n] = await db.as<{ id: string }>(s.member2, `select id from public.notifications where task_id = $1 and type = 'deadline_approaching'`, [t.id])
+    await expectCode(db.as(s.member, `select public.delete_notification($1)`, [n.id]), 'OT404')
+    await db.as(s.member2, `select public.delete_notification($1)`, [n.id])
+    expect(await db.as(s.member2, `select id from public.notifications where id = $1`, [n.id])).toHaveLength(0)
+    await db.as('service_role', `select public.enqueue_deadline_reminders(120)`)
+    expect(await db.as(s.member2, `select id from public.notifications where task_id = $1 and type = 'deadline_approaching'`, [t.id])).toHaveLength(0)
+  })
+
+  it('"delete all read" leaves unread ones', async () => {
+    const a = await newTask(s.member2.id)
+    const b = await newTask(s.member2.id)
+    const [na] = await db.as<{ id: string }>(s.member2, `select id from public.notifications where task_id = $1`, [a.id])
+    await db.as(s.member2, `select public.mark_notification_read($1)`, [na.id])
+    await db.as(s.member2, `select public.delete_read_notifications()`)
+    const left = await db.as<{ task_id: string }>(s.member2, `select task_id from public.notifications where task_id in ($1, $2)`, [a.id, b.id])
+    expect(left.map((x) => x.task_id)).toEqual([b.id])
+  })
+})

@@ -46,7 +46,12 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
       <div className="space-y-5">
         <div>
-          <Link href="/tasks" className="link text-sm">← Tasks</Link>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {ctx.role === 'admin'
+              ? <Link href="/tasks" className="link text-sm">← Tasks</Link>
+              : <Link href="/my-work" className="link text-sm">← My work</Link>}
+            {task.assignee_id === ctx.userId && <Link href={`/help?task=${task.id}`} className="link text-sm">🙋 Ask a teammate for help</Link>}
+          </div>
           <h1 className="h1 mt-1 break-words">{task.title}</h1>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <StatusBadge status={task.status} />

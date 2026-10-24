@@ -107,3 +107,18 @@ export type DailyReport = {
   closed_at: string | null
   closed_by: string | null
 }
+
+export type HelpRequest = {
+  id: string
+  organization_id: string
+  requester_id: string
+  helper_id: string
+  task_id: string | null
+  task_title: string | null
+  message: string
+  status: 'open' | 'solved'
+  created_at: string
+  solved_at: string | null
+  solved_by: string | null
+}
+export type HelpReply = { id: string; request_id: string; author_id: string; body: string; created_at: string }

@@ -163,3 +163,11 @@ export const pushSubscriptionSchema = z.object({
   keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
 })
 export const pushEndpointSchema = z.object({ endpoint: z.string().max(1000) })
+// Ask a teammate for help.  Tags: team help
+export const askHelpSchema = z.object({
+  helper_id: uuid,
+  message: z.string().trim().min(1, 'Say what you need help with').max(2000),
+  task_id: uuid.nullable().default(null),
+})
+export const helpReplySchema = z.object({ body: z.string().trim().min(1, 'Write a reply').max(2000) })
+export const helpStatusSchema = z.object({ solved: z.boolean() })

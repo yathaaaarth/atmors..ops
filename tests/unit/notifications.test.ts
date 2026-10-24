@@ -18,6 +18,12 @@ describe('notification wording (toast, push, email)', () => {
     expect(describeNotification({ type: 'day_closed', task_id: null, payload: { report_date: '2026-10-24' } }).href).toBe('/reports/2026-10-24')
     expect(describeNotification({ type: 'day_closed', task_id: null, payload: { report_date: '//evil.com' } }).href).toBe('/notifications')
   })
+  it('links help notifications to the thread on the Help page', () => {
+    const id = '3f2b8c1e-1d2a-4c5b-9e8f-0a1b2c3d4e5f'
+    expect(describeNotification({ type: 'help_requested', task_id: null, payload: { help_id: id, title: 'Max: stuck on export' } }))
+      .toEqual({ title: 'A teammate asked for your help', detail: 'Max: stuck on export', href: `/help#h-${id}` })
+    expect(describeNotification({ type: 'help_replied', task_id: null, payload: { help_id: 'javascript:alert(1)' } }).href).toBe('/notifications')
+  })
 })
 
 describe('delivery channels', () => {
