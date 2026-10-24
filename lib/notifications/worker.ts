@@ -97,9 +97,9 @@ async function sendPush(admin: Admin, d: Claimed): Promise<string | null> {
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 async function sendEmail(env: Env, d: Claimed): Promise<string | null> {
-  const { title } = describeNotification({ type: d.notification_type, task_id: d.task_id, payload: d.payload })
+  const { title, href } = describeNotification({ type: d.notification_type, task_id: d.task_id, payload: d.payload })
   // Minimal content — a link back into the app, no task content (data minimization §15).
-  const link = d.task_id ? `${env.APP_URL}/tasks/${d.task_id}` : `${env.APP_URL}/notifications`
+  const link = `${env.APP_URL}${href}`
 
   if (env.RESEND_API_KEY && env.EMAIL_FROM) {
     const res = await fetch('https://api.resend.com/emails', {

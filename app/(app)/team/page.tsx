@@ -8,6 +8,13 @@ import { formatDateTime } from '@/lib/dates'
 import { PageHeader } from '@/components/ui/states'
 import { InviteForm, MemberControls, RevokeInvite } from './controls'
 
+const gmail = (to: string) => `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}`
+
+function EmailLink({ email }: { email: string }) {
+  if (!email) return null
+  return <a href={gmail(email)} target="_blank" rel="noopener noreferrer" className="link break-all" title="Write in Gmail">✉ {email}</a>
+}
+
 export const metadata: Metadata = { title: 'Team' }
 
 export default async function TeamPage() {
@@ -36,7 +43,7 @@ export default async function TeamPage() {
         {visible.map((m) => (
           <li key={m.user_id} className="p-3">
             <p className="font-medium">{m.name}{m.user_id === ctx.userId && <span className="muted"> (you)</span>}</p>
-            <p className="muted break-all">{m.email}</p>
+            <p className="text-sm"><EmailLink email={m.email} /></p>
             <p className="mt-1 text-sm">
               <span className="capitalize">{m.role}</span> · {m.status === 'active' ? 'Active' : <span className="font-medium text-danger">Deactivated</span>}
             </p>
@@ -53,7 +60,7 @@ export default async function TeamPage() {
             {visible.map((m) => (
               <tr key={m.user_id}>
                 <td>{m.name}{m.user_id === ctx.userId && <span className="muted"> (you)</span>}</td>
-                <td className="break-all">{m.email}</td>
+                <td><EmailLink email={m.email} /></td>
                 <td className="capitalize">{m.role}</td>
                 <td>{m.status === 'active' ? 'Active' : <span className="font-medium text-danger">Deactivated</span>}</td>
                 {isAdmin && (

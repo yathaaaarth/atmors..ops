@@ -4,11 +4,12 @@ import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
 import { createClient } from '@/lib/supabase/server'
 import { formatDateTime } from '@/lib/dates'
+import { describeNotification } from '@/lib/notifications/format'
 import { NOTIFICATION_LABEL } from '@/lib/tasks/labels'
 import { paginationSchema } from '@/lib/validation/schemas'
 import type { Notification } from '@/lib/types'
 import { EmptyState, PageHeader } from '@/components/ui/states'
-import { MarkAllRead, OpenNotification } from './actions'
+import { DeleteAllRead, DeleteNotification, MarkAllRead, OpenNotification } from './actions'
 
 export const metadata: Metadata = { title: 'Notifications' }
 
@@ -29,14 +30,17 @@ export default async function NotificationsPage({ searchParams }: { searchParams
 
   return (
     <>
-      <PageHeader title="Notifications">{data?.some((n) => !n.read_at) && <MarkAllRead />}</PageHeader>
+      <PageHeader title="Notifications">
+        {data?.some((n) => !n.read_at) && <MarkAllRead />}
+        {data?.some((n) => n.read_at) && <DeleteAllRead />}
+      </PageHeader>
       {!data?.length ? (
         <EmptyState title="No notifications yet." />
       ) : (
         <ul className="card divide-y divide-line p-0">
           {data.map((n) => {
             const title = typeof n.payload.title === 'string' ? n.payload.title : null
-            const href = n.task_id ? `/tasks/${n.task_id}` : n.type.startsWith('day_') && typeof n.payload.report_date === 'string' ? `/reports/${n.payload.report_date}` : '/notifications'
+            const { href } = describeNotification(n)
             return (
               <li key={n.id} className={`flex flex-wrap items-start justify-between gap-2 p-3 ${n.read_at ? '' : 'bg-blue-50/50'}`}>
                 <div className="min-w-0">
@@ -49,7 +53,10 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                   {typeof n.payload.reason === 'string' && <p className="mt-1 text-sm text-ink-soft">Reason: {n.payload.reason}</p>}
                   <p className="text-xs text-ink-soft">{formatDateTime(n.created_at, tz)}</p>
                 </div>
-                <OpenNotification id={n.id} href={href} unread={!n.read_at} />
+                <div className="flex items-center gap-1">
+                  <OpenNotification id={n.id} href={href} unread={!n.read_at} />
+                  <DeleteNotification id={n.id} />
+                </div>
               </li>
             )
           })}

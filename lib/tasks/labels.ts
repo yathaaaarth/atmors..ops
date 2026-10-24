@@ -47,4 +47,7 @@ export const NOTIFICATION_LABEL: Record<string, string> = {
   task_overdue: 'Task is overdue',
   day_closed: 'Daily report closed',
   day_reopened: 'Daily report reopened',
+  help_requested: 'A teammate asked for your help',
+  help_replied: 'New reply on a help request',
+  help_solved: 'Help request marked solved',
 }
