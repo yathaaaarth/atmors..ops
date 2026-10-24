@@ -28,6 +28,13 @@ describe('state machine (PRD §7.2)', () => {
     expect(availableActions(own, { userId: A, role: 'admin' })).toContain('approve')
   })
 
+  it('legacy reviewers get member actions only (review is admin-only)', () => {
+    const theirs = { status: 'submitted' as const, assignee_id: M }
+    expect(availableActions(theirs, { userId: R, role: 'reviewer' })).toEqual([])
+    expect(availableActions({ status: 'approved', assignee_id: M }, { userId: R, role: 'reviewer' })).not.toContain('reopen')
+    expect(nextActionHint(theirs, { userId: R, role: 'reviewer' })).toBe('Waiting for review')
+  })
+
   it('members get only assignee actions', () => {
     const t = { status: 'assigned' as const, assignee_id: M }
     expect(availableActions(t, { userId: M, role: 'member' })).toEqual(['start', 'submit'])

@@ -65,7 +65,7 @@ describe('assignment (AC-01, AC-02, FR-004)', () => {
 })
 
 describe('execution → review loop (AC-04, AC-05, AC-06)', () => {
-  it('submission is not approval; reviewer is notified in-app', async () => {
+  it('submission is not approval; only admins are notified in-app', async () => {
     const t = await newTask(s.member.id)
     await call(s.member, 'start_task', '$1', [t.id])
     const sub = await call(s.member, 'submit_task', '$1, $2, $3', [t.id, 'done', 'https://example.com/pr/1'])
@@ -73,14 +73,14 @@ describe('execution → review loop (AC-04, AC-05, AC-06)', () => {
     expect(sub.approved_at).toBeNull()
     const notified = await db.sql<{ recipient_id: string }>(
       `select recipient_id from public.notifications where task_id = $1 and type = 'task_submitted'`, [t.id])
-    expect(notified.map((n) => n.recipient_id).sort()).toEqual([s.admin.id, s.reviewer.id].sort())
+    expect(notified.map((n) => n.recipient_id)).toEqual([s.admin.id])
   })
 
   it('request changes requires feedback; member sees it and can resubmit', async () => {
     const t = await newTask(s.member.id)
     await call(s.member, 'submit_task', '$1', [t.id])
-    await expectCode(call(s.reviewer, 'request_changes', '$1, $2', [t.id, '   ']), 'OT422')
-    const back = await call(s.reviewer, 'request_changes', '$1, $2', [t.id, 'Add mobile screenshots'])
+    await expectCode(call(s.admin, 'request_changes', '$1, $2', [t.id, '   ']), 'OT422')
+    const back = await call(s.admin, 'request_changes', '$1, $2', [t.id, 'Add mobile screenshots'])
     expect(back.status).toBe('changes_requested')
     const [n] = await db.as<{ payload: { feedback: string } }>(s.member,
       `select payload from public.notifications where task_id = $1 and type = 'changes_requested'`, [t.id])
@@ -96,9 +96,9 @@ describe('execution → review loop (AC-04, AC-05, AC-06)', () => {
   it('approve records approver + server timestamp and notifies assignee', async () => {
     const t = await newTask(s.member.id)
     await call(s.member, 'submit_task', '$1', [t.id])
-    const ok = await call(s.reviewer, 'approve_task', '$1', [t.id])
+    const ok = await call(s.admin, 'approve_task', '$1', [t.id])
     expect(ok.status).toBe('approved')
-    expect(ok.approved_by).toBe(s.reviewer.id)
+    expect(ok.approved_by).toBe(s.admin.id)
     expect(ok.approved_at).not.toBeNull()
     const [n] = await db.as<{ type: string }>(s.member, `select type from public.notifications where task_id = $1 and type = 'task_approved'`, [t.id])
     expect(n).toBeTruthy()
@@ -120,7 +120,7 @@ describe('execution → review loop (AC-04, AC-05, AC-06)', () => {
   it('invalid transitions are rejected (AC-12)', async () => {
     const t = await newTask(s.member.id)
     await expectCode(call(s.admin, 'approve_task', '$1', [t.id]), 'OT409')             // not submitted
-    await expectCode(call(s.reviewer, 'reopen_task', `$1, 'in_progress', 'x'`, [t.id]), 'OT409')
+    await expectCode(call(s.admin, 'reopen_task', `$1, 'in_progress', 'x'`, [t.id]), 'OT409')
     await call(s.admin, 'cancel_task', `$1, 'Deprioritized'`, [t.id])
     await expectCode(call(s.member, 'start_task', '$1', [t.id]), 'OT409')
     await expectCode(call(s.admin, 'cancel_task', `$1, 'again'`, [t.id]), 'OT409')
@@ -134,11 +134,26 @@ describe('authorization boundaries (AC-03, AC-07, AC-12, §3.2)', () => {
     await expectCode(call(s.member, 'approve_task', '$1', [t.id]), 'OT403')
   })
 
-  it('a reviewer cannot approve work assigned to themselves', async () => {
-    const t = await newTask(s.reviewer.id)
-    await call(s.reviewer, 'submit_task', '$1', [t.id])
-    await expectCode(call(s.reviewer, 'approve_task', '$1', [t.id]), 'OT403')
-    await expectCode(call(s.reviewer, 'request_changes', `$1, 'x'`, [t.id]), 'OT403')
+  it('an admin cannot approve work assigned to themselves', async () => {
+    const t = await newTask(s.admin.id)
+    await call(s.admin, 'submit_task', '$1', [t.id])
+    await expectCode(call(s.admin, 'approve_task', '$1', [t.id]), 'OT403')
+    await expectCode(call(s.admin, 'request_changes', `$1, 'x'`, [t.id]), 'OT403')
+  })
+
+  it('legacy reviewers have member rights only: no reviewing, no org-wide view', async () => {
+    const own = await newTask(s.reviewer.id)
+    await call(s.reviewer, 'submit_task', '$1', [own.id])
+    await expectCode(call(s.reviewer, 'approve_task', '$1', [own.id]), 'OT403')
+    const other = await newTask(s.member.id)
+    await call(s.member, 'submit_task', '$1', [other.id])
+    await expectCode(call(s.reviewer, 'approve_task', '$1', [other.id]), 'OT404') // not even visible
+    await expectCode(call(s.reviewer, 'request_changes', `$1, 'x'`, [other.id]), 'OT404')
+    const seen = await db.as<{ id: string }>(s.reviewer, `select id from public.tasks`)
+    expect(seen.map((r) => r.id)).toContain(own.id)
+    expect(seen.map((r) => r.id)).not.toContain(other.id)
+    await expectCode(db.as(s.reviewer, `select public.get_report_preview($1, current_date)`, [s.orgId]), 'OT403')
+    expect(await db.as(s.reviewer, `select id from public.daily_reports`)).toHaveLength(0)
   })
 
   it('only the assignee can start/submit', async () => {
@@ -147,7 +162,7 @@ describe('authorization boundaries (AC-03, AC-07, AC-12, §3.2)', () => {
     await expectCode(call(s.admin, 'submit_task', '$1', [t.id]), 'OT403')
   })
 
-  it('members only read their own tasks; reviewers read all in org', async () => {
+  it('members only read their own tasks; admins read all in org', async () => {
     const mine = await newTask(s.member.id)
     const theirs = await newTask(s.member2.id)
     const visible = await db.as<{ id: string }>(s.member, `select id from public.tasks`)
@@ -156,7 +171,7 @@ describe('authorization boundaries (AC-03, AC-07, AC-12, §3.2)', () => {
     expect(ids).not.toContain(theirs.id)
     const evs = await db.as(s.member, `select * from public.task_events where task_id = $1`, [theirs.id])
     expect(evs).toHaveLength(0)
-    const all = await db.as<{ id: string }>(s.reviewer, `select id from public.tasks`)
+    const all = await db.as<{ id: string }>(s.admin, `select id from public.tasks`)
     expect(all.map((r) => r.id)).toEqual(expect.arrayContaining([mine.id, theirs.id]))
   })
 
@@ -269,10 +284,11 @@ describe('daily report (AC-09, AC-10, AC-11, FR-011, FR-012)', () => {
     await call(o.member, 'start_task', '$1', [late.id])
     await call(o.admin, 'cancel_task', `$1, 'n/a'`, [cancelled.id])
 
-    // Reviewer can preview but not close.
+    // Only admins can preview or close.
     const [{ get_report_preview: preview }] = await db.as<{ get_report_preview: { metrics: Record<string, number> } }>(
-      o.reviewer, `select public.get_report_preview($1, $2)`, [o.orgId, date])
+      o.admin, `select public.get_report_preview($1, $2)`, [o.orgId, date])
     expect(preview.metrics).toMatchObject({ planned: 4, denominator: 3, approved: 1, submitted_pending: 1, in_progress: 1, overdue: 1, cancelled: 1 })
+    await expectCode(db.as(o.reviewer, `select public.get_report_preview($1, $2)`, [o.orgId, date]), 'OT403')
     await expectCode(db.as(o.reviewer, `select public.close_daily_report($1, $2)`, [o.orgId, date]), 'OT403')
     await expectCode(db.as(o.member, `select public.get_report_preview($1, $2)`, [o.orgId, date]), 'OT403')
 

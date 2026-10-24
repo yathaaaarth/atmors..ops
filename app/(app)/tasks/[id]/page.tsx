@@ -97,7 +97,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             ))}
             {!comments?.some((c) => c.kind === 'deliverable_link') && !attachments?.length && <li className="muted">Nothing attached yet.</li>}
           </ul>
-          {task.status !== 'cancelled' && (task.assignee_id === ctx.userId || ctx.role !== 'member') && (
+          {task.status !== 'cancelled' && (task.assignee_id === ctx.userId || ctx.role === 'admin') && (
             <AttachmentUpload taskId={task.id} organizationId={task.organization_id} />
           )}
         </section>

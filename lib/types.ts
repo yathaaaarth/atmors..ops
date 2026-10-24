@@ -5,6 +5,8 @@ export const PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const
 export type Priority = (typeof PRIORITIES)[number]
 export const ROLES = ['admin', 'reviewer', 'member'] as const
 export type Role = (typeof ROLES)[number]
+/** Roles that can be given to people. 'reviewer' only remains on older rows (member rights). */
+export const ASSIGNABLE_ROLES = ['admin', 'member'] as const satisfies readonly Role[]
 
 export type Organization = { id: string; name: string; timezone: string; created_at: string }
 export type Profile = { user_id: string; email: string; full_name: string; is_active: boolean; notify_email: boolean }

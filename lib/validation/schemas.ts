@@ -2,7 +2,7 @@
 // everything; these give fast, friendly feedback and reject junk early.
 // Tags: SEC-INPUT FR-003 FR-005 FR-007 FR-011 FR-013 (PRD §15 Input safety)
 import { z } from 'zod'
-import { PRIORITIES, ROLES, TASK_STATUSES } from '@/lib/types'
+import { ASSIGNABLE_ROLES, PRIORITIES, TASK_STATUSES } from '@/lib/types'
 
 export const uuid = z.uuid()
 export const isoDate = z
@@ -112,10 +112,10 @@ export const reopenReportSchema = z.object({ reason: z.string().trim().min(1, 'A
 
 export const inviteSchema = z.object({
   email: z.email().max(320).transform((e) => e.toLowerCase()),
-  role: z.enum(ROLES).default('member'),
+  role: z.enum(ASSIGNABLE_ROLES).default('member'),
 })
 export const memberUpdateSchema = z
-  .object({ role: z.enum(ROLES).optional(), status: z.enum(['active', 'deactivated']).optional() })
+  .object({ role: z.enum(ASSIGNABLE_ROLES).optional(), status: z.enum(['active', 'deactivated']).optional() })
   .refine((v) => v.role || v.status, 'Nothing to update')
 export const orgSettingsSchema = z.object({
   name: z.string().trim().min(1).max(120),

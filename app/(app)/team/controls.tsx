@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
-import { ROLES, type Role } from '@/lib/types'
+import { ASSIGNABLE_ROLES, type Role } from '@/lib/types'
 import { ActionDialog } from '@/components/ui/action-dialog'
 import { Notice } from '@/components/ui/states'
 
@@ -46,7 +46,7 @@ export function InviteForm() {
       <div>
         <label htmlFor="inv-role" className="label">Role</label>
         <select id="inv-role" name="role" className="input" defaultValue="member">
-          {ROLES.map((r) => <option key={r} value={r} className="capitalize">{r}</option>)}
+          {ASSIGNABLE_ROLES.map((r) => <option key={r} value={r} className="capitalize">{r}</option>)}
         </select>
       </div>
       <button className="btn-primary" disabled={busy}>{busy ? 'Inviting…' : 'Invite'}</button>
@@ -70,7 +70,7 @@ export function MemberControls({ userId, role, status, name }: { userId: string;
         triggerClass="btn-ghost min-h-10 md:min-h-8 px-2 py-1"
         title={`Change role for ${name}`}
         confirmLabel="Save"
-        fields={[{ name: 'role', label: 'Role', type: 'select', defaultValue: role, options: ROLES.map((r) => ({ value: r, label: r })) }]}
+        fields={[{ name: 'role', label: 'Role', type: 'select', defaultValue: role === 'reviewer' ? 'member' : role, options: ASSIGNABLE_ROLES.map((r) => ({ value: r, label: r })) }]}
         onConfirm={(v) => patch({ role: v.role ?? role })}
       />
       {status === 'active' ? (

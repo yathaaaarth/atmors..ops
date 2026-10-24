@@ -65,4 +65,6 @@ export async function requireContext(roles?: Role[]): Promise<AppContext> {
   return ctx
 }
 
-export const isReviewer = (role: Role) => role === 'admin' || role === 'reviewer'
+// Admin-only: dashboard, approvals, reports, review and org-wide task view.
+// 'reviewer' is a legacy role with member rights (DB: app.can_review).
+export const canReview = (role: Role) => role === 'admin'

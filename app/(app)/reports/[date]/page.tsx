@@ -12,6 +12,7 @@ import { addDays, dateInZone, formatDate, formatDateTime } from '@/lib/dates'
 import { isoDate } from '@/lib/validation/schemas'
 import type { ReportRow, TaskStatus } from '@/lib/types'
 import { MetricsGrid } from '@/components/reports/metrics-grid'
+import { ReportDateJump } from '@/components/reports/date-jump'
 import { StatusBadge, OverdueBadge } from '@/components/ui/status-badge'
 import { Notice, PageHeader } from '@/components/ui/states'
 import { CloseReportForm, ReopenReport } from './controls'
@@ -29,7 +30,7 @@ const SECTIONS: { title: string; statuses: TaskStatus[] }[] = [
 export default async function ReportPage({ params }: { params: Promise<{ date: string }> }) {
   const { date } = await params
   if (!isoDate.safeParse(date).success) notFound()
-  const ctx = await requireContext(['admin', 'reviewer'])
+  const ctx = await requireContext(['admin'])
   const supabase = await createClient()
   const tz = ctx.organization.timezone
   const [r, members] = await Promise.all([loadReport(supabase, ctx.organization.id, date), getMembers(ctx.organization.id)])
@@ -42,6 +43,7 @@ export default async function ReportPage({ params }: { params: Promise<{ date: s
   return (
     <>
       <PageHeader title={formatDate(date)} description={closed ? `Closed snapshot v${r.report!.version} · reporting timezone ${tzForDisplay}` : `Live view as of ${formatDateTime(r.as_of, tz)} · ${tz}`}>
+        <ReportDateJump key={date} value={date} max={addDays(today, 30)} />
         <Link href={`/reports/${addDays(date, -1)}`} className="btn-ghost">← Prev</Link>
         {date < today && <Link href={`/reports/${addDays(date, 1)}`} className="btn-ghost">Next →</Link>}
         {ctx.role === 'admin' && <a href={`/api/reports/${date}/export`} className="btn-secondary">Export CSV</a>}
