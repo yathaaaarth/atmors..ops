@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/ui/states'
 import { OrgSettingsForm, ProfileForm } from './forms'
 import { PasswordForm } from './password-form'
 import { DesktopNotificationSetting } from '@/components/layout/notification-popups'
+import { InstallApp } from '@/components/layout/install-app'
 
 export const metadata: Metadata = { title: 'Settings' }
 
@@ -23,8 +24,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </section>
         <section className="card" aria-labelledby="pop-h">
           <h2 id="pop-h" className="h2 mb-3">Pop-up notifications</h2>
-          <p className="muted mb-3">In-app pop-ups always appear while Atmors Ops is open. Desktop pop-ups also alert you when the tab is in the background.</p>
+          <p className="muted mb-3">In-app pop-ups always appear while Atmors Ops is open. System pop-ups also alert you on your phone or computer when the app is in the background.</p>
           <DesktopNotificationSetting />
+        </section>
+        <section id="install" className="card" aria-labelledby="install-h">
+          <h2 id="install-h" className="h2 mb-3">Install on your phone</h2>
+          <p className="muted mb-3">Add Ops Tracker to your home screen to open it full-screen, like an app.</p>
+          <InstallApp />
         </section>
         <section className="card" aria-labelledby="me-h">
           <h2 id="me-h" className="h2 mb-3">Your profile</h2>

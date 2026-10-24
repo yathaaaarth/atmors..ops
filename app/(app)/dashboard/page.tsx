@@ -61,7 +61,22 @@ export default async function DashboardPage() {
 
       <section aria-labelledby="load-h" className="mt-6">
         <h2 id="load-h" className="h2 mb-2">Team workload</h2>
-        <div className="card overflow-x-auto p-0">
+        <ul className="card divide-y divide-line p-0 md:hidden">
+          {workload.map((w) => (
+            <li key={w.user_id}>
+              <Link href={`/tasks?assignee=${w.user_id}`} className="flex min-h-12 items-center justify-between gap-3 px-3 py-2">
+                <span className="min-w-0">
+                  <span className="link block truncate">{w.name}</span>
+                  <span className="muted capitalize">{w.role}</span>
+                </span>
+                <span className="shrink-0 text-right text-sm tabular-nums">
+                  {w.open} open<span className="block text-ink-soft">{w.review} in review</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="card hidden overflow-x-auto p-0 md:block">
           <table className="table">
             <thead><tr><th scope="col">Member</th><th scope="col">Role</th><th scope="col">Open tasks</th><th scope="col">Awaiting review</th></tr></thead>
             <tbody>

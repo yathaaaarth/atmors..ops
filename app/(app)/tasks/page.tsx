@@ -10,6 +10,7 @@ import { PRIORITIES, TASK_STATUSES, type Task } from '@/lib/types'
 import { STATUS_META, PRIORITY_LABEL } from '@/lib/tasks/labels'
 import { TaskTable } from '@/components/tasks/task-table'
 import { EmptyState, Notice, PageHeader } from '@/components/ui/states'
+import { PhoneCollapsible } from '@/components/ui/phone-collapsible'
 
 export const metadata: Metadata = { title: 'Tasks' }
 
@@ -38,7 +39,12 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         {ctx.role === 'admin' && <Link href="/tasks/new" className="btn-primary">New task</Link>}
       </PageHeader>
       {!parsed.success && <div className="mb-3"><Notice tone="warn">Some filters were invalid and were ignored.</Notice></div>}
-      <form method="get" className="card mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <PhoneCollapsible
+        className="card mb-4 py-1 md:py-4"
+        defaultOpen={!!(f.date || f.status || f.priority || f.assignee)}
+        summary={<span>Filters{[f.date, f.status, f.priority, f.assignee].filter(Boolean).length > 0 && <span className="muted"> · {[f.date, f.status, f.priority, f.assignee].filter(Boolean).length} active</span>}</span>}
+      >
+      <form method="get" className="grid grid-cols-2 gap-3 pb-3 sm:grid-cols-5 md:pb-0">
         <div>
           <label htmlFor="f-date" className="label">Planned date</label>
           <input id="f-date" name="date" type="date" defaultValue={f.date} className="input" />
@@ -66,15 +72,16 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             </select>
           </div>
         )}
-        <div className="flex items-end gap-2">
-          <button className="btn-primary">Filter</button>
+        <div className="col-span-2 flex items-end gap-2 sm:col-span-1">
+          <button className="btn-primary flex-1 sm:flex-none">Filter</button>
           <Link href="/tasks" className="btn-ghost">Reset</Link>
         </div>
       </form>
+      </PhoneCollapsible>
       {data && data.length > 0 ? (
         <>
           <TaskTable tasks={data} names={nameMap(members)} timeZone={ctx.organization.timezone} />
-          <nav aria-label="Pagination" className="mt-4 flex items-center justify-between text-sm">
+          <nav aria-label="Pagination" className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="muted">{total} task{total === 1 ? '' : 's'} · page {f.page} of {pages}</span>
             <span className="flex gap-2">
               {f.page > 1 && <Link className="btn-secondary" href={`/tasks?${qs(f.page - 1)}`}>Previous</Link>}

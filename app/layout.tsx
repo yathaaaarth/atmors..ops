@@ -5,9 +5,15 @@ export const metadata: Metadata = {
   title: { default: 'Ops Tracker', template: '%s · Ops Tracker' },
   description: 'Internal workspace for daily planning, task ownership, approvals and end-of-day reporting.',
   robots: { index: false, follow: false }, // internal tool
+  // Installable to the home screen (see app/manifest.ts).
+  icons: { icon: '/icon.svg', apple: { url: '/icons/180', sizes: '180x180', type: 'image/png' } },
+  appleWebApp: { capable: true, title: 'Ops Tracker', statusBarStyle: 'default' },
+  formatDetection: { telephone: false },
 }
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1 }
+// viewport-fit=cover + env(safe-area-inset-*) keeps content clear of notches
+// and the home indicator when opened from the home screen.
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#ffffff' }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

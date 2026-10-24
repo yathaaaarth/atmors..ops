@@ -31,14 +31,32 @@ export default async function ReportsPage() {
       {!data?.length ? (
         <EmptyState title="No reports yet." action={{ href: `/reports/${today}`, label: "Open today's report" }} />
       ) : (
-        <div className="card overflow-x-auto p-0">
+        <>
+        <ul className="card divide-y divide-line p-0 md:hidden">
+          {data.map((r) => (
+            <li key={r.id}>
+              <Link href={`/reports/${r.report_date}`} className="flex min-h-12 items-center justify-between gap-3 px-3 py-2">
+                <span className="min-w-0">
+                  <span className="link block">{formatDate(r.report_date)}</span>
+                  <span className="muted">{status(r)}</span>
+                </span>
+                {r.status === 'closed' && (
+                  <span className="shrink-0 text-right text-sm tabular-nums">
+                    {summarize(r.metrics).approvalCompletion.label} approved<span className="block text-ink-soft">{r.metrics.overdue} overdue</span>
+                  </span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="card hidden overflow-x-auto p-0 md:block">
           <table className="table">
             <thead><tr><th scope="col">Date</th><th scope="col">Status</th><th scope="col">Approved</th><th scope="col">Overdue</th><th scope="col">Closed</th></tr></thead>
             <tbody>
               {data.map((r) => (
                 <tr key={r.id}>
                   <td><Link className="link" href={`/reports/${r.report_date}`}>{formatDate(r.report_date)}</Link></td>
-                  <td>{r.status === 'closed' ? `✓ Closed (v${r.version})` : r.version > 0 ? `↺ Reopened (v${r.version} kept)` : 'Open'}</td>
+                  <td>{status(r)}</td>
                   <td className="tabular-nums">{r.status === 'closed' ? summarize(r.metrics).approvalCompletion.label : '—'}</td>
                   <td className="tabular-nums">{r.status === 'closed' ? r.metrics.overdue : '—'}</td>
                   <td>{formatDateTime(r.closed_at, r.timezone)}</td>
@@ -47,7 +65,12 @@ export default async function ReportsPage() {
             </tbody>
           </table>
         </div>
+        </>
       )}
     </>
   )
+}
+
+function status(r: DailyReport) {
+  return r.status === 'closed' ? `✓ Closed (v${r.version})` : r.version > 0 ? `↺ Reopened (v${r.version} kept)` : 'Open'
 }

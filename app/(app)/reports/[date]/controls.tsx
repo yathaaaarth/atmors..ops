@@ -68,10 +68,10 @@ export function CloseReportForm({ date, defaultCarryDate, unfinished }: { date: 
         {error && <Notice tone="error">{error}</Notice>}
         <button className="btn-primary">Close day…</button>
       </form>
-      <dialog ref={dialog} aria-labelledby="close-confirm-h" className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl border border-line p-5 backdrop:bg-black/40">
+      <dialog ref={dialog} aria-labelledby="close-confirm-h" className="sheet p-5 sm:w-[min(28rem,calc(100vw-2rem))]">
         <h2 id="close-confirm-h" className="h2">Close {date}?</h2>
         <p className="muted mt-2">A snapshot of every task&apos;s status is frozen now. Later changes won&apos;t alter it; reopening requires a reason and is audited.</p>
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="sheet-actions mt-4">
           <button className="btn-ghost" onClick={() => dialog.current?.close()}>Cancel</button>
           <button className="btn-primary" disabled={busy} aria-busy={busy} onClick={close}>{busy ? 'Closing…' : 'Close day'}</button>
         </div>

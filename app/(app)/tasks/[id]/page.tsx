@@ -70,6 +70,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           nextDate={addDays(dateInZone(tz), 1)}
         />
 
+        <KeyFacts className="lg:hidden" task={task} tz={tz} who={who} />
+
         <section className="card space-y-4" aria-label="Details">
           {/* User text is rendered as plain text (React escapes it) — never as HTML. */}
           <Detail label="Description" value={task.description} />
@@ -118,17 +120,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       </div>
 
       <aside className="space-y-5">
-        <section className="card text-sm" aria-label="Key facts">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2">
-            <dt className="text-ink-soft">Owner</dt><dd>{task.assignee_id ? who(task.assignee_id) : 'Unassigned'}</dd>
-            <dt className="text-ink-soft">Planned</dt><dd>{task.planned_date}</dd>
-            <dt className="text-ink-soft">Deadline</dt><dd>{formatDateTime(task.due_at, tz)}</dd>
-            <dt className="text-ink-soft">Submitted</dt><dd>{formatDateTime(task.submitted_at, tz)}</dd>
-            <dt className="text-ink-soft">Approved</dt><dd>{task.approved_at ? `${formatDateTime(task.approved_at, tz)} by ${who(task.approved_by)}` : '—'}</dd>
-            <dt className="text-ink-soft">Created by</dt><dd>{who(task.created_by)}</dd>
-          </dl>
-          <p className="hint mt-3">Times shown in {tz}. All timestamps are server-generated.</p>
-        </section>
+        <KeyFacts className="hidden lg:block" task={task} tz={tz} who={who} />
 
         <section className="card" aria-labelledby="hist-h">
           <h2 id="hist-h" className="h2 mb-3">History</h2>
@@ -147,6 +139,23 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         </section>
       </aside>
     </div>
+  )
+}
+
+// Rendered near the top on phones (above the long content) and in the sidebar on desktop.
+function KeyFacts({ className, task, tz, who }: { className: string; task: Task; tz: string; who: (id: string | null | undefined) => string }) {
+  return (
+    <section className={`card text-sm ${className}`} aria-label="Key facts">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2">
+        <dt className="text-ink-soft">Owner</dt><dd>{task.assignee_id ? who(task.assignee_id) : 'Unassigned'}</dd>
+        <dt className="text-ink-soft">Planned</dt><dd>{task.planned_date}</dd>
+        <dt className="text-ink-soft">Deadline</dt><dd>{formatDateTime(task.due_at, tz)}</dd>
+        <dt className="text-ink-soft">Submitted</dt><dd>{formatDateTime(task.submitted_at, tz)}</dd>
+        <dt className="text-ink-soft">Approved</dt><dd>{task.approved_at ? `${formatDateTime(task.approved_at, tz)} by ${who(task.approved_by)}` : '—'}</dd>
+        <dt className="text-ink-soft">Created by</dt><dd>{who(task.created_by)}</dd>
+      </dl>
+      <p className="hint mt-3">Times shown in {tz}. All timestamps are server-generated.</p>
+    </section>
   )
 }
 

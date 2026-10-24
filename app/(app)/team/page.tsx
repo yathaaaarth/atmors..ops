@@ -31,7 +31,20 @@ export default async function TeamPage() {
           <InviteForm />
         </section>
       )}
-      <section className="card overflow-x-auto p-0" aria-label="Members">
+      <section aria-label="Members">
+      <ul className="card divide-y divide-line p-0 md:hidden">
+        {visible.map((m) => (
+          <li key={m.user_id} className="p-3">
+            <p className="font-medium">{m.name}{m.user_id === ctx.userId && <span className="muted"> (you)</span>}</p>
+            <p className="muted break-all">{m.email}</p>
+            <p className="mt-1 text-sm">
+              <span className="capitalize">{m.role}</span> · {m.status === 'active' ? 'Active' : <span className="font-medium text-danger">Deactivated</span>}
+            </p>
+            {isAdmin && m.user_id !== ctx.userId && <div className="mt-2 -ml-2"><MemberControls userId={m.user_id} role={m.role} status={m.status} name={m.name} /></div>}
+          </li>
+        ))}
+      </ul>
+      <div className="card hidden overflow-x-auto p-0 md:block">
         <table className="table">
           <thead>
             <tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th>{isAdmin && <th scope="col"><span className="sr-only">Actions</span></th>}</tr>
@@ -50,6 +63,7 @@ export default async function TeamPage() {
             ))}
           </tbody>
         </table>
+      </div>
       </section>
       {isAdmin && !!invites?.length && (
         <section className="card mt-6" aria-labelledby="pending-inv-h">

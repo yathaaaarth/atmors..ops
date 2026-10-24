@@ -7,6 +7,7 @@ import { AppNav } from '@/components/layout/app-nav'
 import { RealtimeRefresh } from '@/components/layout/realtime-refresh'
 import { NotificationPopups } from '@/components/layout/notification-popups'
 import { OrgSwitcher } from '@/components/layout/org-switcher'
+import { MobileBell, MobileNav } from '@/components/layout/mobile-nav'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,26 +21,31 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       : Promise.resolve({ count: 0 }),
   ])
 
+  const name = ctx.profile.full_name || ctx.email
   return (
-    <div className="mx-auto max-w-6xl px-3 pb-16 sm:px-6">
-      <header className="sticky top-0 z-10 -mx-3 mb-6 border-b border-line bg-surface/95 px-3 pt-3 backdrop-blur sm:-mx-6 sm:px-6">
-        <div className="mb-2 flex items-center justify-between gap-3">
-          <Link href="/" className="font-semibold tracking-tight">
+    <div className="mx-auto max-w-6xl px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 md:pb-16">
+      <header className="sticky top-0 z-10 -mx-3 mb-4 border-b border-line bg-surface/95 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur sm:-mx-6 sm:px-6 md:mb-6 md:pt-3">
+        <div className="flex items-center justify-between gap-3 pb-2 md:mb-2 md:pb-0">
+          <Link href="/" className="shrink-0 font-semibold tracking-tight">
             <span aria-hidden="true">▣ </span>Ops Tracker
           </Link>
-          <div className="flex items-center gap-2 text-sm">
-            <OrgSwitcher current={ctx.organization.id} options={ctx.memberships.map((m) => ({ id: m.organization_id, name: m.organization.name }))} />
-            <span className="hidden text-ink-soft sm:inline">
-              {ctx.profile.full_name || ctx.email} · <span className="capitalize">{ctx.role}</span>
+          <div className="flex min-w-0 items-center gap-2 text-sm">
+            <div className="min-w-0 truncate">
+              <OrgSwitcher current={ctx.organization.id} options={ctx.memberships.map((m) => ({ id: m.organization_id, name: m.organization.name }))} />
+            </div>
+            <span className="hidden text-ink-soft md:inline">
+              {name} · <span className="capitalize">{ctx.role}</span>
             </span>
-            <form action="/auth/signout" method="post">
+            <form action="/auth/signout" method="post" className="hidden md:block">
               <button className="btn-ghost min-h-8 px-2 py-1">Sign out</button>
             </form>
+            <MobileBell unread={unread.count ?? 0} />
           </div>
         </div>
         <AppNav role={ctx.role} unread={unread.count ?? 0} pendingReviews={pending.count ?? 0} />
       </header>
       <main id="main">{children}</main>
+      <MobileNav role={ctx.role} pendingReviews={pending.count ?? 0} account={{ name, role: ctx.role }} />
       <RealtimeRefresh organizationId={ctx.organization.id} userId={ctx.userId} />
       <NotificationPopups userId={ctx.userId} />
     </div>

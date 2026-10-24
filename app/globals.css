@@ -17,7 +17,10 @@
 }
 
 html { color-scheme: light; }
-body { background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); }
+body { background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+/* Phones: no grey tap flash, no double-tap-zoom delay on controls. */
+a, button, summary, select, label, input, textarea { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 
 /* Visible focus for keyboard users everywhere. */
 :focus-visible { outline: 3px solid var(--color-brand); outline-offset: 2px; }
@@ -25,13 +28,14 @@ body { background: var(--color-canvas); color: var(--color-ink); font-family: va
 @layer components {
   .card { @apply rounded-xl border border-line bg-surface p-4 sm:p-5; }
   .btn, .btn-primary, .btn-secondary, .btn-danger, .btn-ghost {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-transparent px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 md:min-h-10 items-center justify-center gap-2 rounded-lg border border-transparent px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary { @apply bg-brand text-white hover:bg-brand-strong; }
   .btn-secondary { @apply border-line bg-surface text-ink hover:bg-canvas; }
   .btn-danger { @apply bg-danger text-white hover:opacity-90; }
   .btn-ghost { @apply text-ink-soft hover:bg-canvas; }
-  .input { @apply block w-full min-h-10 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-slate-400 focus:border-brand; }
+  /* 16px text on phones stops iOS Safari zooming into focused fields. */
+  .input { @apply block w-full min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink placeholder:text-slate-400 focus:border-brand md:min-h-10 md:text-sm; }
   .label { @apply mb-1 block text-sm font-medium text-ink; }
   .hint { @apply mt-1 text-xs text-ink-soft; }
   .field-error { @apply mt-1 text-xs font-medium text-danger; }
@@ -42,4 +46,8 @@ body { background: var(--color-canvas); color: var(--color-ink); font-family: va
   .table th { @apply border-b border-line px-3 py-2 text-xs font-semibold uppercase tracking-wide text-ink-soft; }
   .table td { @apply border-b border-line px-3 py-2 align-top; }
   .link { @apply font-medium text-brand underline-offset-2 hover:underline; }
+  /* Native <dialog>: bottom sheet on phones, centred card from sm up. */
+  .sheet { @apply mx-0 mt-auto mb-0 max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-line bg-surface p-0 pb-[env(safe-area-inset-bottom)] text-ink backdrop:bg-black/40 sm:m-auto sm:w-[min(32rem,calc(100vw-2rem))] sm:rounded-xl sm:pb-0; }
+  .sheet-actions { @apply flex flex-col-reverse gap-2 sm:flex-row sm:justify-end; }
+  .sheet-actions > * { @apply w-full sm:w-auto; }
 }

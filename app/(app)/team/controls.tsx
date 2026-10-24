@@ -64,10 +64,10 @@ export function MemberControls({ userId, role, status, name }: { userId: string;
     return null
   }
   return (
-    <div className="flex flex-wrap justify-end gap-2">
+    <div className="flex flex-wrap gap-2 md:justify-end">
       <ActionDialog
         trigger="Change role"
-        triggerClass="btn-ghost min-h-8 px-2 py-1"
+        triggerClass="btn-ghost min-h-10 md:min-h-8 px-2 py-1"
         title={`Change role for ${name}`}
         confirmLabel="Save"
         fields={[{ name: 'role', label: 'Role', type: 'select', defaultValue: role, options: ROLES.map((r) => ({ value: r, label: r })) }]}
@@ -76,7 +76,7 @@ export function MemberControls({ userId, role, status, name }: { userId: string;
       {status === 'active' ? (
         <ActionDialog
           trigger="Deactivate"
-          triggerClass="btn-ghost min-h-8 px-2 py-1 text-danger"
+          triggerClass="btn-ghost min-h-10 md:min-h-8 px-2 py-1 text-danger"
           title={`Deactivate ${name}?`}
           description="They immediately lose access to all protected data and actions. Their history is kept. Reassign their open tasks."
           confirmLabel="Deactivate"
@@ -86,7 +86,7 @@ export function MemberControls({ userId, role, status, name }: { userId: string;
       ) : (
         <ActionDialog
           trigger="Reactivate"
-          triggerClass="btn-ghost min-h-8 px-2 py-1"
+          triggerClass="btn-ghost min-h-10 md:min-h-8 px-2 py-1"
           title={`Reactivate ${name}?`}
           confirmLabel="Reactivate"
           onConfirm={() => patch({ status: 'active' })}
@@ -101,7 +101,7 @@ export function RevokeInvite({ id }: { id: string }) {
   return (
     <ActionDialog
       trigger="Revoke"
-      triggerClass="btn-ghost min-h-8 px-2 py-1 text-danger"
+      triggerClass="btn-ghost min-h-10 md:min-h-8 px-2 py-1 text-danger"
       title="Revoke this invitation?"
       confirmLabel="Revoke"
       confirmClass="btn-danger"
