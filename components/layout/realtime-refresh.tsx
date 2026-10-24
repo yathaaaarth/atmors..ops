@@ -23,7 +23,7 @@ export function RealtimeRefresh({ organizationId, userId }: { organizationId: st
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks', filter: `organization_id=eq.${organizationId}` }, refresh)
       // Help threads: new requests, replies, solved/reopened (RLS-scoped).
       .on('postgres_changes', { event: '*', schema: 'public', table: 'help_requests', filter: `organization_id=eq.${organizationId}` }, refresh)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'help_replies' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'help_replies' }, refresh)
       .subscribe() // notification inserts are handled (and refreshed) by NotificationPopups
     const onVisible = () => { if (document.visibilityState === 'visible') refresh() }
     document.addEventListener('visibilitychange', onVisible)

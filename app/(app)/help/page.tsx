@@ -8,7 +8,7 @@ import { formatDateTime } from '@/lib/dates'
 import type { HelpReply, HelpRequest } from '@/lib/types'
 import { EmptyState, PageHeader } from '@/components/ui/states'
 import { AutoRefresh } from '@/components/ui/auto-refresh'
-import { AskHelpForm, HelpActions, OpenFromHash } from './forms'
+import { AskHelpForm, HelpThread, OpenFromHash } from './forms'
 
 export const metadata: Metadata = { title: 'Help' }
 
@@ -70,7 +70,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
                         <span className="block truncate font-medium">{r.task_title ?? r.message}</span>
                         <span className="block truncate text-sm text-ink-soft">
                           {who(r.requester_id)} → {who(r.helper_id)}
-                          {last ? ` · ${who(last.author_id)}: ${last.body}` : ` · ${formatDateTime(r.created_at, tz)}`}
+                          {last ? ` · ${who(last.author_id)}: ${last.deleted_at ? 'Message deleted' : last.body}` : ` · ${formatDateTime(r.created_at, tz)}`}
                         </span>
                       </span>
                       {thread.length > 0 && <span className="shrink-0 text-sm text-ink-soft" aria-label={`${thread.length} replies`}>💬 {thread.length}</span>}
@@ -79,22 +79,14 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
                       </span>
                       <span aria-hidden="true" className="shrink-0 text-ink-soft transition group-open:rotate-180">▾</span>
                     </summary>
-                    <div className="space-y-3 border-t border-line px-4 py-3">
-                  <p className="text-xs text-ink-soft">{formatDateTime(r.created_at, tz)}</p>
-                  {r.task_title && <p className="text-sm">📌 About: <span className="font-medium">{r.task_title}</span></p>}
-                  <p className="whitespace-pre-wrap break-words">{r.message}</p>
-                  {thread.length > 0 && (
-                    <ul className="space-y-2 border-l-2 border-line pl-3">
-                      {thread.map((x) => (
-                        <li key={x.id}>
-                          <p className="text-xs text-ink-soft"><strong className="text-ink">{who(x.author_id)}</strong> · {formatDateTime(x.created_at, tz)}</p>
-                          <p className="whitespace-pre-wrap break-words text-sm">{x.body}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <HelpActions id={r.id} solved={r.status === 'solved'} />
-                    </div>
+                    <HelpThread
+                      id={r.id}
+                      solved={r.status === 'solved'}
+                      about={r.task_title}
+                      me={ctx.userId}
+                      first={{ id: r.id, author: r.requester_id, name: who(r.requester_id), body: r.message, at: formatDateTime(r.created_at, tz), edited: !!r.edited_at, deleted: false }}
+                      replies={thread.map((x) => ({ id: x.id, author: x.author_id, name: who(x.author_id), body: x.body, at: formatDateTime(x.created_at, tz), edited: !!x.edited_at, deleted: !!x.deleted_at }))}
+                    />
                   </details>
                 </li>
                 )
