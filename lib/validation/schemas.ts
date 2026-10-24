@@ -168,6 +168,7 @@ export const askHelpSchema = z.object({
   helper_id: uuid,
   message: z.string().trim().min(1, 'Say what you need help with').max(2000),
   task_id: uuid.nullable().default(null),
+  about: z.string().trim().max(200).optional(),
 })
 export const helpReplySchema = z.object({ body: z.string().trim().min(1, 'Write a reply').max(2000) })
 export const helpStatusSchema = z.object({ solved: z.boolean() })

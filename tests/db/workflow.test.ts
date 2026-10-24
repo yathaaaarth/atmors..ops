@@ -461,6 +461,14 @@ describe('ask a teammate for help', () => {
     expect(await db.as(s.member2, `select id from public.tasks where id = $1`, [t.id])).toHaveLength(0)
   })
 
+  it('can be about a free-text topic instead of a task', async () => {
+    const [h] = await db.as<Help>(s.member, `select * from public.ask_for_help($1, $2, $3, null, $4)`,
+      [s.orgId, s.member2.id, 'Which font do we use?', '  Brand guidelines  '])
+    expect(h.task_title).toBe('Brand guidelines')
+    const [blank] = await db.as<Help>(s.member, `select * from public.ask_for_help($1, $2, $3, null, '   ')`, [s.orgId, s.member2.id, 'hi'])
+    expect(blank.task_title).toBeNull()
+  })
+
   it('validates who and what', async () => {
     await expectCode(ask(s.member, s.member.id, 'me?'), 'OT422')
     await expectCode(ask(s.member, s.member2.id, '   '), 'OT422')
