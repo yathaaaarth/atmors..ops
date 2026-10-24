@@ -23,8 +23,12 @@ export type AppContext = {
 
 export const getContext = cache(async (): Promise<AppContext | null | 'no-membership'> => {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return null
+  // Signature-verified JWT claims (local check, see proxy.ts). Account and
+  // membership status are still re-read from the database below.
+  const { data } = await supabase.auth.getClaims()
+  const claims = data?.claims
+  if (!claims?.sub) return null
+  const user = { id: claims.sub, email: typeof claims.email === 'string' ? claims.email : null }
 
   const [{ data: profile }, { data: rows }] = await Promise.all([
     supabase.from('profiles').select('*').eq('user_id', user.id).maybeSingle<Profile>(),
