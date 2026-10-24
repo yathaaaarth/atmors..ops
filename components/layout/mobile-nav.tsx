@@ -48,7 +48,7 @@ export function MobileBell({ unread }: { unread: number }) {
     <Link
       href="/notifications"
       aria-current={active ? 'page' : undefined}
-      className={`relative inline-flex size-11 items-center justify-center rounded-lg md:hidden ${active ? 'bg-brand text-white' : 'text-ink-soft'}`}
+      className={`relative inline-flex size-11 items-center justify-center rounded-full transition active:scale-95 md:hidden ${active ? 'bg-brand/15 text-brand' : 'text-ink-soft'}`}
     >
       <Icon d={ICON.bell} />
       <span className="sr-only">Notifications</span>
@@ -69,23 +69,25 @@ export function MobileNav({ role, pendingReviews, account }: { role: Role; pendi
   // Close the sheet after navigating.
   useEffect(() => { sheet.current?.close() }, [path])
 
-  const tab = 'relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium'
+  const tab = 'group relative flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium transition active:scale-95'
+  // Active tab: tinted pill behind the icon (Material-style), bold label.
+  const pill = (on: boolean) => `inline-flex h-8 w-14 items-center justify-center rounded-full transition ${on ? 'bg-brand/15' : ''}`
   return (
     <>
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 border-t border-line/70 bg-surface/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 md:hidden">
         <div className="mx-auto flex max-w-lg">
           {primary.map((i) => {
             const active = isActive(i.href)
             return (
-              <Link key={i.href} href={i.href} aria-current={active ? 'page' : undefined} className={`${tab} ${active ? 'text-brand' : 'text-ink-soft'}`}>
-                <Icon d={ICON[i.href]} />
+              <Link key={i.href} href={i.href} aria-current={active ? 'page' : undefined} className={`${tab} ${active ? 'font-semibold text-brand' : 'text-ink-soft'}`}>
+                <span className={pill(active)}><Icon d={ICON[i.href]} /></span>
                 {i.label}
-                {i.href === '/approvals' && <Count n={pendingReviews} tone="bg-amber-100 text-amber-900" label="pending" />}
+                {i.href === '/approvals' && <Count n={pendingReviews} tone="bg-warn-soft text-warn ring-1 ring-warn-line" label="pending" />}
               </Link>
             )
           })}
-          <button type="button" className={`${tab} ${moreActive ? 'text-brand' : 'text-ink-soft'}`} aria-haspopup="dialog" onClick={() => sheet.current?.showModal()}>
-            <Icon d={ICON.more} />
+          <button type="button" className={`${tab} ${moreActive ? 'font-semibold text-brand' : 'text-ink-soft'}`} aria-haspopup="dialog" onClick={() => sheet.current?.showModal()}>
+            <span className={pill(moreActive)}><Icon d={ICON.more} /></span>
             More
           </button>
         </div>

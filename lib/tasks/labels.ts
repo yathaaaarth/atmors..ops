@@ -50,4 +50,5 @@ export const NOTIFICATION_LABEL: Record<string, string> = {
   help_requested: 'A teammate asked for your help',
   help_replied: 'New reply on a help request',
   help_solved: 'Help request marked solved',
+  help_reopened: 'Help request reopened',
 }

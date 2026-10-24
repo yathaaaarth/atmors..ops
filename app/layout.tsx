@@ -1,5 +1,10 @@
 import type { Metadata, Viewport } from 'next'
+import { headers } from 'next/headers'
 import './globals.css'
+
+// Applies the saved Appearance (System/Light/Dark) before first paint so the
+// page never flashes the wrong theme. Mirrors lib/client/theme.ts.
+const THEME_SCRIPT = `try{var t=localStorage.getItem('ot:theme');var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}`
 
 export const metadata: Metadata = {
   title: { default: 'Ops Tracker', template: '%s · Ops Tracker' },
@@ -15,11 +20,18 @@ export const metadata: Metadata = {
 
 // viewport-fit=cover + env(safe-area-inset-*) keeps content clear of notches
 // and the home indicator when opened from the home screen.
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#ffffff' }
+export const viewport: Viewport = {
+  width: 'device-width', initialScale: 1, viewportFit: 'cover',
+  themeColor: [{ media: '(prefers-color-scheme: light)', color: '#ffffff' }, { media: '(prefers-color-scheme: dark)', color: '#111a28' }],
+}
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const nonce = (await headers()).get('x-nonce') ?? undefined // per-request CSP nonce (proxy.ts)
   return (
-    <html lang="en">
+    <html lang="en" data-theme="light" suppressHydrationWarning>
+      <head>
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-dvh antialiased">
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-surface focus:px-3 focus:py-2">
           Skip to content

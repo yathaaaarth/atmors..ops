@@ -1,23 +1,63 @@
 /* Tags: UX-A11Y UX-RESPONSIVE (PRD §8 UX, §16 Accessibility) */
 @import "tailwindcss";
 
+/* Light theme tokens. Utilities read these variables, so the dark theme below
+   only has to redefine them. Tones: text colour, *-soft background, *-line border. */
 @theme {
   --color-ink: #0f1b2d;
-  --color-ink-soft: #475569;
-  --color-line: #dbe2ea;
+  --color-ink-soft: #526077;
+  --color-line: #dfe5ec;
   --color-surface: #ffffff;
-  --color-canvas: #f4f6f9;
+  --color-canvas: #f3f5f8;
+  --color-bubble: #edf1f5;
   --color-brand: #1f6f6b;
   --color-brand-strong: #17524f;
   --color-info: #1d4ed8;
-  --color-warn: #a15c00;
+  --color-info-soft: #eff5ff;
+  --color-info-line: #c7dafc;
+  --color-warn: #9a5800;
+  --color-warn-soft: #fff8e8;
+  --color-warn-line: #f6d58a;
   --color-danger: #b42318;
+  --color-danger-soft: #fef2f2;
+  --color-danger-line: #f8caca;
   --color-success: #157347;
+  --color-success-soft: #eefbf3;
+  --color-success-line: #b9ebcd;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --shadow-card: 0 1px 2px rgb(15 27 45 / 0.04), 0 2px 10px rgb(15 27 45 / 0.04);
 }
 
+/* dark: variant follows the chosen theme (System / Light / Dark in Settings). */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
 html { color-scheme: light; }
-body { background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); }
+html[data-theme=dark] {
+  color-scheme: dark;
+  --color-ink: #e7edf5;
+  --color-ink-soft: #9aa8ba;
+  --color-line: #253247;
+  --color-surface: #111a28;
+  --color-canvas: #0a111c;
+  --color-bubble: #1c2738;
+  --color-brand: #1f8f87;
+  --color-brand-strong: #26a59c;
+  --color-info: #8ab6ff;
+  --color-info-soft: #12223d;
+  --color-info-line: #22406c;
+  --color-warn: #f3bb55;
+  --color-warn-soft: #2a1f0d;
+  --color-warn-line: #5b4514;
+  --color-danger: #ff8f86;
+  --color-danger-soft: #2e1417;
+  --color-danger-line: #5e2429;
+  --color-success: #62d49d;
+  --color-success-soft: #0e2a1e;
+  --color-success-line: #1e4f38;
+  --shadow-card: 0 0 0 transparent;
+}
+
+body { background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 
 /* Phones: slightly larger small print (14px -> 15px, 12px -> 13px). All sizes are
    rem, so they also follow the phone's font-size setting (see text-scale meta). */
@@ -32,20 +72,20 @@ a, button, summary, select, label, input, textarea { -webkit-tap-highlight-color
 :focus-visible { outline: 3px solid var(--color-brand); outline-offset: 2px; }
 
 @layer components {
-  .card { @apply rounded-xl border border-line bg-surface p-4 sm:p-5; }
+  .card { @apply rounded-2xl border border-line bg-surface p-4 shadow-(--shadow-card) sm:p-5; }
   .btn, .btn-primary, .btn-secondary, .btn-danger, .btn-ghost {
-    @apply inline-flex min-h-11 md:min-h-10 items-center justify-center gap-2 rounded-lg border border-transparent px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 md:min-h-10 items-center justify-center gap-2 rounded-xl border border-transparent px-4 py-2 text-sm font-medium transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
   }
-  .btn-primary { @apply bg-brand text-white hover:bg-brand-strong; }
+  .btn-primary { @apply bg-brand text-white shadow-sm hover:bg-brand-strong; }
   .btn-secondary { @apply border-line bg-surface text-ink hover:bg-canvas; }
-  .btn-danger { @apply bg-danger text-white hover:opacity-90; }
+  .btn-danger { @apply bg-danger text-white hover:opacity-90 dark:text-canvas; }
   .btn-ghost { @apply text-ink-soft hover:bg-canvas; }
   /* 16px text on phones stops iOS Safari zooming into focused fields. */
-  .input { @apply block w-full min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink placeholder:text-slate-400 focus:border-brand md:min-h-10 md:text-sm; }
+  .input { @apply block w-full min-h-11 rounded-xl border border-line bg-surface px-3 py-2 text-base text-ink transition placeholder:text-ink-soft/60 focus:border-brand focus:ring-4 focus:ring-brand/15 focus:outline-none md:min-h-10 md:text-sm; }
   .label { @apply mb-1 block text-sm font-medium text-ink; }
   .hint { @apply mt-1 text-xs text-ink-soft; }
   .field-error { @apply mt-1 text-xs font-medium text-danger; }
-  .h1 { @apply text-2xl font-semibold tracking-tight; }
+  .h1 { @apply text-[1.65rem] leading-tight font-bold tracking-tight md:text-2xl md:font-semibold; }
   .h2 { @apply text-lg font-semibold; }
   .muted { @apply text-sm text-ink-soft; }
   .table { @apply w-full border-collapse text-left text-sm; }
@@ -53,7 +93,13 @@ a, button, summary, select, label, input, textarea { -webkit-tap-highlight-color
   .table td { @apply border-b border-line px-3 py-2 align-top; }
   .link { @apply font-medium text-brand underline-offset-2 hover:underline; }
   /* Native <dialog>: bottom sheet on phones, centred card from sm up. */
-  .sheet { @apply mx-0 mt-auto mb-0 max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-line bg-surface p-0 pb-[env(safe-area-inset-bottom)] text-ink backdrop:bg-black/40 sm:m-auto sm:w-[min(32rem,calc(100vw-2rem))] sm:rounded-xl sm:pb-0; }
+  .sheet { @apply mx-0 mt-auto mb-0 max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-3xl border border-line bg-surface p-0 pb-[env(safe-area-inset-bottom)] text-ink shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-[2px] dark:backdrop:bg-black/60 sm:m-auto sm:w-[min(32rem,calc(100vw-2rem))] sm:rounded-2xl sm:pb-0; }
   .sheet-actions { @apply flex flex-col-reverse gap-2 sm:flex-row sm:justify-end; }
   .sheet-actions > * { @apply w-full sm:w-auto; }
+  /* Tone chips/boxes shared by badges and notices. */
+  .tone-neutral { @apply border-line bg-canvas text-ink-soft; }
+  .tone-info { @apply border-info-line bg-info-soft text-info; }
+  .tone-warn { @apply border-warn-line bg-warn-soft text-warn; }
+  .tone-danger { @apply border-danger-line bg-danger-soft text-danger; }
+  .tone-success { @apply border-success-line bg-success-soft text-success; }
 }

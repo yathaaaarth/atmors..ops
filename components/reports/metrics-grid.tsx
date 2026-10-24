@@ -21,7 +21,7 @@ export function MetricsGrid({ m }: { m: ReportMetrics }) {
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
       {tiles.map((t) => (
-        <div key={t.label} className={`card p-3 ${t.tone === 'danger' ? 'border-red-300' : t.tone === 'warn' ? 'border-amber-300' : ''}`}>
+        <div key={t.label} className={`card p-3 ${t.tone === 'danger' ? 'border-danger-line' : t.tone === 'warn' ? 'border-warn-line' : ''}`}>
           <dt className="text-xs font-medium text-ink-soft">{t.label}</dt>
           <dd className="mt-1 text-xl font-semibold tabular-nums">{t.value}</dd>
           {t.help && <dd className="mt-1 text-[11px] leading-snug text-ink-soft">{t.help}</dd>}
