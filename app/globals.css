@@ -24,8 +24,9 @@
   --color-success: #157347;
   --color-success-soft: #eefbf3;
   --color-success-line: #b9ebcd;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --shadow-card: 0 1px 2px rgb(15 27 45 / 0.04), 0 2px 10px rgb(15 27 45 / 0.04);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --shadow-card: 0 1px 2px rgb(15 27 45 / 0.05);
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* dark: variant follows the chosen theme (System / Light / Dark in Settings). */
@@ -57,7 +58,27 @@ html[data-theme=dark] {
   --shadow-card: 0 0 0 transparent;
 }
 
-body { background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+body {
+  background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss01"; letter-spacing: -0.006em;
+}
+
+/* Quiet, consistent motion. Respect reduced-motion. */
+a, button, summary, input, select, textarea { transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease; }
+@media (prefers-reduced-motion: no-preference) {
+  /* Conversations and collapsible panels glide open/closed (Chrome 131+; others just snap). */
+  :root { interpolate-size: allow-keywords; }
+  details::details-content { block-size: 0; overflow-y: clip; transition: block-size .26s var(--ease-out-soft), content-visibility .26s allow-discrete; }
+  details[open]::details-content { block-size: auto; }
+  /* Bottom sheets / dialogs fade and rise in. */
+  dialog { transition: opacity .22s var(--ease-out-soft), translate .22s var(--ease-out-soft), overlay .22s allow-discrete, display .22s allow-discrete; opacity: 0; translate: 0 12px; }
+  dialog[open] { opacity: 1; translate: 0 0; }
+  @starting-style { dialog[open] { opacity: 0; translate: 0 12px; } }
+  dialog::backdrop { transition: background-color .22s ease, overlay .22s allow-discrete, display .22s allow-discrete; }
+  @starting-style { dialog[open]::backdrop { background-color: transparent; } }
+  .rise-in { animation: rise-in .24s var(--ease-out-soft) both; }
+}
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 /* Phones: slightly larger small print (14px -> 15px, 12px -> 13px). All sizes are
    rem, so they also follow the phone's font-size setting (see text-scale meta). */
@@ -69,33 +90,38 @@ body { background: var(--color-canvas); color: var(--color-ink); font-family: va
 a, button, summary, select, label, input, textarea { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 
 /* Visible focus for keyboard users everywhere. */
-:focus-visible { outline: 3px solid var(--color-brand); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: 6px; }
 
 @layer components {
-  .card { @apply rounded-2xl border border-line bg-surface p-4 shadow-(--shadow-card) sm:p-5; }
+  .card { @apply rounded-xl border border-line bg-surface p-4 shadow-(--shadow-card) sm:p-5; }
   .btn, .btn-primary, .btn-secondary, .btn-danger, .btn-ghost {
-    @apply inline-flex min-h-11 md:min-h-10 items-center justify-center gap-2 rounded-xl border border-transparent px-4 py-2 text-sm font-medium transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
+    @apply inline-flex min-h-11 md:min-h-10 items-center justify-center gap-2 rounded-lg border border-transparent px-4 py-2 text-sm font-medium select-none disabled:cursor-not-allowed disabled:opacity-50;
   }
-  .btn-primary { @apply bg-brand text-white shadow-sm hover:bg-brand-strong; }
-  .btn-secondary { @apply border-line bg-surface text-ink hover:bg-canvas; }
+  .btn-primary { @apply bg-brand text-white hover:bg-brand-strong active:bg-brand-strong; }
+  .btn-secondary { @apply border-line bg-surface text-ink hover:bg-canvas active:bg-line/60; }
   .btn-danger { @apply bg-danger text-white hover:opacity-90 dark:text-canvas; }
-  .btn-ghost { @apply text-ink-soft hover:bg-canvas; }
+  .btn-ghost { @apply text-ink-soft hover:bg-canvas hover:text-ink active:bg-line/60; }
+  .btn-sm { @apply min-h-9 gap-1.5 px-3 py-1.5 text-[13px] md:min-h-8; }
+  .icon-btn { @apply inline-flex size-9 items-center justify-center rounded-lg text-ink-soft hover:bg-canvas hover:text-ink active:bg-line/60; }
   /* 16px text on phones stops iOS Safari zooming into focused fields. */
-  .input { @apply block w-full min-h-11 rounded-xl border border-line bg-surface px-3 py-2 text-base text-ink transition placeholder:text-ink-soft/60 focus:border-brand focus:ring-4 focus:ring-brand/15 focus:outline-none md:min-h-10 md:text-sm; }
+  .input { @apply block w-full min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-soft/60 focus:border-brand focus:ring-3 focus:ring-brand/12 focus:outline-none md:min-h-10 md:text-sm; }
   .label { @apply mb-1 block text-sm font-medium text-ink; }
   .hint { @apply mt-1 text-xs text-ink-soft; }
   .field-error { @apply mt-1 text-xs font-medium text-danger; }
-  .h1 { @apply text-[1.65rem] leading-tight font-bold tracking-tight md:text-2xl md:font-semibold; }
-  .h2 { @apply text-lg font-semibold; }
+  .h1 { @apply text-2xl leading-tight font-semibold tracking-[-0.02em]; }
+  .h2 { @apply text-[1.05rem] font-semibold tracking-[-0.01em]; }
   .muted { @apply text-sm text-ink-soft; }
   .table { @apply w-full border-collapse text-left text-sm; }
   .table th { @apply border-b border-line px-3 py-2 text-xs font-semibold uppercase tracking-wide text-ink-soft; }
   .table td { @apply border-b border-line px-3 py-2 align-top; }
   .link { @apply font-medium text-brand underline-offset-2 hover:underline; }
   /* Native <dialog>: bottom sheet on phones, centred card from sm up. */
-  .sheet { @apply mx-0 mt-auto mb-0 max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-3xl border border-line bg-surface p-0 pb-[env(safe-area-inset-bottom)] text-ink shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-[2px] dark:backdrop:bg-black/60 sm:m-auto sm:w-[min(32rem,calc(100vw-2rem))] sm:rounded-2xl sm:pb-0; }
+  .sheet { @apply mx-0 mt-auto mb-0 max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-line bg-surface p-0 pb-[env(safe-area-inset-bottom)] text-ink shadow-xl backdrop:bg-black/35 dark:backdrop:bg-black/60 sm:m-auto sm:w-[min(32rem,calc(100vw-2rem))] sm:rounded-xl sm:pb-0; }
   .sheet-actions { @apply flex flex-col-reverse gap-2 sm:flex-row sm:justify-end; }
   .sheet-actions > * { @apply w-full sm:w-auto; }
+  /* Status: small coloured dot + plain text (calmer than filled pills). */
+  .status { @apply inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-ink-soft; }
+  .status::before { content: ''; @apply size-1.5 shrink-0 rounded-full bg-current; }
   /* Tone chips/boxes shared by badges and notices. */
   .tone-neutral { @apply border-line bg-canvas text-ink-soft; }
   .tone-info { @apply border-info-line bg-info-soft text-info; }

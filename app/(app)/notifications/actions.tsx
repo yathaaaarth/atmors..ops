@@ -2,6 +2,7 @@
 // Tags: FR-008
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
+import { IconTrash } from '@/components/ui/icons'
 
 export function OpenNotification({ id, href, unread }: { id: string; href: string; unread: boolean }) {
   const router = useRouter()
@@ -32,11 +33,12 @@ export function DeleteNotification({ id }: { id: string }) {
   const router = useRouter()
   return (
     <button
-      className="btn-ghost min-h-10 md:min-h-8 px-2 py-1 text-danger"
+      className="icon-btn hover:text-danger"
       aria-label="Delete notification"
+      title="Delete"
       onClick={async () => { await api(`/api/notifications/${id}/delete`); router.refresh() }}
     >
-      🗑<span className="sr-only md:not-sr-only md:ml-1">Delete</span>
+      <IconTrash className="size-4" />
     </button>
   )
 }

@@ -5,6 +5,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type { Role } from '@/lib/types'
+import { IconBell } from '@/components/ui/icons'
 
 export const NAV_ITEMS: { href: string; label: string; roles: Role[] }[] = [
   { href: '/dashboard', label: 'Dashboard', roles: ['admin'] },
@@ -28,7 +29,7 @@ export function AppNav({ role, unread, pendingReviews }: { role: Role; unread: n
             key={i.href}
             href={i.href}
             aria-current={active ? 'page' : undefined}
-            className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium ${active ? 'bg-brand text-white' : 'text-ink-soft hover:bg-canvas'}`}
+            className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium ${active ? 'bg-brand text-white' : 'text-ink-soft hover:bg-canvas hover:text-ink'}`}
           >
             {i.label}
             {i.href === '/approvals' && pendingReviews > 0 && (
@@ -42,9 +43,9 @@ export function AppNav({ role, unread, pendingReviews }: { role: Role; unread: n
       <Link
         href="/notifications"
         aria-current={path === '/notifications' ? 'page' : undefined}
-        className={`ml-auto whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium ${path === '/notifications' ? 'bg-brand text-white' : 'text-ink-soft hover:bg-canvas'}`}
+        className={`ml-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium ${path === '/notifications' ? 'bg-brand text-white' : 'text-ink-soft hover:bg-canvas hover:text-ink'}`}
       >
-        <span aria-hidden="true">🔔</span> Notifications
+        <IconBell className="size-4" /> Notifications
         {unread > 0 && (
           <span className="ml-1.5 rounded-full bg-danger px-1.5 text-xs text-white">
             {unread}<span className="sr-only"> unread</span>

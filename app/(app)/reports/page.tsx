@@ -74,5 +74,5 @@ export default async function ReportsPage() {
 }
 
 function status(r: DailyReport) {
-  return r.status === 'closed' ? `✓ Closed (v${r.version})` : r.version > 0 ? `↺ Reopened (v${r.version} kept)` : 'Open'
+  return r.status === 'closed' ? `Closed · v${r.version}` : r.version > 0 ? `Reopened · v${r.version} kept` : 'Open'
 }

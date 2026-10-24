@@ -42,10 +42,10 @@ export default async function NotificationsPage({ searchParams }: { searchParams
             const title = typeof n.payload.title === 'string' ? n.payload.title : null
             const { href } = describeNotification(n)
             return (
-              <li key={n.id} className={`flex flex-wrap items-start justify-between gap-2 p-3 ${n.read_at ? '' : 'bg-info-soft/70'}`}>
+              <li key={n.id} className={`relative flex flex-wrap items-start justify-between gap-2 p-3 pl-5 ${n.read_at ? '' : 'bg-info-soft/40'}`}>
                 <div className="min-w-0">
                   <p className="text-sm font-medium">
-                    {!n.read_at && <span className="mr-1 text-xs font-bold text-info">● NEW</span>}
+                    {!n.read_at && <span className="absolute top-[1.15rem] left-2 size-1.5 rounded-full bg-info" aria-label="Unread" />}
                     {NOTIFICATION_LABEL[n.type] ?? n.type}
                   </p>
                   {title && <p className="truncate text-sm">{title}</p>}

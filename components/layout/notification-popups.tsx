@@ -16,6 +16,7 @@ import { api } from '@/lib/client/api'
 import { describeNotification } from '@/lib/notifications/format'
 import { forgetPush, pushSupported, syncPush } from '@/lib/client/push'
 import { isIOS, isInstalled } from './install-app'
+import { IconBell, IconCheck, IconClose } from '@/components/ui/icons'
 
 type Row = { id: string; type: string; task_id: string | null; payload: Record<string, unknown>; created_at: string }
 type Toast = { id: string; title: string; detail: string | null; href: string }
@@ -108,25 +109,25 @@ export function NotificationPopups({ userId, vapidKey }: { userId: string; vapid
     <>
       <div aria-live="polite" aria-atomic="false" className="pointer-events-none fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-end gap-2 md:inset-x-auto md:right-4 md:bottom-4 md:w-96">
         {toasts.map((t) => (
-          <div key={t.id} role="status" className="pointer-events-auto w-full rounded-xl border border-line bg-surface p-3 shadow-lg">
-            <div className="flex items-start gap-2">
-              <span aria-hidden="true" className="mt-0.5">🔔</span>
+          <div key={t.id} role="status" className="rise-in pointer-events-auto w-full rounded-xl border border-line bg-surface p-3 shadow-lg">
+            <div className="flex items-start gap-2.5">
+              <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-canvas text-ink-soft"><IconBell className="size-4" /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold">{t.title}</p>
                 {t.detail && <p className="mt-0.5 line-clamp-2 break-words text-sm text-ink-soft">{t.detail}</p>}
                 <button className="link mt-1 text-sm" onClick={() => open(t)}>Open</button>
               </div>
-              <button className="btn-ghost min-h-10 md:min-h-8 px-2 py-1" aria-label="Dismiss notification" onClick={() => dismiss(t.id)}>✕</button>
+              <button className="icon-btn size-8" aria-label="Dismiss notification" onClick={() => dismiss(t.id)}><IconClose className="size-4" /></button>
             </div>
           </div>
         ))}
         {permission === 'default' && !promptHidden && (
-          <div role="region" aria-label="Desktop notifications" className="pointer-events-auto w-full rounded-xl border border-brand/40 bg-surface p-3 shadow-lg">
+          <div role="region" aria-label="Desktop notifications" className="rise-in pointer-events-auto w-full rounded-xl border border-line bg-surface p-3 shadow-lg">
             <p className="text-sm font-medium">Get alerts on this device, even when the app is closed?</p>
             <p className="hint">You’ll be alerted when work is assigned, submitted, approved or sent back.</p>
             <div className="mt-2 flex gap-2">
-              <button className="btn-primary min-h-10 md:min-h-8 px-3 py-1" onClick={enableDesktop}>Turn on</button>
-              <button className="btn-ghost min-h-10 md:min-h-8 px-3 py-1" onClick={hidePrompt}>Not now</button>
+              <button className="btn-primary btn-sm" onClick={enableDesktop}>Turn on</button>
+              <button className="btn-ghost btn-sm" onClick={hidePrompt}>Not now</button>
             </div>
           </div>
         )}
@@ -168,8 +169,8 @@ export function DesktopNotificationSetting({ vapidKey }: { vapidKey: string | nu
   if (permission === 'granted') {
     return (
       <div className="space-y-2 text-sm">
-        <p>✓ Pop-ups are <strong>on</strong> for this {device === 'other' ? 'browser' : 'device'}.</p>
-        {push === 'on' && <p>✓ Alerts also arrive when the app is <strong>closed</strong>.</p>}
+        <p className="flex items-center gap-2"><IconCheck className="size-4 text-success" />Pop-ups are on for this {device === 'other' ? 'browser' : 'device'}.</p>
+        {push === 'on' && <p className="flex items-center gap-2"><IconCheck className="size-4 text-success" />Alerts also arrive when the app is closed.</p>}
         {push === 'off' && (
           <p className="text-ink-soft">
             {!pushSupported() ? 'This browser can only show pop-ups while the app is open — you’ll get emails for the rest.'

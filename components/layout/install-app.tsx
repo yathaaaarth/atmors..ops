@@ -5,6 +5,7 @@
 // for pop-up notifications).  Tags: UX-RESPONSIVE (PWA)
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import { IconAlert, IconCheck, IconDownload } from '@/components/ui/icons'
 
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }
 type RelatedApps = { getInstalledRelatedApps?: () => Promise<unknown[]> }
@@ -69,11 +70,11 @@ export function InstallApp({ compact = false }: { compact?: boolean }) {
   }
 
   if (state === 'unknown' || (compact && state === 'standalone')) return null
-  if (state === 'standalone') return <p className="text-sm">✓ You’re using the installed app.</p>
+  if (state === 'standalone') return <p className="flex items-center gap-2 text-sm"><IconCheck className="size-4 text-success" />You’re using the installed app.</p>
   if (state === 'installed') {
     return (
       <p className="text-sm">
-        ✓ Already installed on this phone — open <strong>Ops Tracker</strong> from your home screen.
+        <IconCheck className="mr-1.5 inline size-4 align-[-3px] text-success" />Already installed on this phone — open <strong>Ops Tracker</strong> from your home screen.
         {!compact && <> If its text looks tiny, it was installed with “Desktop site” on: remove it from the home screen and install again from here.</>}
       </p>
     )
@@ -81,7 +82,7 @@ export function InstallApp({ compact = false }: { compact?: boolean }) {
   if (state === 'desktop-site') {
     return (
       <p className="text-sm">
-        ⚠️ <strong>Desktop site</strong> is on, so the app would install with tiny text. Tap <strong>⋮</strong> (top right) → untick <strong>Desktop site</strong>, then install from here.
+        <IconAlert className="mr-1.5 inline size-4 align-[-3px] text-warn" /><strong>Desktop site</strong> is on, so the app would install with tiny text. Tap <strong>⋮</strong> (top right) → untick <strong>Desktop site</strong>, then install from here.
       </p>
     )
   }
@@ -99,7 +100,7 @@ export function InstallApp({ compact = false }: { compact?: boolean }) {
   return (
     <>
       <button className={compact ? 'btn-secondary w-full' : 'btn-primary'} onClick={install}>
-        <span aria-hidden="true">⬇</span> Install app{canPrompt ? '' : '…'}
+        <IconDownload className="size-4" />Install app
       </button>
       <dialog ref={steps} aria-labelledby="install-steps-h" className="sheet" onClick={(e) => { if (e.target === e.currentTarget) steps.current?.close() }}>
         <div className="space-y-3 p-5">
