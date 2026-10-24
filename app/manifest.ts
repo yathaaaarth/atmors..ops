@@ -1,7 +1,6 @@
 // Web app manifest: lets people add Ops Tracker to their phone's home screen
 // and open it full-screen like an app.  Tags: UX-RESPONSIVE (PWA)
 import type { MetadataRoute } from 'next'
-import { serverEnv } from '@/lib/server-env'
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -22,7 +21,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: '/icons/512', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
     // Lets the page ask Chrome (getInstalledRelatedApps) whether it is already installed.
-    related_applications: [{ platform: 'webapp', url: `${serverEnv().APP_URL}/manifest.webmanifest` }],
+    related_applications: [{ platform: 'webapp', url: '/manifest.webmanifest' }], // resolved against this manifest's own origin
     shortcuts: [
       { name: 'My work', url: '/my-work' },
       { name: 'Notifications', url: '/notifications' },
