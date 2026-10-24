@@ -7,6 +7,7 @@ import { OrgSettingsForm, ProfileForm } from './forms'
 import { PasswordForm } from './password-form'
 import { DesktopNotificationSetting } from '@/components/layout/notification-popups'
 import { InstallApp } from '@/components/layout/install-app'
+import { serverEnv } from '@/lib/server-env'
 
 export const metadata: Metadata = { title: 'Settings' }
 
@@ -24,8 +25,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </section>
         <section className="card" aria-labelledby="pop-h">
           <h2 id="pop-h" className="h2 mb-3">Pop-up notifications</h2>
-          <p className="muted mb-3">In-app pop-ups always appear while Atmors Ops is open. System pop-ups also alert you on your phone or computer when the app is in the background.</p>
-          <DesktopNotificationSetting />
+          <p className="muted mb-3">In-app pop-ups always appear while Atmors Ops is open. Turn on pop-ups on each phone or computer you use to get alerts there even when the app is closed. Without them, you’ll get an email instead.</p>
+          <DesktopNotificationSetting vapidKey={serverEnv().VAPID_PUBLIC_KEY ?? null} />
         </section>
         <section id="install" className="card" aria-labelledby="install-h">
           <h2 id="install-h" className="h2 mb-3">Install on your phone</h2>

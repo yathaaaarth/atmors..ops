@@ -8,6 +8,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type { Role } from '@/lib/types'
 import { NAV_ITEMS } from './app-nav'
+import { SignOutButton } from './notification-popups'
 
 const ICON: Record<string, string> = {
   '/dashboard': 'M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10',
@@ -107,9 +108,7 @@ export function MobileNav({ role, pendingReviews, account }: { role: Role; pendi
           )}
           <div className="sheet-actions mt-4">
             <button type="button" className="btn-ghost" onClick={() => sheet.current?.close()}>Close</button>
-            <form action="/auth/signout" method="post">
-              <button className="btn-secondary w-full">Sign out</button>
-            </form>
+            <SignOutButton className="btn-secondary w-full" />
           </div>
         </div>
       </dialog>

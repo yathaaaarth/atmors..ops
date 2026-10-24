@@ -4,15 +4,17 @@
 //   * authentication via validated Supabase session                    [FR-001]
 //   * best-effort per-user rate limit                                  [SEC-ABUSE]
 //   * uniform, non-leaky error responses; server logs without secrets  [SEC-ERRORS]
+//   * after a successful change: send queued push/email in the background [FR-008]
 // Authorization itself lives in the database (RLS + RPC checks).       [§3.2]
 import 'server-only'
-import { NextResponse, type NextRequest } from 'next/server'
+import { after, NextResponse, type NextRequest } from 'next/server'
 import type { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { ApiError, fromDbError } from '@/lib/api/errors'
 import { isSameOrigin } from '@/lib/api/origin'
 import { rateLimit } from '@/lib/api/rate-limit'
 import { serverEnv } from '@/lib/server-env'
+import { deliverPending } from '@/lib/notifications/worker'
 
 const MAX_BODY_BYTES = 64 * 1024
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
@@ -67,6 +69,11 @@ export function route<P extends Record<string, string>, S extends z.ZodType | un
 
       const params = await context.params
       const result = await fn({ req, params, body: body as never, user, supabase })
+      // Task/report changes queue notifications in the same transaction; deliver
+      // them now (after the response is sent) instead of waiting for the cron.
+      if (MUTATING.has(req.method) && serverEnv().SUPABASE_SERVICE_ROLE_KEY) {
+        after(() => deliverPending().catch((e) => console.error('[notify] delivery failed:', (e as Error).message)))
+      }
       if (result instanceof Response) return result
       return NextResponse.json({ data: result ?? null })
     } catch (e) {
