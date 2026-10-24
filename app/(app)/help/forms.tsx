@@ -1,14 +1,31 @@
 'use client'
 // Tags: team help
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
 import { Notice } from '@/components/ui/states'
+
+const OTHER = '__other'
+
+/** Opens (and scrolls to) the request a notification linked to: /help#h-<id>. */
+export function OpenFromHash() {
+  useEffect(() => {
+    const open = () => {
+      const el = window.location.hash ? document.getElementById(window.location.hash.slice(1)) : null
+      if (el instanceof HTMLDetailsElement) { el.open = true; el.scrollIntoView({ block: 'start' }) }
+    }
+    open()
+    window.addEventListener('hashchange', open)
+    return () => window.removeEventListener('hashchange', open)
+  }, [])
+  return null
+}
 
 export function AskHelpForm({ people, tasks, defaultTask }: { people: { id: string; name: string }[]; tasks: { id: string; title: string }[]; defaultTask?: string }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
+  const [about, setAbout] = useState(defaultTask ?? '')
   if (people.length === 0) return <p className="muted">There’s no one else on the team yet.</p>
   return (
     <form
@@ -20,10 +37,17 @@ export function AskHelpForm({ people, tasks, defaultTask }: { people: { id: stri
         const fd = new FormData(form)
         setBusy(true)
         setMsg(null)
-        const r = await api('/api/help', 'POST', { helper_id: fd.get('helper_id'), message: fd.get('message'), task_id: fd.get('task_id') || null })
+        const other = about === OTHER
+        const r = await api('/api/help', 'POST', {
+          helper_id: fd.get('helper_id'),
+          message: fd.get('message'),
+          task_id: other || !about ? null : about,
+          about: other ? fd.get('about') ?? '' : undefined,
+        })
         setBusy(false)
         if (!r.ok) return setMsg({ tone: 'error', text: r.details?.[0]?.message ?? r.message })
         form.reset()
+        setAbout('')
         setMsg({ tone: 'success', text: 'Sent. They’ve been notified.' })
         router.refresh()
       }}
@@ -36,11 +60,22 @@ export function AskHelpForm({ people, tasks, defaultTask }: { people: { id: stri
         </select>
       </div>
       <div>
-        <label htmlFor="h-task" className="label">About a task (optional)</label>
-        <select id="h-task" name="task_id" className="input" defaultValue={defaultTask ?? ''}>
-          <option value="">— Not about a specific task —</option>
-          {tasks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+        <label htmlFor="h-task" className="label">About (optional)</label>
+        <select id="h-task" className="input" value={about} onChange={(e) => setAbout(e.target.value)}>
+          <option value="">— Nothing specific —</option>
+          {tasks.length > 0 && (
+            <optgroup label="One of your tasks">
+              {tasks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+            </optgroup>
+          )}
+          <option value={OTHER}>Something else — I’ll type it</option>
         </select>
+        {about === OTHER && (
+          <>
+            <label htmlFor="h-about" className="sr-only">What is it about?</label>
+            <input id="h-about" name="about" required maxLength={200} autoFocus className="input mt-2" placeholder="e.g. Brand guidelines, client call, laptop setup" />
+          </>
+        )}
       </div>
       <div className="sm:col-span-2">
         <label htmlFor="h-msg" className="label">What do you need?</label>

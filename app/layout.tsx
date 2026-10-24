@@ -9,6 +9,8 @@ export const metadata: Metadata = {
   icons: { icon: '/icon.svg', apple: { url: '/icons/180', sizes: '180x180', type: 'image/png' } },
   appleWebApp: { capable: true, title: 'Ops Tracker', statusBarStyle: 'default' },
   formatDetection: { telephone: false },
+  // Follow the phone's font-size setting, including in the installed app.
+  other: { 'text-scale': 'scale' },
 }
 
 // viewport-fit=cover + env(safe-area-inset-*) keeps content clear of notches

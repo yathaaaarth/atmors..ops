@@ -17,7 +17,13 @@
 }
 
 html { color-scheme: light; }
-body { background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); }
+
+/* Phones: slightly larger small print (14px -> 15px, 12px -> 13px). All sizes are
+   rem, so they also follow the phone's font-size setting (see text-scale meta). */
+@media (max-width: 47.99rem) {
+  :root { --text-sm: 0.9375rem; --text-xs: 0.8125rem; }
+}
 
 /* Phones: no grey tap flash, no double-tap-zoom delay on controls. */
 a, button, summary, select, label, input, textarea { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }

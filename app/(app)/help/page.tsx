@@ -7,7 +7,8 @@ import { getMembers, nameMap } from '@/lib/data/members'
 import { formatDateTime } from '@/lib/dates'
 import type { HelpReply, HelpRequest } from '@/lib/types'
 import { EmptyState, PageHeader } from '@/components/ui/states'
-import { AskHelpForm, HelpActions } from './forms'
+import { AutoRefresh } from '@/components/ui/auto-refresh'
+import { AskHelpForm, HelpActions, OpenFromHash } from './forms'
 
 export const metadata: Metadata = { title: 'Help' }
 
@@ -40,6 +41,8 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader title="Help" description="Stuck? Ask any teammate. They get an alert and can reply here." />
+      <AutoRefresh seconds={20} />
+      <OpenFromHash />
       <section className="card mb-6" aria-labelledby="ask-h">
         <h2 id="ask-h" className="h2 mb-3">Ask a teammate</h2>
         <AskHelpForm
@@ -54,22 +57,35 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         {groups.map((g) => g.list.length > 0 && (
           <section key={g.title} aria-label={g.title}>
             <h2 className="h2 mb-2">{g.title} <span className="muted">({g.list.filter((r) => r.status === 'open').length} open)</span></h2>
-            <ul className="space-y-3">
-              {g.list.map((r) => (
-                <li key={r.id} id={`h-${r.id}`} className={`card scroll-mt-28 space-y-3 ${r.status === 'solved' ? 'opacity-75' : ''}`}>
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <p className="text-sm text-ink-soft">
-                      <strong className="text-ink">{who(r.requester_id)}</strong> → <strong className="text-ink">{who(r.helper_id)}</strong> · {formatDateTime(r.created_at, tz)}
-                    </p>
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${r.status === 'open' ? 'bg-amber-100 text-amber-900' : 'bg-green-100 text-green-900'}`}>
-                      {r.status === 'open' ? 'Open' : 'Solved'}
-                    </span>
-                  </div>
+            <ul className="space-y-2">
+              {g.list.map((r) => {
+                const thread = (replies ?? []).filter((x) => x.request_id === r.id)
+                const last = thread.at(-1)
+                return (
+                <li key={r.id}>
+                  {/* Collapsed tab; tap to expand. Not controlled by React, so live refreshes keep it open. */}
+                  <details id={`h-${r.id}`} className={`group card scroll-mt-28 p-0 sm:p-0 ${r.status === 'solved' ? 'opacity-75' : ''}`}>
+                    <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{r.task_title ?? r.message}</span>
+                        <span className="block truncate text-sm text-ink-soft">
+                          {who(r.requester_id)} → {who(r.helper_id)}
+                          {last ? ` · ${who(last.author_id)}: ${last.body}` : ` · ${formatDateTime(r.created_at, tz)}`}
+                        </span>
+                      </span>
+                      {thread.length > 0 && <span className="shrink-0 text-sm text-ink-soft" aria-label={`${thread.length} replies`}>💬 {thread.length}</span>}
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${r.status === 'open' ? 'bg-amber-100 text-amber-900' : 'bg-green-100 text-green-900'}`}>
+                        {r.status === 'open' ? 'Open' : 'Solved'}
+                      </span>
+                      <span aria-hidden="true" className="shrink-0 text-ink-soft transition group-open:rotate-180">▾</span>
+                    </summary>
+                    <div className="space-y-3 border-t border-line px-4 py-3">
+                  <p className="text-xs text-ink-soft">{formatDateTime(r.created_at, tz)}</p>
                   {r.task_title && <p className="text-sm">📌 About: <span className="font-medium">{r.task_title}</span></p>}
                   <p className="whitespace-pre-wrap break-words">{r.message}</p>
-                  {(replies ?? []).some((x) => x.request_id === r.id) && (
+                  {thread.length > 0 && (
                     <ul className="space-y-2 border-l-2 border-line pl-3">
-                      {(replies ?? []).filter((x) => x.request_id === r.id).map((x) => (
+                      {thread.map((x) => (
                         <li key={x.id}>
                           <p className="text-xs text-ink-soft"><strong className="text-ink">{who(x.author_id)}</strong> · {formatDateTime(x.created_at, tz)}</p>
                           <p className="whitespace-pre-wrap break-words text-sm">{x.body}</p>
@@ -78,8 +94,11 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
                     </ul>
                   )}
                   <HelpActions id={r.id} solved={r.status === 'solved'} />
+                    </div>
+                  </details>
                 </li>
-              ))}
+                )
+              })}
             </ul>
           </section>
         ))}
