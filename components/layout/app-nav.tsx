@@ -1,11 +1,12 @@
 // Primary navigation; items shown per role (convenience only — every page and
-// API re-checks access server-side).  Tags: UX-RESPONSIVE §8 IA
+// API re-checks access server-side). Desktop/tablet only; phones get MobileNav.
+// Tags: UX-RESPONSIVE §8 IA
 'use client'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type { Role } from '@/lib/types'
 
-const ITEMS: { href: string; label: string; roles: Role[] }[] = [
+export const NAV_ITEMS: { href: string; label: string; roles: Role[] }[] = [
   { href: '/dashboard', label: 'Dashboard', roles: ['admin', 'reviewer'] },
   { href: '/my-work', label: 'My work', roles: ['admin', 'reviewer', 'member'] },
   { href: '/tasks', label: 'Tasks', roles: ['admin', 'reviewer', 'member'] },
@@ -18,8 +19,8 @@ const ITEMS: { href: string; label: string; roles: Role[] }[] = [
 export function AppNav({ role, unread, pendingReviews }: { role: Role; unread: number; pendingReviews: number }) {
   const path = usePathname()
   return (
-    <nav aria-label="Main" className="-mx-1 flex gap-1 overflow-x-auto pb-1">
-      {ITEMS.filter((i) => i.roles.includes(role)).map((i) => {
+    <nav aria-label="Main" className="-mx-1 hidden gap-1 overflow-x-auto pb-1 md:flex">
+      {NAV_ITEMS.filter((i) => i.roles.includes(role)).map((i) => {
         const active = path === i.href || path.startsWith(`${i.href}/`)
         return (
           <Link

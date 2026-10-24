@@ -7,7 +7,7 @@ export function OpenNotification({ id, href, unread }: { id: string; href: strin
   const router = useRouter()
   return (
     <button
-      className="btn-secondary min-h-8 px-3 py-1"
+      className="btn-secondary min-h-10 md:min-h-8 px-3 py-1"
       onClick={async () => {
         if (unread) await api(`/api/notifications/${id}/read`)
         router.push(href)

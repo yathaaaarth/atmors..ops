@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation'
 import { getBrowserClient } from '@/lib/supabase/browser'
 import { api } from '@/lib/client/api'
 import { NOTIFICATION_LABEL } from '@/lib/tasks/labels'
+import { isIOS, isInstalled } from './install-app'
 
 type Row = { id: string; type: string; task_id: string | null; payload: Record<string, unknown>; created_at: string }
 type Toast = { id: string; title: string; detail: string | null; href: string }
@@ -97,7 +98,7 @@ export function NotificationPopups({ userId }: { userId: string }) {
     const p = await Notification.requestPermission()
     setPermission(p)
     if (p === 'granted') {
-      void showDesktop({ id: 'welcome', title: 'Desktop pop-ups are on', detail: 'You’ll see Atmors Ops alerts even when this tab is in the background.', href: '/notifications' })
+      void showDesktop({ id: 'welcome', title: 'Pop-ups are on', detail: 'You’ll see Atmors Ops alerts even when the app is in the background.', href: '/notifications' })
     }
   }
 
@@ -108,7 +109,7 @@ export function NotificationPopups({ userId }: { userId: string }) {
 
   return (
     <>
-      <div aria-live="polite" aria-atomic="false" className="pointer-events-none fixed inset-x-3 bottom-3 z-50 flex flex-col items-end gap-2 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-96">
+      <div aria-live="polite" aria-atomic="false" className="pointer-events-none fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-end gap-2 md:inset-x-auto md:right-4 md:bottom-4 md:w-96">
         {toasts.map((t) => (
           <div key={t.id} role="status" className="pointer-events-auto w-full rounded-xl border border-line bg-surface p-3 shadow-lg">
             <div className="flex items-start gap-2">
@@ -118,17 +119,17 @@ export function NotificationPopups({ userId }: { userId: string }) {
                 {t.detail && <p className="mt-0.5 line-clamp-2 break-words text-sm text-ink-soft">{t.detail}</p>}
                 <button className="link mt-1 text-sm" onClick={() => open(t)}>Open</button>
               </div>
-              <button className="btn-ghost min-h-8 px-2 py-1" aria-label="Dismiss notification" onClick={() => dismiss(t.id)}>✕</button>
+              <button className="btn-ghost min-h-10 md:min-h-8 px-2 py-1" aria-label="Dismiss notification" onClick={() => dismiss(t.id)}>✕</button>
             </div>
           </div>
         ))}
         {permission === 'default' && !promptHidden && (
           <div role="region" aria-label="Desktop notifications" className="pointer-events-auto w-full rounded-xl border border-brand/40 bg-surface p-3 shadow-lg">
-            <p className="text-sm font-medium">Get pop-ups when this tab is in the background?</p>
+            <p className="text-sm font-medium">Get pop-ups when the app is in the background?</p>
             <p className="hint">You’ll be alerted when work is assigned, submitted, approved or sent back.</p>
             <div className="mt-2 flex gap-2">
-              <button className="btn-primary min-h-8 px-3 py-1" onClick={enableDesktop}>Turn on</button>
-              <button className="btn-ghost min-h-8 px-3 py-1" onClick={hidePrompt}>Not now</button>
+              <button className="btn-primary min-h-10 md:min-h-8 px-3 py-1" onClick={enableDesktop}>Turn on</button>
+              <button className="btn-ghost min-h-10 md:min-h-8 px-3 py-1" onClick={hidePrompt}>Not now</button>
             </div>
           </div>
         )}
@@ -140,17 +141,27 @@ export function NotificationPopups({ userId }: { userId: string }) {
 /** Settings control: shows current state and lets the user (re)enable pop-ups. */
 export function DesktopNotificationSetting() {
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('unsupported')
-  useEffect(() => { if (desktopSupported()) setPermission(Notification.permission) }, [])
+  const [device, setDevice] = useState<'ios' | 'ios-app' | 'other'>('other')
+  useEffect(() => {
+    if (desktopSupported()) setPermission(Notification.permission)
+    if (isIOS()) setDevice(isInstalled() ? 'ios-app' : 'ios')
+  }, [])
   if (permission === 'unsupported') {
-    return <p className="muted">This browser doesn’t support desktop pop-ups. In-app pop-ups still appear while the app is open.</p>
+    if (device === 'ios') {
+      return <p className="text-sm">On iPhone and iPad, pop-ups work once Ops Tracker is added to your Home Screen (see <a className="link" href="#install">Install on your phone</a>). Open it from there and come back here.</p>
+    }
+    return <p className="muted">This browser doesn’t support system pop-ups. In-app pop-ups still appear while the app is open.</p>
   }
-  if (permission === 'granted') return <p className="text-sm">✓ Desktop pop-ups are <strong>on</strong> for this browser.</p>
+  if (permission === 'granted') return <p className="text-sm">✓ Pop-ups are <strong>on</strong> for this {device === 'other' ? 'browser' : 'device'}.</p>
   if (permission === 'denied') {
-    return <p className="text-sm">Desktop pop-ups are <strong>blocked</strong> in this browser. To allow them, click the lock/site icon next to the address bar → Notifications → Allow, then reload.</p>
+    const how = device !== 'other'
+      ? 'open the iPhone Settings app → Notifications → Ops Tracker → Allow Notifications.'
+      : 'tap the lock/site icon next to the address bar (on Android: ⋮ → Settings → Site settings) → Notifications → Allow, then reload.'
+    return <p className="text-sm">Pop-ups are <strong>blocked</strong>. To allow them, {how}</p>
   }
   return (
     <button className="btn-secondary" onClick={async () => setPermission(await Notification.requestPermission())}>
-      Turn on desktop pop-ups
+      Turn on pop-ups
     </button>
   )
 }

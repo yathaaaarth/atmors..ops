@@ -47,7 +47,7 @@ export function ActionDialog({
       <button type="button" className={triggerClass} onClick={() => { setError(null); ref.current?.showModal() }}>
         {trigger}
       </button>
-      <dialog ref={ref} aria-labelledby={`${id}-t`} className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-line p-0 backdrop:bg-black/40">
+      <dialog ref={ref} aria-labelledby={`${id}-t`} className="sheet">
         <form onSubmit={submit} className="space-y-4 p-5">
           <h2 id={`${id}-t`} className="h2">{title}</h2>
           {description && <p className="muted">{description}</p>}
@@ -68,7 +68,7 @@ export function ActionDialog({
             </div>
           ))}
           {error && <p role="alert" className="field-error text-sm">{error}</p>}
-          <div className="flex justify-end gap-2">
+          <div className="sheet-actions">
             <button type="button" className="btn-ghost" onClick={() => ref.current?.close()}>Cancel</button>
             <button type="submit" className={confirmClass} disabled={busy} aria-busy={busy}>
               {busy ? 'Working…' : confirmLabel}

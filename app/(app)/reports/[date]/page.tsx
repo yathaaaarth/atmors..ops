@@ -118,7 +118,26 @@ function RowTable({ title, rows, tz, names }: { title: string; rows: ReportRow[]
   return (
     <section aria-label={title}>
       <h2 className="h2 mb-2">{title} <span className="muted">({rows.length})</span></h2>
-      <div className="card overflow-x-auto p-0">
+      <ul className="card divide-y divide-line p-0 md:hidden">
+        {rows.map((x) => (
+          <li key={x.task_id} className="p-3">
+            <Link className="link block" href={`/tasks/${x.task_id}`}>{x.title}</Link>
+            <div className="mt-1.5 flex flex-wrap gap-1.5"><StatusBadge status={x.status} />{x.was_overdue && <OverdueBadge />}</div>
+            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
+              <dt className="text-ink-soft">Owner</dt><dd>{x.assignee_name ?? names.get(x.assignee_id ?? '') ?? '—'}</dd>
+              <dt className="text-ink-soft">Deadline</dt><dd>{formatDateTime(x.due_at, tz)}</dd>
+              <dt className="text-ink-soft">Submitted</dt><dd>{formatDateTime(x.submitted_at, tz)}</dd>
+              <dt className="text-ink-soft">Approved</dt>
+              <dd>
+                {formatDateTime(x.approved_at, tz)}
+                {x.approved_on_time === true && <span className="text-xs text-success"> · on time</span>}
+                {x.approved_on_time === false && <span className="text-xs text-warn"> · after deadline</span>}
+              </dd>
+            </dl>
+          </li>
+        ))}
+      </ul>
+      <div className="card hidden overflow-x-auto p-0 md:block">
         <table className="table">
           <thead><tr><th scope="col">Task</th><th scope="col">Owner</th><th scope="col">Status at {rows[0] && 'carry_forward_date' in rows[0] ? 'close' : 'now'}</th><th scope="col">Deadline</th><th scope="col">Submitted</th><th scope="col">Approved</th></tr></thead>
           <tbody>

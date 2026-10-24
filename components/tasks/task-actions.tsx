@@ -52,7 +52,7 @@ export function TaskActions({
       <h2 id="actions-h" className="h2">Next action</h2>
       {hint && <p className="text-sm font-medium text-brand">→ {hint}</p>}
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {actions.includes('start') && (
           <button className="btn-primary" disabled={busy} onClick={() => quick('start', 'Work started.')}>Start work</button>
         )}

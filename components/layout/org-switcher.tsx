@@ -10,7 +10,7 @@ export function OrgSwitcher({ current, options }: { current: string; options: { 
     <label className="flex items-center gap-1">
       <span className="sr-only">Organization</span>
       <select
-        className="input min-h-8 py-1"
+        className="input min-h-10 md:min-h-8 py-1"
         defaultValue={current}
         onChange={async (e) => {
           const r = await api('/api/org/select', 'POST', { organization_id: e.target.value })
