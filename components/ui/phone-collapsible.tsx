@@ -3,6 +3,7 @@
 // Tags: UX-RESPONSIVE
 'use client'
 import { useEffect, useRef } from 'react'
+import { IconChevronDown } from '@/components/ui/icons'
 
 export function PhoneCollapsible({ summary, defaultOpen, className = '', children }: { summary: React.ReactNode; defaultOpen?: boolean; className?: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null)
@@ -17,7 +18,7 @@ export function PhoneCollapsible({ summary, defaultOpen, className = '', childre
     <details ref={ref} open={defaultOpen} className={`group ${className}`}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-medium md:hidden [&::-webkit-details-marker]:hidden">
         {summary}
-        <span aria-hidden="true" className="text-ink-soft transition group-open:rotate-180">▾</span>
+        <IconChevronDown className="size-4 text-ink-soft transition-transform duration-200 group-open:rotate-180" />
       </summary>
       {children}
     </details>

@@ -11,6 +11,7 @@ import { EmptyState, PageHeader } from '@/components/ui/states'
 import { AutoRefresh } from '@/components/ui/auto-refresh'
 import { PhoneCollapsible } from '@/components/ui/phone-collapsible'
 import { AskHelpForm, HelpThread, OpenFromHash } from './forms'
+import { IconChevronDown, IconPencil } from '@/components/ui/icons'
 
 export const metadata: Metadata = { title: 'Help' }
 
@@ -48,7 +49,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
       {/* Live updates are primary; this re-checks every 5s while a thread is open, 20s otherwise. */}
       <AutoRefresh seconds={20} fastSeconds={5} fastWhen="details[data-thread][open]" />
       <OpenFromHash />
-      <PhoneCollapsible className="card mb-6" defaultOpen={!!task} summary={<span className="text-base">✍️ Ask a teammate</span>}>
+      <PhoneCollapsible className="card mb-6" defaultOpen={!!task} summary={<span className="flex items-center gap-2 text-base"><IconPencil className="size-4 text-ink-soft" />Ask a teammate</span>}>
         <h2 className="h2 mb-3 hidden md:block">Ask a teammate</h2>
         <div className="pb-3 md:pb-0">
           <AskHelpForm
@@ -80,7 +81,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
                   {/* Collapsed tab; tap to expand. Not controlled by React, so live refreshes keep it open. */}
                   <details id={`h-${r.id}`} data-thread className={`group card scroll-mt-28 p-0 sm:p-0 ${r.status === 'solved' ? 'opacity-80' : ''}`}>
                     <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
-                      <span aria-hidden="true" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-brand/10 font-semibold text-brand">
+                      <span aria-hidden="true" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-canvas text-sm font-semibold text-ink-soft ring-1 ring-line">
                         {(mine === 'helper' ? who(r.requester_id) : who(r.helper_id)).slice(0, 1).toUpperCase()}
                       </span>
                       <span className="min-w-0 flex-1">
@@ -90,10 +91,11 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
                           {last ? ` · ${who(last.author_id)}: ${last.deleted_at ? 'Message deleted' : last.body}` : ` · ${formatDateTime(r.created_at, tz)}`}
                         </span>
                       </span>
-                      {unread && <span className="size-2.5 shrink-0 rounded-full bg-brand" aria-label="New messages" />}
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${r.status === 'open' ? 'bg-warn-soft text-warn' : 'bg-success-soft text-success'}`}>
+                      {unread && <span className="size-2 shrink-0 rounded-full bg-info" aria-label="New messages" />}
+                      <span className={`status shrink-0 ${r.status === 'open' ? 'text-warn' : 'text-success'}`}>
                         {r.status === 'open' ? 'Open' : 'Solved'}
                       </span>
+                      <IconChevronDown className="size-4 shrink-0 text-ink-soft transition-transform duration-200 group-open:rotate-180" />
                     </summary>
                     <HelpThread
                       id={r.id}

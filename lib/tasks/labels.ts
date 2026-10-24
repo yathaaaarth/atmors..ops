@@ -2,14 +2,14 @@
 // Tags: UX-A11Y (PRD §8 "do not rely on color alone", §16 Accessibility)
 import type { Priority, TaskStatus } from '@/lib/types'
 
-export const STATUS_META: Record<TaskStatus, { label: string; glyph: string; tone: string }> = {
-  draft: { label: 'Draft', glyph: '○', tone: 'neutral' },
-  assigned: { label: 'Assigned', glyph: '◔', tone: 'info' },
-  in_progress: { label: 'In progress', glyph: '◑', tone: 'info' },
-  submitted: { label: 'Submitted — awaiting review', glyph: '◕', tone: 'warn' },
-  changes_requested: { label: 'Changes requested', glyph: '↺', tone: 'danger' },
-  approved: { label: 'Approved', glyph: '✓', tone: 'success' },
-  cancelled: { label: 'Cancelled', glyph: '✕', tone: 'muted' },
+export const STATUS_META: Record<TaskStatus, { label: string; tone: string }> = {
+  draft: { label: 'Draft', tone: 'neutral' },
+  assigned: { label: 'Assigned', tone: 'info' },
+  in_progress: { label: 'In progress', tone: 'info' },
+  submitted: { label: 'Submitted — awaiting review', tone: 'warn' },
+  changes_requested: { label: 'Changes requested', tone: 'danger' },
+  approved: { label: 'Approved', tone: 'success' },
+  cancelled: { label: 'Cancelled', tone: 'muted' },
 }
 
 export const PRIORITY_LABEL: Record<Priority, string> = {

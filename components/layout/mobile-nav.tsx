@@ -26,7 +26,7 @@ const ICON: Record<string, string> = {
 
 function Icon({ d }: { d: string | undefined }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
       <path d={d} />
     </svg>
   )
@@ -35,7 +35,7 @@ function Icon({ d }: { d: string | undefined }) {
 function Count({ n, tone, label }: { n: number; tone: string; label: string }) {
   if (n <= 0) return null
   return (
-    <span className={`absolute top-1 left-1/2 ml-1.5 min-w-5 rounded-full px-1 text-center text-[11px] font-semibold leading-5 ${tone}`}>
+    <span className={`absolute top-1.5 left-1/2 ml-1.5 min-w-[18px] rounded-full px-1 text-center text-[10px] font-semibold leading-[18px] ring-2 ring-surface ${tone}`}>
       {n > 99 ? '99+' : n}<span className="sr-only"> {label}</span>
     </span>
   )
@@ -48,7 +48,7 @@ export function MobileBell({ unread }: { unread: number }) {
     <Link
       href="/notifications"
       aria-current={active ? 'page' : undefined}
-      className={`relative inline-flex size-11 items-center justify-center rounded-full transition active:scale-95 md:hidden ${active ? 'bg-brand/15 text-brand' : 'text-ink-soft'}`}
+      className={`relative inline-flex size-10 items-center justify-center rounded-lg md:hidden ${active ? 'bg-canvas text-brand' : 'text-ink-soft hover:bg-canvas'}`}
     >
       <Icon d={ICON.bell} />
       <span className="sr-only">Notifications</span>
@@ -69,9 +69,9 @@ export function MobileNav({ role, pendingReviews, account }: { role: Role; pendi
   // Close the sheet after navigating.
   useEffect(() => { sheet.current?.close() }, [path])
 
-  const tab = 'group relative flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium transition active:scale-95'
-  // Active tab: tinted pill behind the icon (Material-style), bold label.
-  const pill = (on: boolean) => `inline-flex h-8 w-14 items-center justify-center rounded-full transition ${on ? 'bg-brand/15' : ''}`
+  const tab = 'relative flex min-h-[3.75rem] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium tracking-[0.01em]'
+  // Active tab: brand colour plus a short indicator line along the top edge.
+  const pill = (on: boolean) => `inline-flex items-center justify-center before:absolute before:top-0 before:left-1/2 before:h-0.5 before:w-8 before:-translate-x-1/2 before:rounded-full before:transition-colors ${on ? 'before:bg-brand' : 'before:bg-transparent'}`
   return (
     <>
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 border-t border-line/70 bg-surface/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 md:hidden">

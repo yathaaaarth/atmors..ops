@@ -17,6 +17,7 @@ import { StatusBadge, PriorityBadge, OverdueBadge } from '@/components/ui/status
 import { TaskActions } from '@/components/tasks/task-actions'
 import { CommentForm } from '@/components/tasks/comment-form'
 import { AttachmentUpload } from '@/components/tasks/attachment-upload'
+import { IconHelp, IconLink, IconPaperclip } from '@/components/ui/icons'
 
 export const metadata: Metadata = { title: 'Task' }
 
@@ -50,7 +51,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             {ctx.role === 'admin'
               ? <Link href="/tasks" className="link text-sm">← Tasks</Link>
               : <Link href="/my-work" className="link text-sm">← My work</Link>}
-            {task.assignee_id === ctx.userId && <Link href={`/help?task=${task.id}`} className="link text-sm">🙋 Ask a teammate for help</Link>}
+            {task.assignee_id === ctx.userId && <Link href={`/help?task=${task.id}`} className="link inline-flex items-center gap-1.5 text-sm"><IconHelp className="size-4" />Ask a teammate for help</Link>}
           </div>
           <h1 className="h1 mt-1 break-words">{task.title}</h1>
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -89,15 +90,17 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           <h2 id="files-h" className="h2">Deliverables & attachments</h2>
           <ul className="space-y-2 text-sm">
             {(comments ?? []).filter((c) => c.kind === 'deliverable_link').map((c) => (
-              <li key={c.id}>
-                🔗 <a href={c.url!} target="_blank" rel="noopener noreferrer nofollow" className="link break-all">{c.url}</a>
-                <span className="muted"> — {c.body} · {who(c.author_id)}, {formatDateTime(c.created_at, tz)}</span>
+              <li key={c.id} className="flex items-start gap-2">
+                <IconLink className="mt-0.5 size-4 shrink-0 text-ink-soft" />
+                <span><a href={c.url!} target="_blank" rel="noopener noreferrer nofollow" className="link break-all">{c.url}</a>
+                <span className="muted"> — {c.body} · {who(c.author_id)}, {formatDateTime(c.created_at, tz)}</span></span>
               </li>
             ))}
             {(attachments ?? []).map((a) => (
-              <li key={a.id}>
-                📎 <a href={`/api/tasks/${task.id}/attachments/${a.id}`} className="link break-all">{a.filename}</a>
-                <span className="muted"> · {(a.size_bytes / 1024).toFixed(0)} KB · {who(a.uploaded_by)}, {formatDateTime(a.created_at, tz)}</span>
+              <li key={a.id} className="flex items-start gap-2">
+                <IconPaperclip className="mt-0.5 size-4 shrink-0 text-ink-soft" />
+                <span><a href={`/api/tasks/${task.id}/attachments/${a.id}`} className="link break-all">{a.filename}</a>
+                <span className="muted"> · {(a.size_bytes / 1024).toFixed(0)} KB · {who(a.uploaded_by)}, {formatDateTime(a.created_at, tz)}</span></span>
               </li>
             ))}
             {!comments?.some((c) => c.kind === 'deliverable_link') && !attachments?.length && <li className="muted">Nothing attached yet.</li>}

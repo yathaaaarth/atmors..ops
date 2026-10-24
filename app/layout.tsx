@@ -1,9 +1,13 @@
 import type { Metadata, Viewport } from 'next'
 import { headers } from 'next/headers'
+import { Inter } from 'next/font/google'
 import './globals.css'
 
 // Applies the saved Appearance (System/Light/Dark) before first paint so the
 // page never flashes the wrong theme. Mirrors lib/client/theme.ts.
+// Self-hosted at build time (no request to Google from the browser).
+const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' })
+
 const THEME_SCRIPT = `try{var t=localStorage.getItem('ot:theme');var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}`
 
 export const metadata: Metadata = {
@@ -28,7 +32,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get('x-nonce') ?? undefined // per-request CSP nonce (proxy.ts)
   return (
-    <html lang="en" data-theme="light" suppressHydrationWarning>
+    <html lang="en" data-theme="light" className={inter.variable} suppressHydrationWarning>
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

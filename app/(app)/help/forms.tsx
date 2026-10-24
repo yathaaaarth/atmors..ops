@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
 import { Notice } from '@/components/ui/states'
+import { IconCheck, IconCheckDouble, IconMore, IconPencil, IconSend, IconTag, IconTrash, IconUndo } from '@/components/ui/icons'
 
 /** Opens (and scrolls to) the request a notification linked to: /help#h-<id>. */
 export function OpenFromHash() {
@@ -72,7 +73,7 @@ export function AskHelpForm({ people, task }: { people: { id: string; name: stri
 
 type Msg = { id: string; author: string; name: string; body: string; at: string; createdAt: string; edited: boolean; deleted: boolean }
 
-/** Chat-style thread: bubbles, ⋯ edit/delete on your own messages, Sent/Seen, slim send bar. */
+/** Chat-style thread: bubbles, edit/delete menu on your own messages, delivery ticks, composer. */
 export function HelpThread({ id, solved, about, me, unread, canMarkRead, otherReadAt, canDelete, first, replies }: {
   id: string; solved: boolean; about: string | null; me: string; unread: boolean; canMarkRead: boolean
   otherReadAt: string | null; canDelete: boolean; first: Msg; replies: Msg[]
@@ -93,7 +94,7 @@ export function HelpThread({ id, solved, about, me, unread, canMarkRead, otherRe
     return true
   }
 
-  // Opening a thread with new messages marks it seen (powers the other side's "Seen").
+  // Opening a thread with new messages marks it seen (powers the other side's double tick).
   useEffect(() => {
     const details = root.current?.closest('details')
     if (!details || !canMarkRead) return
@@ -108,76 +109,86 @@ export function HelpThread({ id, solved, about, me, unread, canMarkRead, otherRe
   const seen = !!lastMine && !!otherReadAt && otherReadAt >= lastMine.createdAt
 
   return (
-    <div ref={root} className="space-y-3 border-t border-line px-3 py-3 sm:px-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-soft">
-        <span className="min-w-0 truncate">{about && <>📌 {about}</>}</span>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => call(`/api/help/${id}/status`, 'POST', { solved: !solved })}
-          className={`shrink-0 rounded-full border px-3 py-1 font-medium active:scale-95 ${solved ? 'border-line text-ink-soft' : 'border-success/40 text-success'}`}
-        >
-          {solved ? '↺ Reopen' : '✓ Mark solved'}
+    <div ref={root} className="border-t border-line">
+      <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+        <span className="flex min-w-0 items-center gap-1.5 text-xs text-ink-soft">
+          {about && <><IconTag className="size-3.5 shrink-0" /><span className="truncate">{about}</span></>}
+        </span>
+        <button type="button" disabled={busy} onClick={() => call(`/api/help/${id}/status`, 'POST', { solved: !solved })} className="btn-secondary btn-sm shrink-0">
+          {solved ? <><IconUndo className="size-3.5" />Reopen</> : <><IconCheck className="size-3.5" />Mark as solved</>}
         </button>
       </div>
 
-      <ul className="space-y-2">
+      <ul className="space-y-1.5 px-3 pb-3 sm:px-4">
         {all.map((m, i) => (
           <Bubble key={m.id} m={m} mine={m.author === me} busy={busy}
             onEdit={(text) => call(i === 0 ? `/api/help/${id}` : `/api/help/replies/${m.id}`, 'PATCH', { message: text })}
             onDelete={i === 0 ? undefined : () => call(`/api/help/replies/${m.id}`, 'DELETE')}
-            receipt={m === lastMine ? (seen ? 'Seen' : 'Sent') : null} />
+            receipt={m === lastMine ? (seen ? 'seen' : 'sent') : null} />
         ))}
       </ul>
 
-      {error && <Notice tone="error">{error}</Notice>}
+      {error && <div className="px-4 pb-3"><Notice tone="error">{error}</Notice></div>}
 
-      {solved ? (
-        <div className="space-y-2 text-center">
-          <p className="text-xs text-ink-soft">Marked solved — reopen to keep talking.</p>
-          {canDelete && (confirmDelete ? (
-            <div className="flex justify-center gap-2">
-              <button type="button" className="btn-danger" disabled={busy} onClick={() => call(`/api/help/${id}`, 'DELETE')}>Delete for everyone</button>
-              <button type="button" className="btn-ghost" onClick={() => setConfirmDelete(false)}>Keep</button>
-            </div>
-          ) : (
-            <button type="button" className="btn-ghost text-danger" onClick={() => setConfirmDelete(true)}>🗑 Delete conversation</button>
-          ))}
-        </div>
-      ) : (
-        <form
-          className="flex items-center gap-2"
-          onSubmit={async (e) => {
-            e.preventDefault()
-            const form = e.currentTarget
-            if (await call(`/api/help/${id}/replies`, 'POST', { body: new FormData(form).get('body') })) form.reset()
-          }}
-        >
-          <label htmlFor={`r-${id}`} className="sr-only">Message</label>
-          <input id={`r-${id}`} name="body" required maxLength={2000} autoComplete="off" enterKeyHint="send" className="input min-w-0 flex-1 rounded-full px-4" placeholder="Message…" />
-          <button aria-label="Send" disabled={busy} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-brand text-white shadow-sm transition active:scale-90 disabled:opacity-50">
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12 2-12 2z" /></svg>
-          </button>
-        </form>
-      )}
-      {!solved && canDelete && (
-        <p className="text-center">
-          {confirmDelete ? (
-            <span className="inline-flex gap-3 text-xs">
-              <button type="button" className="font-medium text-danger" disabled={busy} onClick={() => call(`/api/help/${id}`, 'DELETE')}>Delete this request?</button>
-              <button type="button" className="text-ink-soft" onClick={() => setConfirmDelete(false)}>Keep</button>
-            </span>
-          ) : (
-            <button type="button" className="text-xs text-ink-soft underline-offset-2 hover:underline" onClick={() => setConfirmDelete(true)}>Delete request</button>
-          )}
-        </p>
-      )}
+      <div className="border-t border-line bg-canvas/50 px-3 py-2.5 sm:px-4">
+        {solved ? (
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs text-ink-soft">Solved. Reopen to continue the conversation.</p>
+            {canDelete && (confirmDelete ? (
+              <span className="flex shrink-0 gap-1">
+                <button type="button" className="btn-ghost btn-sm" onClick={() => setConfirmDelete(false)}>Cancel</button>
+                <button type="button" className="btn-danger btn-sm" disabled={busy} onClick={() => call(`/api/help/${id}`, 'DELETE')}>Delete</button>
+              </span>
+            ) : (
+              <button type="button" className="btn-ghost btn-sm shrink-0 text-danger hover:text-danger" onClick={() => setConfirmDelete(true)}>
+                <IconTrash className="size-3.5" />Delete conversation
+              </button>
+            ))}
+          </div>
+        ) : (
+          <>
+            <form
+              className="flex items-end gap-2"
+              onSubmit={async (e) => {
+                e.preventDefault()
+                const form = e.currentTarget
+                if (await call(`/api/help/${id}/replies`, 'POST', { body: new FormData(form).get('body') })) form.reset()
+              }}
+            >
+              <label htmlFor={`r-${id}`} className="sr-only">Message</label>
+              <input id={`r-${id}`} name="body" required maxLength={2000} autoComplete="off" enterKeyHint="send" className="input min-w-0 flex-1" placeholder="Write a message" />
+              <button aria-label="Send" disabled={busy} className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-brand text-white hover:bg-brand-strong disabled:opacity-50 md:size-10">
+                <IconSend className="size-[18px]" />
+              </button>
+            </form>
+            {canDelete && (
+              <div className="mt-1.5 flex justify-end">
+                {confirmDelete ? (
+                  <span className="flex items-center gap-3 text-xs">
+                    <span className="text-ink-soft">Delete this request for everyone?</span>
+                    <button type="button" className="text-ink-soft hover:text-ink" onClick={() => setConfirmDelete(false)}>Cancel</button>
+                    <button type="button" className="font-medium text-danger" disabled={busy} onClick={() => call(`/api/help/${id}`, 'DELETE')}>Delete</button>
+                  </span>
+                ) : (
+                  <button type="button" className="text-xs text-ink-soft hover:text-danger" onClick={() => setConfirmDelete(true)}>Delete request</button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </div>
   )
 }
 
+function Receipt({ state }: { state: 'sent' | 'seen' }) {
+  return state === 'seen'
+    ? <IconCheckDouble className="size-4 text-info" label="Seen" />
+    : <IconCheck className="size-4" label="Sent" />
+}
+
 function Bubble({ m, mine, busy, onEdit, onDelete, receipt }: {
-  m: Msg; mine: boolean; busy: boolean; onEdit: (text: string) => Promise<boolean>; onDelete?: () => Promise<boolean>; receipt: 'Sent' | 'Seen' | null
+  m: Msg; mine: boolean; busy: boolean; onEdit: (text: string) => Promise<boolean>; onDelete?: () => Promise<boolean>; receipt: 'sent' | 'seen' | null
 }) {
   const [mode, setMode] = useState<'view' | 'menu' | 'edit' | 'confirm'>('view')
   const side = mine ? 'items-end' : 'items-start'
@@ -185,62 +196,76 @@ function Bubble({ m, mine, busy, onEdit, onDelete, receipt }: {
   if (m.deleted) {
     return (
       <li className={`flex flex-col ${side}`}>
-        <p className="rounded-2xl border border-dashed border-line px-3 py-1.5 text-sm italic text-ink-soft">Message deleted</p>
+        <p className="rounded-lg px-3 py-1.5 text-[13px] italic text-ink-soft ring-1 ring-line ring-inset">This message was deleted</p>
       </li>
     )
   }
   return (
-    <li className={`flex flex-col ${side}`}>
+    <li className={`group/msg flex flex-col ${side}`}>
       {!mine && <span className="mb-0.5 px-1 text-xs font-medium text-ink-soft">{m.name}</span>}
       {mode === 'edit' ? (
         <form
-          className="flex w-full max-w-[88%] items-center gap-2"
+          className="w-full max-w-[85%] space-y-1.5"
           onSubmit={async (e) => {
             e.preventDefault()
             if (await onEdit(String(new FormData(e.currentTarget).get('text') ?? ''))) setMode('view')
           }}
         >
           <label htmlFor={`e-${m.id}`} className="sr-only">Edit message</label>
-          <input id={`e-${m.id}`} name="text" defaultValue={m.body} required maxLength={2000} autoFocus className="input min-w-0 flex-1 rounded-full px-4" />
-          <button disabled={busy} className="text-sm font-semibold text-brand">Save</button>
-          <button type="button" className="text-sm text-ink-soft" onClick={() => setMode('view')}>Cancel</button>
+          <input id={`e-${m.id}`} name="text" defaultValue={m.body} required maxLength={2000} autoFocus className="input" />
+          <span className="flex justify-end gap-1">
+            <button type="button" className="btn-ghost btn-sm" onClick={() => setMode('view')}>Cancel</button>
+            <button disabled={busy} className="btn-primary btn-sm">Save</button>
+          </span>
         </form>
       ) : (
-        <div className={`flex max-w-[88%] items-end gap-1 ${mine ? 'flex-row-reverse' : ''}`}>
-          <p className={`min-w-0 whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[15px] leading-snug shadow-sm ${mine ? 'rounded-br-md bg-brand text-white' : 'rounded-bl-md bg-bubble text-ink'}`}>
+        <div className={`flex max-w-[85%] items-center gap-1 ${mine ? 'flex-row-reverse' : ''}`}>
+          <p className={`min-w-0 whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[15px] leading-[1.4] ${mine ? 'rounded-br-[6px] bg-brand text-white' : 'rounded-bl-[6px] bg-bubble text-ink'}`}>
             {m.body}
           </p>
           {mine && (
-            <button
-              type="button"
-              aria-label="Message options"
-              aria-expanded={mode !== 'view'}
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-ink-soft hover:bg-canvas"
-              onClick={() => setMode(mode === 'view' ? 'menu' : 'view')}
-            >
-              ⋯
-            </button>
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                aria-label="Message options"
+                aria-haspopup="menu"
+                aria-expanded={mode === 'menu' || mode === 'confirm'}
+                className="icon-btn size-8"
+                onClick={() => setMode(mode === 'view' ? 'menu' : 'view')}
+              >
+                <IconMore className="size-4" />
+              </button>
+              {(mode === 'menu' || mode === 'confirm') && (
+                <div role="menu" className="rise-in absolute right-0 bottom-full z-10 mb-1 w-48 overflow-hidden rounded-lg border border-line bg-surface py-1 text-sm shadow-lg">
+                  {mode === 'menu' ? (
+                    <>
+                      <button role="menuitem" type="button" className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-canvas" onClick={() => setMode('edit')}>
+                        <IconPencil className="size-4 text-ink-soft" />Edit message
+                      </button>
+                      {onDelete && (
+                        <button role="menuitem" type="button" className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-danger hover:bg-canvas" onClick={() => setMode('confirm')}>
+                          <IconTrash className="size-4" />Delete message
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <div className="space-y-2 px-3 py-2">
+                      <p className="text-xs text-ink-soft">Delete for everyone?</p>
+                      <span className="flex justify-end gap-1">
+                        <button role="menuitem" type="button" className="btn-ghost btn-sm" onClick={() => setMode('view')}>Cancel</button>
+                        <button role="menuitem" type="button" disabled={busy} className="btn-danger btn-sm" onClick={async () => { if (onDelete && !(await onDelete())) setMode('view') }}>Delete</button>
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           )}
         </div>
       )}
-      {mine && (mode === 'menu' || mode === 'confirm') && (
-        <div role="menu" className="mt-1 flex gap-1 rounded-full border border-line bg-surface p-1 shadow-md">
-          {mode === 'menu' ? (
-            <>
-              <button role="menuitem" type="button" className="rounded-full px-3 py-1.5 text-sm font-medium hover:bg-canvas" onClick={() => setMode('edit')}>✏️ Edit</button>
-              {onDelete && <button role="menuitem" type="button" className="rounded-full px-3 py-1.5 text-sm font-medium text-danger hover:bg-canvas" onClick={() => setMode('confirm')}>🗑 Delete</button>}
-            </>
-          ) : (
-            <>
-              <button role="menuitem" type="button" disabled={busy} className="rounded-full bg-danger px-3 py-1.5 text-sm font-medium text-white" onClick={async () => { if (onDelete && !(await onDelete())) setMode('view') }}>Delete for everyone</button>
-              <button role="menuitem" type="button" className="rounded-full px-3 py-1.5 text-sm" onClick={() => setMode('view')}>Keep</button>
-            </>
-          )}
-        </div>
-      )}
-      <span className="mt-0.5 px-1 text-[11px] text-ink-soft">
-        {m.at}{m.edited && ' · edited'}
-        {receipt && <span className={receipt === 'Seen' ? 'font-medium text-brand' : ''}> · {receipt === 'Seen' ? '✓✓ Seen' : '✓ Sent'}</span>}
+      <span className={`mt-0.5 flex items-center gap-1 px-1 text-[11px] text-ink-soft ${mine ? 'pr-10' : ''}`}>
+        {m.at}{m.edited && <span>· Edited</span>}
+        {receipt && <Receipt state={receipt} />}
       </span>
     </li>
   )
