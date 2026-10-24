@@ -342,6 +342,8 @@ describe('invitations & membership (FR-002)', () => {
 describe('reminders & outbox (FR-015, §13 delivery design)', () => {
   it('reminders are deduplicated and deliveries retry with backoff', async () => {
     await db.sql(`update public.profiles set notify_email = true where user_id = $1`, [s.member2.id])
+    // Earlier tests queue deliveries too (email is on by default); start from an empty queue.
+    await db.sql(`update public.notification_deliveries set status = 'delivered'`)
     const soon = new Date(Date.now() + 30 * 60_000).toISOString()
     const t = await newTask(s.member2.id, { due: soon })
     await db.as('service_role', `select public.enqueue_deadline_reminders(120)`)
@@ -360,5 +362,65 @@ describe('reminders & outbox (FR-015, §13 delivery design)', () => {
     // The task operation that produced it was not affected.
     const [live] = await db.sql<{ status: string }>(`select status from public.tasks where id = $1`, [t.id])
     expect(live.status).toBe('assigned')
+  })
+})
+
+describe('push + email delivery (FR-008 §13)', () => {
+  const sub = (n: string) => [`https://push.example.com/${n}-${randomUUID()}`, 'p256dh-key', 'auth-key']
+  const channelsFor = (taskId: string, recipient: string) =>
+    db.sql<{ channel: string }>(
+      `select d.channel from public.notification_deliveries d join public.notifications n on n.id = d.notification_id
+        where n.task_id = $1 and n.recipient_id = $2`, [taskId, recipient]).then((r) => r.map((x) => x.channel))
+
+  it('email is on by default and is the channel for people without a registered device', async () => {
+    const [p] = await db.sql<{ notify_email: boolean }>(`select notify_email from public.profiles where user_id = $1`, [s.member.id])
+    expect(p.notify_email).toBe(true)
+    const t = await newTask(s.member.id)
+    expect(await channelsFor(t.id, s.member.id)).toEqual(['email'])
+  })
+
+  it('a registered device gets push instead of email; opting out of email sends nothing external', async () => {
+    const [endpoint, p256dh, auth] = sub('member')
+    await db.as(s.member, `select public.save_push_subscription($1, $2, $3)`, [endpoint, p256dh, auth])
+    const t = await newTask(s.member.id)
+    expect(await channelsFor(t.id, s.member.id)).toEqual(['push'])
+
+    await db.as(s.member, `select public.delete_push_subscription($1)`, [endpoint])
+    await db.sql(`update public.profiles set notify_email = false where user_id = $1`, [s.member.id])
+    const t2 = await newTask(s.member.id)
+    expect(await channelsFor(t2.id, s.member.id)).toEqual([])
+    await db.sql(`update public.profiles set notify_email = true where user_id = $1`, [s.member.id])
+  })
+
+  it('subscriptions are private: no direct reads/writes, only the owner can remove theirs', async () => {
+    const [endpoint, p256dh, auth] = sub('reviewer')
+    await db.as(s.reviewer, `select public.save_push_subscription($1, $2, $3)`, [endpoint, p256dh, auth])
+    await expectCode(db.as(s.reviewer, `select * from public.push_subscriptions`), '42501')
+    await expectCode(db.as(s.reviewer, `insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values ($1, 'https://x', 'a', 'b')`, [s.reviewer.id]), '42501')
+    await expectCode(db.as(s.reviewer, `select * from public.push_targets($1)`, [s.reviewer.id]), '42501')
+    await expectCode(db.as('anon', `select public.save_push_subscription($1, $2, $3)`, sub('anon')), '42501')
+    await expectCode(db.as(s.member, `select public.save_push_subscription('http://insecure', 'a', 'b')`), '23514')
+    // Someone else cannot delete it…
+    await db.as(s.member, `select public.delete_push_subscription($1)`, [endpoint])
+    expect(await db.as('service_role', `select * from public.push_targets($1)`, [s.reviewer.id])).toHaveLength(1)
+    // …but if they sign in on the same browser, the device moves to them.
+    await db.as(s.member, `select public.save_push_subscription($1, $2, $3)`, [endpoint, p256dh, auth])
+    expect(await db.as('service_role', `select * from public.push_targets($1)`, [s.reviewer.id])).toHaveLength(0)
+    expect(await db.as('service_role', `select * from public.push_targets($1)`, [s.member.id])).toHaveLength(1)
+    await db.as('service_role', `select public.remove_push_endpoint($1)`, [endpoint])
+    expect(await db.as('service_role', `select * from public.push_targets($1)`, [s.member.id])).toHaveLength(0)
+  })
+
+  it('workers only claim the channels they can send', async () => {
+    await db.sql(`update public.notification_deliveries set status = 'delivered'`)
+    const [endpoint, p256dh, auth] = sub('member2')
+    await db.as(s.member2, `select public.save_push_subscription($1, $2, $3)`, [endpoint, p256dh, auth])
+    const t1 = await newTask(s.member2.id)
+    const t2 = await newTask(s.member.id)
+    const pushOnly = await db.as<{ channel: string; task_id: string; recipient_id: string }>('service_role', `select * from public.claim_notification_deliveries(50, array['push'])`)
+    expect(pushOnly.map((d) => [d.channel, d.task_id, d.recipient_id])).toEqual([['push', t1.id, s.member2.id]])
+    const email = await db.as<{ channel: string; task_id: string }>('service_role', `select * from public.claim_notification_deliveries(50, array['email'])`)
+    expect(email.map((d) => [d.channel, d.task_id])).toEqual([['email', t2.id]])
+    await db.as(s.member2, `select public.delete_push_subscription($1)`, [endpoint])
   })
 })

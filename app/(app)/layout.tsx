@@ -5,7 +5,8 @@ import { requireContext, isReviewer } from '@/lib/auth/context'
 import { createClient } from '@/lib/supabase/server'
 import { AppNav } from '@/components/layout/app-nav'
 import { RealtimeRefresh } from '@/components/layout/realtime-refresh'
-import { NotificationPopups } from '@/components/layout/notification-popups'
+import { NotificationPopups, SignOutButton } from '@/components/layout/notification-popups'
+import { serverEnv } from '@/lib/server-env'
 import { OrgSwitcher } from '@/components/layout/org-switcher'
 import { MobileBell, MobileNav } from '@/components/layout/mobile-nav'
 
@@ -36,9 +37,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span className="hidden text-ink-soft md:inline">
               {name} · <span className="capitalize">{ctx.role}</span>
             </span>
-            <form action="/auth/signout" method="post" className="hidden md:block">
-              <button className="btn-ghost min-h-8 px-2 py-1">Sign out</button>
-            </form>
+            <div className="hidden md:block">
+              <SignOutButton className="btn-ghost min-h-8 px-2 py-1" />
+            </div>
             <MobileBell unread={unread.count ?? 0} />
           </div>
         </div>
@@ -47,7 +48,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <main id="main">{children}</main>
       <MobileNav role={ctx.role} pendingReviews={pending.count ?? 0} account={{ name, role: ctx.role }} />
       <RealtimeRefresh organizationId={ctx.organization.id} userId={ctx.userId} />
-      <NotificationPopups userId={ctx.userId} />
+      <NotificationPopups userId={ctx.userId} vapidKey={serverEnv().VAPID_PUBLIC_KEY ?? null} />
     </div>
   )
 }

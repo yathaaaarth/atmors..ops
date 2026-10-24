@@ -37,7 +37,7 @@ export function ProfileForm({ fullName, email, notifyEmail }: { fullName: string
       </div>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="notify_email" defaultChecked={notifyEmail} />
-        Also email me important notifications (in-app notifications are always on)
+        Email me when I don’t have pop-ups turned on on any device (in-app notifications are always on)
       </label>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       <button className="btn-primary" disabled={busy}>Save</button>

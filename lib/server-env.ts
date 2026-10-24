@@ -9,6 +9,13 @@ const schema = z.object({
   CRON_SECRET: z.string().min(32).optional(),
   NOTIFICATION_WEBHOOK_URL: z.url().startsWith('https://').optional(),
   NOTIFICATION_WEBHOOK_SECRET: z.string().min(16).optional(),
+  // Web Push (VAPID). Generate once: npx web-push generate-vapid-keys
+  VAPID_PUBLIC_KEY: z.string().min(40).optional(),
+  VAPID_PRIVATE_KEY: z.string().min(20).optional(),
+  VAPID_SUBJECT: z.string().regex(/^(mailto:|https:\/\/)/).optional(),
+  // Email via Resend (https://resend.com). EMAIL_FROM must be on a verified domain.
+  RESEND_API_KEY: z.string().startsWith('re_').optional(),
+  EMAIL_FROM: z.string().min(3).optional(),
 })
 
 // Trim whitespace/newlines and one pair of wrapping quotes — common copy-paste damage.
@@ -26,6 +33,11 @@ export function serverEnv() {
     CRON_SECRET: blankToUndefined(process.env.CRON_SECRET),
     NOTIFICATION_WEBHOOK_URL: blankToUndefined(process.env.NOTIFICATION_WEBHOOK_URL),
     NOTIFICATION_WEBHOOK_SECRET: blankToUndefined(process.env.NOTIFICATION_WEBHOOK_SECRET),
+    VAPID_PUBLIC_KEY: blankToUndefined(process.env.VAPID_PUBLIC_KEY),
+    VAPID_PRIVATE_KEY: blankToUndefined(process.env.VAPID_PRIVATE_KEY),
+    VAPID_SUBJECT: blankToUndefined(process.env.VAPID_SUBJECT),
+    RESEND_API_KEY: blankToUndefined(process.env.RESEND_API_KEY),
+    EMAIL_FROM: blankToUndefined(process.env.EMAIL_FROM),
   })
   return cached
 }

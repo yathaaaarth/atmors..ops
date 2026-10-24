@@ -1,8 +1,10 @@
 // Pop-up notifications for every signed-in user, on every page.
 //  * In-app toast for each new notification (realtime INSERT, RLS-scoped to the
 //    recipient — users can only ever receive their own rows).
-//  * Optional desktop/system notification when the tab is hidden, after the user
+//  * Optional system notification when the tab is hidden, after the user
 //    grants browser permission (one click, remembered per browser).
+//  * With permission granted, the device is also registered for Web Push so
+//    alerts arrive when the app is closed (sent by lib/notifications/worker).
 // Realtime is only a signal: the toast shows the stored notification; task state
 // is still re-read from the server via router.refresh().
 // Tags: FR-008 FR-009 AC-07 AC-08 (PRD §13 "Respect browser/device permissions")
@@ -11,7 +13,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getBrowserClient } from '@/lib/supabase/browser'
 import { api } from '@/lib/client/api'
-import { NOTIFICATION_LABEL } from '@/lib/tasks/labels'
+import { describeNotification } from '@/lib/notifications/format'
+import { forgetPush, pushSupported, syncPush } from '@/lib/client/push'
 import { isIOS, isInstalled } from './install-app'
 
 type Row = { id: string; type: string; task_id: string | null; payload: Record<string, unknown>; created_at: string }
@@ -21,17 +24,8 @@ const DISMISS_KEY = 'ot:desktop-prompt-dismissed'
 const MAX_TOASTS = 4
 const TOAST_MS = 9000
 
-function hrefFor(n: Row) {
-  if (n.task_id) return `/tasks/${n.task_id}`
-  const d = n.payload.report_date
-  return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? `/reports/${d}` : '/notifications'
-}
-
 function toToast(n: Row): Toast {
-  const title = NOTIFICATION_LABEL[n.type] ?? 'New notification'
-  const task = typeof n.payload.title === 'string' ? n.payload.title : null
-  const feedback = typeof n.payload.feedback === 'string' ? n.payload.feedback : null
-  return { id: n.id, title, detail: feedback ? `${task ?? ''}${task ? ' — ' : ''}“${feedback.slice(0, 140)}”` : task, href: hrefFor(n) }
+  return { id: n.id, ...describeNotification(n) }
 }
 
 function desktopSupported() {
@@ -52,7 +46,7 @@ async function showDesktop(t: Toast) {
   }
 }
 
-export function NotificationPopups({ userId }: { userId: string }) {
+export function NotificationPopups({ userId, vapidKey }: { userId: string; vapidKey: string | null }) {
   const router = useRouter()
   const [toasts, setToasts] = useState<Toast[]>([])
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('unsupported')
@@ -66,7 +60,9 @@ export function NotificationPopups({ userId }: { userId: string }) {
     setPermission(Notification.permission)
     try { setPromptHidden(localStorage.getItem(DISMISS_KEY) === '1') } catch { setPromptHidden(false) }
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {})
-  }, [])
+    // Keep this device registered for push (new sign-in, rotated keys, pruned device).
+    void syncPush(vapidKey)
+  }, [vapidKey])
 
   useEffect(() => {
     const supabase = getBrowserClient()
@@ -98,7 +94,8 @@ export function NotificationPopups({ userId }: { userId: string }) {
     const p = await Notification.requestPermission()
     setPermission(p)
     if (p === 'granted') {
-      void showDesktop({ id: 'welcome', title: 'Pop-ups are on', detail: 'You’ll see Atmors Ops alerts even when the app is in the background.', href: '/notifications' })
+      await syncPush(vapidKey)
+      void showDesktop({ id: 'welcome', title: 'Pop-ups are on', detail: 'You’ll get Ops Tracker alerts on this device, even when the app is closed.', href: '/notifications' })
     }
   }
 
@@ -125,7 +122,7 @@ export function NotificationPopups({ userId }: { userId: string }) {
         ))}
         {permission === 'default' && !promptHidden && (
           <div role="region" aria-label="Desktop notifications" className="pointer-events-auto w-full rounded-xl border border-brand/40 bg-surface p-3 shadow-lg">
-            <p className="text-sm font-medium">Get pop-ups when the app is in the background?</p>
+            <p className="text-sm font-medium">Get alerts on this device, even when the app is closed?</p>
             <p className="hint">You’ll be alerted when work is assigned, submitted, approved or sent back.</p>
             <div className="mt-2 flex gap-2">
               <button className="btn-primary min-h-10 md:min-h-8 px-3 py-1" onClick={enableDesktop}>Turn on</button>
@@ -138,21 +135,57 @@ export function NotificationPopups({ userId }: { userId: string }) {
   )
 }
 
-/** Settings control: shows current state and lets the user (re)enable pop-ups. */
-export function DesktopNotificationSetting() {
+/** Settings control: shows current state, (re)enables pop-ups + push, sends a test. */
+export function DesktopNotificationSetting({ vapidKey }: { vapidKey: string | null }) {
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('unsupported')
   const [device, setDevice] = useState<'ios' | 'ios-app' | 'other'>('other')
+  const [push, setPush] = useState<'checking' | 'on' | 'off'>('checking')
+  const [test, setTest] = useState<string | null>(null)
   useEffect(() => {
     if (desktopSupported()) setPermission(Notification.permission)
     if (isIOS()) setDevice(isInstalled() ? 'ios-app' : 'ios')
-  }, [])
+    void syncPush(vapidKey).then((ok) => setPush(ok ? 'on' : 'off'))
+  }, [vapidKey])
+
+  async function turnOn() {
+    const p = await Notification.requestPermission()
+    setPermission(p)
+    if (p === 'granted') setPush((await syncPush(vapidKey)) ? 'on' : 'off')
+  }
+
+  async function sendTest() {
+    setTest('Sending…')
+    const r = await api<{ sent: number; devices: number }>('/api/push/test')
+    setTest(r.ok ? `Sent to ${r.data.sent} of ${r.data.devices} device${r.data.devices === 1 ? '' : 's'}. Close the app to see it arrive.` : r.message)
+  }
+
   if (permission === 'unsupported') {
     if (device === 'ios') {
       return <p className="text-sm">On iPhone and iPad, pop-ups work once Ops Tracker is added to your Home Screen (see <a className="link" href="#install">Install on your phone</a>). Open it from there and come back here.</p>
     }
-    return <p className="muted">This browser doesn’t support system pop-ups. In-app pop-ups still appear while the app is open.</p>
+    return <p className="muted">This browser doesn’t support system pop-ups. In-app pop-ups still appear while the app is open, and you’ll get emails instead.</p>
   }
-  if (permission === 'granted') return <p className="text-sm">✓ Pop-ups are <strong>on</strong> for this {device === 'other' ? 'browser' : 'device'}.</p>
+  if (permission === 'granted') {
+    return (
+      <div className="space-y-2 text-sm">
+        <p>✓ Pop-ups are <strong>on</strong> for this {device === 'other' ? 'browser' : 'device'}.</p>
+        {push === 'on' && <p>✓ Alerts also arrive when the app is <strong>closed</strong>.</p>}
+        {push === 'off' && (
+          <p className="text-ink-soft">
+            {!pushSupported() ? 'This browser can only show pop-ups while the app is open — you’ll get emails for the rest.'
+              : !vapidKey ? 'Closed-app alerts aren’t set up on the server yet.'
+              : 'Couldn’t register this device for closed-app alerts. Reload and try again.'}
+          </p>
+        )}
+        {push === 'on' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button className="btn-secondary" onClick={sendTest}>Send a test</button>
+            {test && <span role="status" className="text-ink-soft">{test}</span>}
+          </div>
+        )}
+      </div>
+    )
+  }
   if (permission === 'denied') {
     const how = device !== 'other'
       ? 'open the iPhone Settings app → Notifications → Ops Tracker → Allow Notifications.'
@@ -160,8 +193,29 @@ export function DesktopNotificationSetting() {
     return <p className="text-sm">Pop-ups are <strong>blocked</strong>. To allow them, {how}</p>
   }
   return (
-    <button className="btn-secondary" onClick={async () => setPermission(await Notification.requestPermission())}>
+    <button className="btn-secondary" onClick={turnOn}>
       Turn on pop-ups
     </button>
+  )
+}
+
+/** Sign-out that first stops pushes to this device for the departing user. */
+export function SignOutButton({ className }: { className: string }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <form
+      action="/auth/signout"
+      method="post"
+      onSubmit={async (e) => {
+        if (busy) return
+        e.preventDefault()
+        const form = e.currentTarget
+        setBusy(true)
+        await forgetPush()
+        form.submit()
+      }}
+    >
+      <button className={className} disabled={busy}>{busy ? 'Signing out…' : 'Sign out'}</button>
+    </form>
   )
 }
