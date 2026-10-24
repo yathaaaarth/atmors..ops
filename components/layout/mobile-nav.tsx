@@ -9,6 +9,7 @@ import { usePathname } from 'next/navigation'
 import type { Role } from '@/lib/types'
 import { NAV_ITEMS } from './app-nav'
 import { SignOutButton } from './notification-popups'
+import { InstallApp } from './install-app'
 
 const ICON: Record<string, string> = {
   '/dashboard': 'M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10',
@@ -107,6 +108,7 @@ export function MobileNav({ role, pendingReviews, account }: { role: Role; pendi
               ))}
             </ul>
           )}
+          <div className="mt-4"><InstallApp compact /></div>
           <div className="sheet-actions mt-4">
             <button type="button" className="btn-ghost" onClick={() => sheet.current?.close()}>Close</button>
             <SignOutButton className="btn-secondary w-full" />
