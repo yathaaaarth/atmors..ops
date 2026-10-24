@@ -7,13 +7,7 @@ import { getMembers } from '@/lib/data/members'
 import { formatDateTime } from '@/lib/dates'
 import { PageHeader } from '@/components/ui/states'
 import { InviteForm, MemberControls, RevokeInvite } from './controls'
-
-const gmail = (to: string) => `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}`
-
-function EmailLink({ email }: { email: string }) {
-  if (!email) return null
-  return <a href={gmail(email)} target="_blank" rel="noopener noreferrer" className="link break-all" title="Write in Gmail">✉ {email}</a>
-}
+import { EmailLink } from '@/components/ui/email-link'
 
 export const metadata: Metadata = { title: 'Team' }
 
