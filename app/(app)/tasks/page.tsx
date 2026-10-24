@@ -2,7 +2,7 @@
 // Tags: FR-013 AC-03 §12 pagination
 import Link from 'next/link'
 import type { Metadata } from 'next'
-import { requireContext, isReviewer } from '@/lib/auth/context'
+import { requireContext, canReview } from '@/lib/auth/context'
 import { createClient } from '@/lib/supabase/server'
 import { getMembers, nameMap } from '@/lib/data/members'
 import { taskFilterSchema } from '@/lib/validation/schemas'
@@ -37,7 +37,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title="Tasks" description={isReviewer(ctx.role) ? 'All tasks in your organization.' : 'Tasks assigned to you.'}>
+      <PageHeader title="Tasks" description={canReview(ctx.role) ? 'All tasks in your organization.' : 'Tasks assigned to you.'}>
         {ctx.role === 'admin' && <Link href="/tasks/new" className="btn-primary">New task</Link>}
       </PageHeader>
       {!parsed.success && <div className="mb-3"><Notice tone="warn">Some filters were invalid and were ignored.</Notice></div>}
@@ -65,7 +65,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             {PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}
           </select>
         </div>
-        {isReviewer(ctx.role) && (
+        {canReview(ctx.role) && (
           <div>
             <label htmlFor="f-assignee" className="label">Owner</label>
             <select id="f-assignee" name="assignee" defaultValue={f.assignee ?? ''} className="input">

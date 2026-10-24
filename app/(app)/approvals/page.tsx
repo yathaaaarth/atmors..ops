@@ -15,7 +15,7 @@ import { EmptyState, PageHeader } from '@/components/ui/states'
 export const metadata: Metadata = { title: 'Approvals' }
 
 export default async function ApprovalsPage() {
-  const ctx = await requireContext(['admin', 'reviewer'])
+  const ctx = await requireContext(['admin'])
   const supabase = await createClient()
   const { data: tasks } = await supabase
     .from('tasks')

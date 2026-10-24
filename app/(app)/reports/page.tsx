@@ -7,11 +7,12 @@ import { addDays, dateInZone, formatDate, formatDateTime } from '@/lib/dates'
 import { summarize } from '@/lib/reports/metrics'
 import type { DailyReport } from '@/lib/types'
 import { EmptyState, PageHeader } from '@/components/ui/states'
+import { ReportDateJump } from '@/components/reports/date-jump'
 
 export const metadata: Metadata = { title: 'Reports' }
 
 export default async function ReportsPage() {
-  const ctx = await requireContext(['admin', 'reviewer'])
+  const ctx = await requireContext(['admin'])
   const supabase = await createClient()
   const today = dateInZone(ctx.organization.timezone)
   const { data } = await supabase
@@ -25,6 +26,7 @@ export default async function ReportsPage() {
   return (
     <>
       <PageHeader title="Daily reports" description="Closing a day freezes a snapshot that later changes cannot rewrite.">
+        <ReportDateJump max={addDays(today, 30)} />
         <Link href={`/reports/${today}`} className="btn-primary">Today</Link>
         <Link href={`/reports/${addDays(today, -1)}`} className="btn-secondary">Yesterday</Link>
       </PageHeader>

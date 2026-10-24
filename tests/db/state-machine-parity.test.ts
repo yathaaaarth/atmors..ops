@@ -35,9 +35,9 @@ const ATTEMPT: Record<keyof typeof TRANSITIONS, (id: string) => Promise<unknown>
   start: (id) => db.as(s.member, `select public.start_task($1)`, [id]),
   resume: (id) => db.as(s.member, `select public.start_task($1)`, [id]),
   submit: (id) => db.as(s.member, `select public.submit_task($1)`, [id]),
-  approve: (id) => db.as(s.reviewer, `select public.approve_task($1)`, [id]),
-  request_changes: (id) => db.as(s.reviewer, `select public.request_changes($1, 'fix')`, [id]),
-  reopen: (id) => db.as(s.reviewer, `select public.reopen_task($1, 'in_progress', 'why')`, [id]),
+  approve: (id) => db.as(s.admin, `select public.approve_task($1)`, [id]),
+  request_changes: (id) => db.as(s.admin, `select public.request_changes($1, 'fix')`, [id]),
+  reopen: (id) => db.as(s.admin, `select public.reopen_task($1, 'in_progress', 'why')`, [id]),
   cancel: (id) => db.as(s.admin, `select public.cancel_task($1, 'why')`, [id]),
 }
 

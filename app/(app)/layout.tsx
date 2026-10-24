@@ -1,7 +1,7 @@
 // Authenticated shell. Every page beneath re-resolves context server-side.
 // Tags: FR-001 FR-009 UX-RESPONSIVE
 import Link from 'next/link'
-import { requireContext, isReviewer } from '@/lib/auth/context'
+import { requireContext, canReview } from '@/lib/auth/context'
 import { createClient } from '@/lib/supabase/server'
 import { AppNav } from '@/components/layout/app-nav'
 import { RealtimeRefresh } from '@/components/layout/realtime-refresh'
@@ -17,7 +17,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const supabase = await createClient()
   const [unread, pending] = await Promise.all([
     supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('recipient_id', ctx.userId).is('read_at', null),
-    isReviewer(ctx.role)
+    canReview(ctx.role)
       ? supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('organization_id', ctx.organization.id).eq('status', 'submitted').neq('assignee_id', ctx.userId)
       : Promise.resolve({ count: 0 }),
   ])

@@ -7,11 +7,11 @@ import { usePathname } from 'next/navigation'
 import type { Role } from '@/lib/types'
 
 export const NAV_ITEMS: { href: string; label: string; roles: Role[] }[] = [
-  { href: '/dashboard', label: 'Dashboard', roles: ['admin', 'reviewer'] },
+  { href: '/dashboard', label: 'Dashboard', roles: ['admin'] },
   { href: '/my-work', label: 'My work', roles: ['admin', 'reviewer', 'member'] },
   { href: '/tasks', label: 'Tasks', roles: ['admin', 'reviewer', 'member'] },
-  { href: '/approvals', label: 'Approvals', roles: ['admin', 'reviewer'] },
-  { href: '/reports', label: 'Reports', roles: ['admin', 'reviewer'] },
+  { href: '/approvals', label: 'Approvals', roles: ['admin'] },
+  { href: '/reports', label: 'Reports', roles: ['admin'] },
   { href: '/team', label: 'Team', roles: ['admin', 'reviewer', 'member'] },
   { href: '/settings', label: 'Settings', roles: ['admin', 'reviewer', 'member'] },
 ]
