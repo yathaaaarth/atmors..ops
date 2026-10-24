@@ -42,7 +42,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
             const title = typeof n.payload.title === 'string' ? n.payload.title : null
             const { href } = describeNotification(n)
             return (
-              <li key={n.id} className={`flex flex-wrap items-start justify-between gap-2 p-3 ${n.read_at ? '' : 'bg-blue-50/50'}`}>
+              <li key={n.id} className={`flex flex-wrap items-start justify-between gap-2 p-3 ${n.read_at ? '' : 'bg-info-soft/70'}`}>
                 <div className="min-w-0">
                   <p className="text-sm font-medium">
                     {!n.read_at && <span className="mr-1 text-xs font-bold text-info">● NEW</span>}

@@ -61,9 +61,9 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         </div>
 
         {task.status === 'changes_requested' && latestFeedback && (
-          <div role="note" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm">
-            <p className="font-semibold text-red-900">Reviewer feedback from {who(latestFeedback.actor_id)}</p>
-            <p className="mt-1 whitespace-pre-wrap text-red-950">{String(latestFeedback.metadata.feedback ?? '')}</p>
+          <div role="note" className="tone-danger rounded-2xl border p-3 text-sm">
+            <p className="font-semibold">Reviewer feedback from {who(latestFeedback.actor_id)}</p>
+            <p className="mt-1 whitespace-pre-wrap text-ink">{String(latestFeedback.metadata.feedback ?? '')}</p>
           </div>
         )}
 

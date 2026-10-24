@@ -465,9 +465,9 @@ describe('ask a teammate for help', () => {
     const [h] = await db.as<Help>(s.member, `select * from public.ask_for_help($1, $2, $3, null, $4)`,
       [s.orgId, s.member2.id, 'Which font do we use?', '  Brand guidelines  '])
     expect(h.task_title).toBe('Brand guidelines')
-    // Every request must say what it's about.
-    await expectCode(ask(s.member, s.member2.id, 'hi', null, '   '), 'OT422')
-    await expectCode(ask(s.member, s.member2.id, 'hi', null, null), 'OT422')
+    // "About" is optional.
+    expect((await ask(s.member, s.member2.id, 'hi', null, '   ')).task_title).toBeNull()
+    expect((await ask(s.member, s.member2.id, 'hi', null, null)).task_title).toBeNull()
   })
 
   it('validates who and what', async () => {
@@ -561,5 +561,45 @@ describe('editing and deleting help messages', () => {
     await db.as(s.member, `select public.delete_help_request($1)`, [helpId])
     expect(await db.sql(`select id from public.help_requests where id = $1`, [helpId])).toHaveLength(0)
     expect(await db.sql(`select id from public.help_replies where request_id = $1`, [helpId])).toHaveLength(0)
+  })
+})
+
+describe('help receipts, reopen alerts, deleting solved conversations', () => {
+  type H = { id: string; requester_read_at: string | null; helper_read_at: string | null }
+  const fresh = async () => (await db.as<H>(s.member, `select * from public.ask_for_help($1, $2, 'Quick question', null, null)`, [s.orgId, s.member2.id]))[0]
+  const read = (id: string) => db.sql<H>(`select requester_read_at, helper_read_at from public.help_requests where id = $1`, [id]).then((r) => r[0])
+
+  it('asking counts as read for the asker; opening and replying mark the reader; admins do not count', async () => {
+    const h = await fresh()
+    expect((await read(h.id)).requester_read_at).not.toBeNull()
+    expect((await read(h.id)).helper_read_at).toBeNull()
+    await db.as(s.admin, `select public.mark_help_read($1)`, [h.id])
+    expect((await read(h.id)).helper_read_at).toBeNull()
+    await db.as(s.member2, `select public.mark_help_read($1)`, [h.id])
+    const seen = (await read(h.id)).helper_read_at
+    expect(seen).not.toBeNull()
+    await db.as(s.member2, `select public.reply_to_help($1, 'yes?')`, [h.id])
+    expect((await read(h.id)).helper_read_at! >= seen!).toBe(true)
+  })
+
+  it('reopening alerts the other person', async () => {
+    const h = await fresh()
+    await db.as(s.member2, `select public.set_help_status($1, true)`, [h.id])
+    await db.as(s.member2, `select public.set_help_status($1, false)`, [h.id])
+    const types = await db.as<{ type: string }>(s.member, `select type from public.notifications where payload->>'help_id' = $1 order by created_at`, [h.id])
+    expect(types.map((t) => t.type)).toEqual(['help_solved', 'help_reopened'])
+  })
+
+  it('once solved, either person or an admin can delete; outsiders never', async () => {
+    const h = await fresh()
+    await expectCode(db.as(s.member2, `select public.delete_help_request($1)`, [h.id]), 'OT403') // still open
+    await db.as(s.member, `select public.set_help_status($1, true)`, [h.id])
+    await expectCode(db.as(s.reviewer, `select public.delete_help_request($1)`, [h.id]), 'OT404')
+    await db.as(s.member2, `select public.delete_help_request($1)`, [h.id])
+    expect(await db.sql(`select id from public.help_requests where id = $1`, [h.id])).toHaveLength(0)
+    const h2 = await fresh()
+    await db.as(s.member2, `select public.set_help_status($1, true)`, [h2.id])
+    await db.as(s.admin, `select public.delete_help_request($1)`, [h2.id])
+    expect(await db.sql(`select id from public.help_requests where id = $1`, [h2.id])).toHaveLength(0)
   })
 })

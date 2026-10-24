@@ -7,6 +7,7 @@ import { AppNav } from '@/components/layout/app-nav'
 import { RealtimeRefresh } from '@/components/layout/realtime-refresh'
 import { NotificationPopups, SignOutButton } from '@/components/layout/notification-popups'
 import { serverEnv } from '@/lib/server-env'
+import { ThemeSync } from '@/components/layout/theme'
 import { OrgSwitcher } from '@/components/layout/org-switcher'
 import { MobileBell, MobileNav } from '@/components/layout/mobile-nav'
 
@@ -25,10 +26,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const name = ctx.profile.full_name || ctx.email
   return (
     <div className="mx-auto max-w-6xl px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 md:pb-16">
-      <header className="sticky top-0 z-10 -mx-3 mb-4 border-b border-line bg-surface/95 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur sm:-mx-6 sm:px-6 md:mb-6 md:pt-3">
+      <header className="sticky top-0 z-10 -mx-3 mb-4 border-b border-line/70 bg-surface/85 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-xl backdrop-saturate-150 sm:-mx-6 sm:px-6 md:mb-6 md:pt-3">
         <div className="flex items-center justify-between gap-3 pb-2 md:mb-2 md:pb-0">
-          <Link href="/" className="shrink-0 font-semibold tracking-tight">
-            <span aria-hidden="true">▣ </span>Ops Tracker
+          <Link href="/" className="flex shrink-0 items-center gap-2 font-semibold tracking-tight">
+            <span aria-hidden="true" className="inline-flex size-8 items-center justify-center rounded-xl bg-brand text-sm text-white shadow-sm">▣</span>
+            <span className="text-[1.05rem]">Ops Tracker</span>
           </Link>
           <div className="flex min-w-0 items-center gap-2 text-sm">
             <div className="min-w-0 truncate">
@@ -48,6 +50,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <main id="main">{children}</main>
       <MobileNav role={ctx.role} pendingReviews={pending.count ?? 0} account={{ name, role: ctx.role }} />
       <RealtimeRefresh organizationId={ctx.organization.id} userId={ctx.userId} />
+      <ThemeSync />
       <NotificationPopups userId={ctx.userId} vapidKey={serverEnv().VAPID_PUBLIC_KEY ?? null} />
     </div>
   )

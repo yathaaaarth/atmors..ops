@@ -32,7 +32,7 @@ export function AppNav({ role, unread, pendingReviews }: { role: Role; unread: n
           >
             {i.label}
             {i.href === '/approvals' && pendingReviews > 0 && (
-              <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-xs text-amber-900">
+              <span className="ml-1.5 rounded-full bg-warn-soft px-1.5 text-xs text-warn">
                 {pendingReviews}<span className="sr-only"> pending</span>
               </span>
             )}

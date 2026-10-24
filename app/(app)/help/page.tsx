@@ -5,9 +5,11 @@ import { requireContext } from '@/lib/auth/context'
 import { createClient } from '@/lib/supabase/server'
 import { getMembers, nameMap } from '@/lib/data/members'
 import { formatDateTime } from '@/lib/dates'
+import { uuid } from '@/lib/validation/schemas'
 import type { HelpReply, HelpRequest } from '@/lib/types'
 import { EmptyState, PageHeader } from '@/components/ui/states'
 import { AutoRefresh } from '@/components/ui/auto-refresh'
+import { PhoneCollapsible } from '@/components/ui/phone-collapsible'
 import { AskHelpForm, HelpThread, OpenFromHash } from './forms'
 
 export const metadata: Metadata = { title: 'Help' }
@@ -15,13 +17,15 @@ export const metadata: Metadata = { title: 'Help' }
 export default async function HelpPage({ searchParams }: { searchParams: Promise<{ task?: string }> }) {
   const ctx = await requireContext()
   const supabase = await createClient()
-  const [members, { data: requests }, { data: myTasks }] = await Promise.all([
+  const preTask = (await searchParams).task
+  const [members, { data: requests }, { data: task }] = await Promise.all([
     getMembers(ctx.organization.id),
     supabase.from('help_requests').select('*').eq('organization_id', ctx.organization.id)
       .order('status').order('created_at', { ascending: false }).limit(60).returns<HelpRequest[]>(),
-    supabase.from('tasks').select('id,title').eq('organization_id', ctx.organization.id).eq('assignee_id', ctx.userId)
-      .in('status', ['assigned', 'in_progress', 'submitted', 'changes_requested']).order('due_at').limit(100)
-      .returns<{ id: string; title: string }[]>(),
+    // "Ask a teammate for help" from a task page pre-fills About (RLS: own tasks only).
+    preTask && uuid.safeParse(preTask).success
+      ? supabase.from('tasks').select('id,title').eq('id', preTask).eq('assignee_id', ctx.userId).maybeSingle<{ id: string; title: string }>()
+      : Promise.resolve({ data: null }),
   ])
   const ids = (requests ?? []).map((r) => r.id)
   const { data: replies } = ids.length
@@ -30,7 +34,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
   const names = nameMap(members)
   const who = (id: string) => (id === ctx.userId ? 'You' : names.get(id) ?? 'Former member')
   const tz = ctx.organization.timezone
-  const preTask = (await searchParams).task
+  const isAdmin = ctx.role === 'admin'
 
   const groups = [
     { title: 'Asked of you', list: (requests ?? []).filter((r) => r.helper_id === ctx.userId) },
@@ -41,51 +45,67 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader title="Help" description="Stuck? Ask any teammate. They get an alert and can reply here." />
-      <AutoRefresh seconds={20} />
+      {/* Live updates are primary; this re-checks every 5s while a thread is open, 20s otherwise. */}
+      <AutoRefresh seconds={20} fastSeconds={5} fastWhen="details[data-thread][open]" />
       <OpenFromHash />
-      <section className="card mb-6" aria-labelledby="ask-h">
-        <h2 id="ask-h" className="h2 mb-3">Ask a teammate</h2>
-        <AskHelpForm
-          people={members.filter((m) => m.status === 'active' && m.user_id !== ctx.userId).map((m) => ({ id: m.user_id, name: m.name }))}
-          tasks={myTasks ?? []}
-          defaultTask={myTasks?.some((t) => t.id === preTask) ? preTask : undefined}
-        />
-      </section>
+      <PhoneCollapsible className="card mb-6" defaultOpen={!!task} summary={<span className="text-base">✍️ Ask a teammate</span>}>
+        <h2 className="h2 mb-3 hidden md:block">Ask a teammate</h2>
+        <div className="pb-3 md:pb-0">
+          <AskHelpForm
+            people={members.filter((m) => m.status === 'active' && m.user_id !== ctx.userId).map((m) => ({ id: m.user_id, name: m.name }))}
+            task={task ?? undefined}
+          />
+        </div>
+      </PhoneCollapsible>
 
       {!requests?.length && <EmptyState title="No help requests yet." />}
       <div className="space-y-6">
         {groups.map((g) => g.list.length > 0 && (
           <section key={g.title} aria-label={g.title}>
-            <h2 className="h2 mb-2">{g.title} <span className="muted">({g.list.filter((r) => r.status === 'open').length} open)</span></h2>
+            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-soft">
+              {g.title} <span className="font-normal normal-case">· {g.list.filter((r) => r.status === 'open').length} open</span>
+            </h2>
             <ul className="space-y-2">
               {g.list.map((r) => {
                 const thread = (replies ?? []).filter((x) => x.request_id === r.id)
                 const last = thread.at(-1)
+                const mine = ctx.userId === r.requester_id ? 'requester' : ctx.userId === r.helper_id ? 'helper' : null
+                const myReadAt = mine === 'requester' ? r.requester_read_at : mine === 'helper' ? r.helper_read_at : null
+                const otherReadAt = mine === 'requester' ? r.helper_read_at : mine === 'helper' ? r.requester_read_at : null
+                const lastFromOther = [...thread].reverse().find((x) => x.author_id !== ctx.userId && !x.deleted_at)
+                  ?? (r.requester_id !== ctx.userId ? { created_at: r.created_at } : undefined)
+                const unread = !!mine && !!lastFromOther && (!myReadAt || lastFromOther.created_at > myReadAt)
                 return (
                 <li key={r.id}>
                   {/* Collapsed tab; tap to expand. Not controlled by React, so live refreshes keep it open. */}
-                  <details id={`h-${r.id}`} className={`group card scroll-mt-28 p-0 sm:p-0 ${r.status === 'solved' ? 'opacity-75' : ''}`}>
-                    <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                  <details id={`h-${r.id}`} data-thread className={`group card scroll-mt-28 p-0 sm:p-0 ${r.status === 'solved' ? 'opacity-80' : ''}`}>
+                    <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                      <span aria-hidden="true" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-brand/10 font-semibold text-brand">
+                        {(mine === 'helper' ? who(r.requester_id) : who(r.helper_id)).slice(0, 1).toUpperCase()}
+                      </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{r.task_title ?? r.message}</span>
-                        <span className="block truncate text-sm text-ink-soft">
+                        <span className={`block truncate ${unread ? 'font-semibold' : 'font-medium'}`}>{r.task_title ?? r.message}</span>
+                        <span className={`block truncate text-sm ${unread ? 'text-ink' : 'text-ink-soft'}`}>
                           {who(r.requester_id)} → {who(r.helper_id)}
                           {last ? ` · ${who(last.author_id)}: ${last.deleted_at ? 'Message deleted' : last.body}` : ` · ${formatDateTime(r.created_at, tz)}`}
                         </span>
                       </span>
-                      {thread.length > 0 && <span className="shrink-0 text-sm text-ink-soft" aria-label={`${thread.length} replies`}>💬 {thread.length}</span>}
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${r.status === 'open' ? 'bg-amber-100 text-amber-900' : 'bg-green-100 text-green-900'}`}>
+                      {unread && <span className="size-2.5 shrink-0 rounded-full bg-brand" aria-label="New messages" />}
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${r.status === 'open' ? 'bg-warn-soft text-warn' : 'bg-success-soft text-success'}`}>
                         {r.status === 'open' ? 'Open' : 'Solved'}
                       </span>
-                      <span aria-hidden="true" className="shrink-0 text-ink-soft transition group-open:rotate-180">▾</span>
                     </summary>
                     <HelpThread
                       id={r.id}
                       solved={r.status === 'solved'}
                       about={r.task_title}
                       me={ctx.userId}
-                      first={{ id: r.id, author: r.requester_id, name: who(r.requester_id), body: r.message, at: formatDateTime(r.created_at, tz), edited: !!r.edited_at, deleted: false }}
-                      replies={thread.map((x) => ({ id: x.id, author: x.author_id, name: who(x.author_id), body: x.body, at: formatDateTime(x.created_at, tz), edited: !!x.edited_at, deleted: !!x.deleted_at }))}
+                      unread={unread}
+                      canMarkRead={!!mine}
+                      otherReadAt={otherReadAt}
+                      canDelete={r.requester_id === ctx.userId || (r.status === 'solved' && (r.helper_id === ctx.userId || isAdmin))}
+                      first={{ id: r.id, author: r.requester_id, name: who(r.requester_id), body: r.message, at: formatDateTime(r.created_at, tz), createdAt: r.created_at, edited: !!r.edited_at, deleted: false }}
+                      replies={thread.map((x) => ({ id: x.id, author: x.author_id, name: who(x.author_id), body: x.body, at: formatDateTime(x.created_at, tz), createdAt: x.created_at, edited: !!x.edited_at, deleted: !!x.deleted_at }))}
                     />
                   </details>
                 </li>
