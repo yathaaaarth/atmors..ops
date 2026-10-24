@@ -120,5 +120,6 @@ export type HelpRequest = {
   created_at: string
   solved_at: string | null
   solved_by: string | null
+  edited_at: string | null
 }
-export type HelpReply = { id: string; request_id: string; author_id: string; body: string; created_at: string }
+export type HelpReply = { id: string; request_id: string; author_id: string; body: string; created_at: string; edited_at: string | null; deleted_at: string | null }

@@ -443,8 +443,8 @@ describe('push + email delivery (FR-008 §13)', () => {
 
 describe('ask a teammate for help', () => {
   type Help = { id: string; status: string; task_title: string | null; helper_id: string }
-  const ask = (who: Parameters<Db['as']>[0], helper: string, msg: string, task: string | null = null) =>
-    db.as<Help>(who, `select * from public.ask_for_help($1, $2, $3, $4)`, [s.orgId, helper, msg, task]).then((r) => r[0])
+  const ask = (who: Parameters<Db['as']>[0], helper: string, msg: string, task: string | null = null, about: string | null = task ? null : 'General') =>
+    db.as<Help>(who, `select * from public.ask_for_help($1, $2, $3, $4, $5)`, [s.orgId, helper, msg, task, about]).then((r) => r[0])
 
   it('asker, helper and admin can read; other teammates cannot', async () => {
     const t = await newTask(s.member.id)
@@ -465,8 +465,9 @@ describe('ask a teammate for help', () => {
     const [h] = await db.as<Help>(s.member, `select * from public.ask_for_help($1, $2, $3, null, $4)`,
       [s.orgId, s.member2.id, 'Which font do we use?', '  Brand guidelines  '])
     expect(h.task_title).toBe('Brand guidelines')
-    const [blank] = await db.as<Help>(s.member, `select * from public.ask_for_help($1, $2, $3, null, '   ')`, [s.orgId, s.member2.id, 'hi'])
-    expect(blank.task_title).toBeNull()
+    // Every request must say what it's about.
+    await expectCode(ask(s.member, s.member2.id, 'hi', null, '   '), 'OT422')
+    await expectCode(ask(s.member, s.member2.id, 'hi', null, null), 'OT422')
   })
 
   it('validates who and what', async () => {
@@ -518,5 +519,47 @@ describe('deleting notifications', () => {
     await db.as(s.member2, `select public.delete_read_notifications()`)
     const left = await db.as<{ task_id: string }>(s.member2, `select task_id from public.notifications where task_id in ($1, $2)`, [a.id, b.id])
     expect(left.map((x) => x.task_id)).toEqual([b.id])
+  })
+})
+
+describe('editing and deleting help messages', () => {
+  type Reply = { id: string; body: string; edited_at: string | null; deleted_at: string | null }
+  let helpId: string
+  beforeAll(async () => {
+    const [h] = await db.as<{ id: string }>(s.member, `select * from public.ask_for_help($1, $2, 'Need a hand', null, 'Slides')`, [s.orgId, s.member2.id])
+    helpId = h.id
+  })
+
+  it('authors edit their own replies (marked edited); others cannot', async () => {
+    const [r] = await db.as<Reply>(s.member2, `select * from public.reply_to_help($1, 'Sure, 5 min')`, [helpId])
+    await expectCode(db.as(s.member, `select public.edit_help_reply($1, 'hacked')`, [r.id]), 'OT403')
+    await expectCode(db.as(s.admin, `select public.edit_help_reply($1, 'hacked')`, [r.id]), 'OT403')
+    await expectCode(db.as(s.reviewer, `select public.edit_help_reply($1, 'hacked')`, [r.id]), 'OT404')
+    await expectCode(db.as(s.member2, `select public.edit_help_reply($1, '  ')`, [r.id]), 'OT422')
+    const [e] = await db.as<Reply>(s.member2, `select * from public.edit_help_reply($1, 'Sure, 10 min')`, [r.id])
+    expect(e.body).toBe('Sure, 10 min')
+    expect(e.edited_at).not.toBeNull()
+  })
+
+  it('deleting a reply wipes its text but keeps its place; it cannot be edited back', async () => {
+    const [r] = await db.as<Reply>(s.member, `select * from public.reply_to_help($1, 'my phone number is 555')`, [helpId])
+    await expectCode(db.as(s.member2, `select public.delete_help_reply($1)`, [r.id]), 'OT403')
+    await db.as(s.member, `select public.delete_help_reply($1)`, [r.id])
+    const [d] = await db.as<Reply>(s.member2, `select * from public.help_replies where id = $1`, [r.id])
+    expect(d.body).toBe('')
+    expect(d.deleted_at).not.toBeNull()
+    await expectCode(db.as(s.member, `select public.edit_help_reply($1, 'back')`, [r.id]), 'OT409')
+  })
+
+  it('only the asker edits or deletes the request; deleting removes the thread', async () => {
+    await expectCode(db.as(s.member2, `select public.edit_help_request($1, 'changed')`, [helpId]), 'OT403')
+    const [h] = await db.as<{ message: string; edited_at: string | null }>(s.member, `select * from public.edit_help_request($1, 'Need a hand with slides')`, [helpId])
+    expect(h).toMatchObject({ message: 'Need a hand with slides' })
+    expect(h.edited_at).not.toBeNull()
+    await expectCode(db.as(s.member2, `select public.delete_help_request($1)`, [helpId]), 'OT403')
+    await expectCode(db.as(s.admin, `select public.delete_help_request($1)`, [helpId]), 'OT403')
+    await db.as(s.member, `select public.delete_help_request($1)`, [helpId])
+    expect(await db.sql(`select id from public.help_requests where id = $1`, [helpId])).toHaveLength(0)
+    expect(await db.sql(`select id from public.help_replies where request_id = $1`, [helpId])).toHaveLength(0)
   })
 })
