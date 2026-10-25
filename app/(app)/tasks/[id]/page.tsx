@@ -63,7 +63,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
 
         {task.archived_at && (
           <div role="note" className="tone-neutral rounded-xl border px-3 py-2.5 text-sm text-ink">
-            This task left the lists when its day was closed ({formatDateTime(task.archived_at, tz)}). It still appears in past reports and its history.
+            This task was removed from the lists on {formatDateTime(task.archived_at, tz)}. It still appears in past reports and its history.
           </div>
         )}
 

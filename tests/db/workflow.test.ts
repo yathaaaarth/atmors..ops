@@ -726,10 +726,13 @@ describe('deleting (archiving) finished tasks', () => {
     return t.id
   }
 
-  it('only admins, only approved/cancelled; recorded in history; restorable', async () => {
+  it('only admins, only cancelled tasks; recorded in history; restorable', async () => {
     const open = await newTask(s.member.id)
     await expectCode(db.as(s.admin, `select public.archive_task($1)`, [open.id]), 'OT409')
-    const id = await finished()
+    await expectCode(db.as(s.admin, `select public.archive_task($1)`, [await finished()]), 'OT409') // approved: leaves at day close
+    const c = await newTask(s.member.id)
+    await call(s.admin, 'cancel_task', `$1, 'not needed'`, [c.id])
+    const id = c.id
     await expectCode(db.as(s.member, `select public.archive_task($1)`, [id]), 'OT403')
     const [a] = await db.as<T>(s.admin, `select * from public.archive_task($1)`, [id])
     expect(a.archived_at).not.toBeNull()

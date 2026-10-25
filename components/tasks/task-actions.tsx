@@ -29,7 +29,7 @@ export function TaskActions({
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
 
   async function run(path: string, body: Record<string, unknown> = {}, success = 'Done.') {
-    const res = await api(`/api/tasks/${taskId}/${path}`, 'POST', body, { idempotent: !['comments', 'carry-forward'].includes(path) })
+    const res = await api(`/api/tasks/${taskId}/${path}`, 'POST', body, { idempotent: !['comments', 'carry-forward', 'archive'].includes(path) })
     if (!res.ok) return res.message
     setMessage({ tone: 'success', text: success })
     router.refresh()
@@ -132,6 +132,21 @@ export function TaskActions({
           />
         )}
         {actions.includes('edit') && <Link href={`/tasks/${taskId}/edit`} className="btn-secondary">Edit</Link>}
+        {actions.includes('delete') && (
+          <ActionDialog
+            trigger="Delete task"
+            triggerClass="btn-ghost text-danger"
+            title="Delete this cancelled task?"
+            description="It disappears from every list. Past daily reports and its history keep it."
+            confirmLabel="Delete"
+            confirmClass="btn-danger"
+            onConfirm={async () => {
+              const err = await run('archive', {}, 'Task deleted.')
+              if (!err) router.push('/tasks')
+              return err
+            }}
+          />
+        )}
         {actions.includes('cancel') && (
           <ActionDialog
             trigger="Cancel task"

@@ -6,9 +6,9 @@ import type { Role, TaskStatus } from '@/lib/types'
 
 export type TaskAction =
   | 'assign' | 'start' | 'resume' | 'submit' | 'approve' | 'request_changes'
-  | 'reopen' | 'cancel' | 'edit' | 'carry_forward'
+  | 'reopen' | 'cancel' | 'edit' | 'carry_forward' | 'delete'
 
-export const TRANSITIONS: Record<Exclude<TaskAction, 'edit' | 'carry_forward'>, { from: TaskStatus[]; to: TaskStatus[] }> = {
+export const TRANSITIONS: Record<Exclude<TaskAction, 'edit' | 'carry_forward' | 'delete'>, { from: TaskStatus[]; to: TaskStatus[] }> = {
   assign: { from: ['draft', 'assigned', 'in_progress', 'changes_requested'], to: ['assigned'] },
   start: { from: ['assigned'], to: ['in_progress'] },
   resume: { from: ['changes_requested'], to: ['in_progress'] },
@@ -52,6 +52,7 @@ export function availableActions(task: TaskLike, actor: Actor): TaskAction[] {
     if (canTransition(task.status, 'assign')) out.push('assign')
     if (!TERMINAL.includes(task.status)) out.push('carry_forward')
     if (canTransition(task.status, 'cancel')) out.push('cancel')
+    if (task.status === 'cancelled') out.push('delete') // removes it from the lists
   }
   return out
 }

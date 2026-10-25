@@ -35,6 +35,12 @@ describe('state machine (PRD §7.2)', () => {
     expect(nextActionHint(theirs, { userId: R, role: 'reviewer' })).toBe('Waiting for review')
   })
 
+  it('admins can delete cancelled tasks only', () => {
+    expect(availableActions({ status: 'cancelled', assignee_id: M }, { userId: A, role: 'admin' })).toContain('delete')
+    expect(availableActions({ status: 'approved', assignee_id: M }, { userId: A, role: 'admin' })).not.toContain('delete')
+    expect(availableActions({ status: 'cancelled', assignee_id: M }, { userId: M, role: 'member' })).not.toContain('delete')
+  })
+
   it('tasks removed at day close are read-only for everyone', () => {
     const archived = { status: 'approved' as const, assignee_id: M, archived_at: '2026-10-25T00:00:00Z' }
     expect(availableActions(archived, { userId: A, role: 'admin' })).toEqual([])
