@@ -69,7 +69,7 @@ export function LoginForm({ next, linkError }: { next: string; linkError: boolea
     return (
       <div className="space-y-3">
         <Notice tone="success">
-          A sign-in link is on its way to <strong>{email}</strong>. Check your inbox (and spam). It works once and expires shortly.
+          A sign-in link is on its way to <strong>{email}</strong>. Check your inbox. It works once and expires shortly.
         </Notice>
         <button type="button" className="btn-ghost w-full" onClick={() => setState('idle')}>Use a different email</button>
         <p className="hint">Tip: after signing in, set a password under <strong>Settings</strong> so you won’t need email links next time.</p>
