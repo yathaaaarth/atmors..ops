@@ -698,7 +698,7 @@ describe('shown receipts and email fallback', () => {
     await db.sql(`update public.profiles set notify_email = true where user_id = $1`, [s.member2.id])
   })
 
-  it('waits the full 2 minutes, and expires deliveries stuck for 12 hours', async () => {
+  it('waits the full 2 minutes, and expires deliveries stuck for over 2 hours', async () => {
     const t = await newTask(s.member2.id)
     const [n] = await db.sql<{ id: string }>(`select id from public.notifications where task_id = $1 and recipient_id = $2`, [t.id, s.member2.id])
     await db.sql(`delete from public.notification_deliveries where notification_id = $1`, [n.id])
@@ -706,7 +706,7 @@ describe('shown receipts and email fallback', () => {
     await db.as('service_role', `select public.enqueue_unseen_fallbacks()`)
     expect(await emailQueued(n.id)).toBe(false) // brand new: give devices time to show it
 
-    await db.sql(`update public.notification_deliveries set status = 'pending', created_at = now() - interval '13 hours' where notification_id = $1`, [n.id])
+    await db.sql(`update public.notification_deliveries set status = 'pending', created_at = now() - interval '3 hours' where notification_id = $1`, [n.id])
     await db.as('service_role', `select public.enqueue_unseen_fallbacks()`)
     const [d] = await db.sql<{ status: string; last_error: string }>(`select status, last_error from public.notification_deliveries where notification_id = $1 and channel = 'push'`, [n.id])
     expect(d).toEqual({ status: 'failed', last_error: 'expired' })
