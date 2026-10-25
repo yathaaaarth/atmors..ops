@@ -22,14 +22,17 @@ export default async function DashboardPage() {
   const today = dateInZone(tz)
   const nowIso = new Date().toISOString()
 
-  const [preview, { data: pending }, { data: overdue }, { data: open }, members] = await Promise.all([
+  // Tasks of a closed day are archived, so they drop off the dashboard too.
+  const [preview, { data: report }, { data: pending }, { data: overdue }, { data: open }, members] = await Promise.all([
     supabase.rpc('get_report_preview', { p_organization_id: ctx.organization.id, p_report_date: today }),
-    supabase.from('tasks').select('*').eq('organization_id', ctx.organization.id).eq('status', 'submitted').order('submitted_at').limit(20).returns<Task[]>(),
-    supabase.from('tasks').select('*').eq('organization_id', ctx.organization.id).in('status', ['assigned', 'in_progress', 'changes_requested']).lt('due_at', nowIso).order('due_at').limit(20).returns<Task[]>(),
-    supabase.from('tasks').select('assignee_id,status').eq('organization_id', ctx.organization.id).in('status', ['assigned', 'in_progress', 'submitted', 'changes_requested']).limit(1000).returns<Pick<Task, 'assignee_id' | 'status'>[]>(),
+    supabase.from('daily_reports').select('status').eq('organization_id', ctx.organization.id).eq('report_date', today).maybeSingle(),
+    supabase.from('tasks').select('*').eq('organization_id', ctx.organization.id).is('archived_at', null).eq('status', 'submitted').order('submitted_at').limit(20).returns<Task[]>(),
+    supabase.from('tasks').select('*').eq('organization_id', ctx.organization.id).is('archived_at', null).in('status', ['assigned', 'in_progress', 'changes_requested']).lt('due_at', nowIso).order('due_at').limit(20).returns<Task[]>(),
+    supabase.from('tasks').select('assignee_id,status').eq('organization_id', ctx.organization.id).is('archived_at', null).in('status', ['assigned', 'in_progress', 'submitted', 'changes_requested']).limit(1000).returns<Pick<Task, 'assignee_id' | 'status'>[]>(),
     getMembers(ctx.organization.id),
   ])
-  const metrics = (preview.data as { metrics?: ReportMetrics } | null)?.metrics ?? EMPTY_METRICS
+  const closed = report?.status === 'closed'
+  const metrics = closed ? EMPTY_METRICS : (preview.data as { metrics?: ReportMetrics } | null)?.metrics ?? EMPTY_METRICS
   const names = nameMap(members)
   const workload = members
     .filter((m) => m.status === 'active')
@@ -41,7 +44,7 @@ export default async function DashboardPage() {
 
   return (
     <>
-      <PageHeader title="Today" description={`${formatDate(today)} · ${tz} · updates live`}>
+      <PageHeader title="Today" description={`${formatDate(today)} · ${tz} · ${closed ? 'day closed' : 'updates live'}`}>
         {ctx.role === 'admin' && <Link href="/tasks/new" className="btn-primary">Quick create</Link>}
         <Link href={`/reports/${today}`} className="btn-secondary">Today&apos;s report</Link>
       </PageHeader>
