@@ -753,3 +753,31 @@ describe('deleting (archiving) finished tasks', () => {
     await expectCode(db.sql(`update public.tasks set archived_at = now() where id = $1`, [running.id]), '23514')
   })
 })
+
+describe('closing a day archives its approved tasks', () => {
+  it('approved tasks of that day leave the lists; the snapshot keeps them; others stay', async () => {
+    const o = await db.seedOrg('Umbrella', 'UTC')
+    const day = '2026-02-10'
+    const mk = async (title: string) => (await db.as<Task>(o.admin,
+      `select * from public.create_task(p_organization_id => $1, p_title => $2, p_planned_date => $3, p_assignee_id => $4)`,
+      [o.orgId, title, day, o.member.id]))[0]
+    const approved = await mk('done')
+    const cancelled = await mk('dropped')
+    const open = await mk('still going')
+    await call(o.member, 'submit_task', '$1', [approved.id])
+    await call(o.admin, 'approve_task', '$1', [approved.id])
+    await call(o.admin, 'cancel_task', `$1, 'n/a'`, [cancelled.id])
+
+    await db.as(o.admin, `select public.close_daily_report($1, $2)`, [o.orgId, day])
+
+    const rows = await db.sql<{ id: string; archived_at: string | null }>(`select id, archived_at from public.tasks where id = any($1)`, [[approved.id, cancelled.id, open.id]])
+    const archived = Object.fromEntries(rows.map((r) => [r.id, r.archived_at !== null]))
+    expect(archived).toEqual({ [approved.id]: true, [cancelled.id]: false, [open.id]: false })
+    const snap = await db.sql<{ task_id: string; end_of_day_status: string }>(
+      `select t.task_id, t.end_of_day_status from public.daily_report_tasks t join public.daily_reports r on r.id = t.report_id where r.organization_id = $1`, [o.orgId])
+    expect(snap.find((x) => x.task_id === approved.id)?.end_of_day_status).toBe('approved')
+    const [ev] = await db.sql<{ event_type: string; metadata: { reason: string } }>(
+      `select event_type, metadata from public.task_events where task_id = $1 order by created_at desc limit 1`, [approved.id])
+    expect(ev).toMatchObject({ event_type: 'archived', metadata: { reason: 'day closed' } })
+  })
+})

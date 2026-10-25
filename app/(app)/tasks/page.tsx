@@ -94,7 +94,10 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       </PhoneCollapsible>
       {data && data.length > 0 ? (
         <>
-          <TaskTable tasks={data} names={nameMap(members)} timeZone={ctx.organization.timezone} />
+          {ctx.role === 'admin' && !deleted && data.some((t) => t.status === 'approved') && (
+            <p className="hint mb-2">Tip: swipe an approved task right to delete it, or left to reopen it.</p>
+          )}
+          <TaskTable tasks={data} names={nameMap(members)} timeZone={ctx.organization.timezone} swipe={ctx.role === 'admin' && !deleted} />
           <nav aria-label="Pagination" className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="muted">{total} task{total === 1 ? '' : 's'} · page {f.page} of {pages}</span>
             <span className="flex gap-2">

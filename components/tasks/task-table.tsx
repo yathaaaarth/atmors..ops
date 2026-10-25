@@ -1,61 +1,64 @@
-// Responsive task list: table on desktop, cards on phones.  Tags: FR-013 UX-RESPONSIVE
+// Responsive task list: rows on desktop, cards on phones. With `swipe`, finished
+// (approved) tasks can be swiped right to delete or left to reopen (admin).
+// Desktop uses ARIA table roles on a CSS grid so rows can be swiped.
+// Tags: FR-013 UX-RESPONSIVE
 import Link from 'next/link'
 import { StatusBadge, PriorityBadge, OverdueBadge } from '@/components/ui/status-badge'
+import { TaskSwipeRow } from '@/components/tasks/task-swipe-row'
 import { formatDateTime, isOverdue } from '@/lib/dates'
 import type { Task } from '@/lib/types'
 
 type Row = Pick<Task, 'id' | 'title' | 'status' | 'priority' | 'planned_date' | 'due_at' | 'assignee_id'>
 
-export function TaskTable({ tasks, names, timeZone, hint }: { tasks: Row[]; names: Map<string, string>; timeZone: string; hint?: (t: Row) => string | null }) {
+const COLS = 'grid grid-cols-[minmax(0,2.4fr)_minmax(0,1.4fr)_minmax(5.5rem,auto)_minmax(0,1fr)_7rem_10rem] items-start gap-x-3'
+
+export function TaskTable({ tasks, names, timeZone, hint, swipe = false }: { tasks: Row[]; names: Map<string, string>; timeZone: string; hint?: (t: Row) => string | null; swipe?: boolean }) {
   const now = new Date()
+  const canSwipe = (t: Row) => swipe && t.status === 'approved'
   return (
     <>
       <ul className="space-y-2 md:hidden">
         {tasks.map((t) => (
-          <li key={t.id} className="card p-3">
-            <Link href={`/tasks/${t.id}`} className="link block text-base">{t.title}</Link>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              <StatusBadge status={t.status} />
-              <PriorityBadge priority={t.priority} />
-              {isOverdue(t, now) && <OverdueBadge />}
+          <TaskSwipeRow key={t.id} as="li" id={t.id} title={t.title} enabled={canSwipe(t)} className="card p-0">
+            <div className="p-3">
+              <Link href={`/tasks/${t.id}`} className="link block text-base">{t.title}</Link>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <StatusBadge status={t.status} />
+                <PriorityBadge priority={t.priority} />
+                {isOverdue(t, now) && <OverdueBadge />}
+              </div>
+              <p className="muted mt-2">
+                {t.assignee_id ? names.get(t.assignee_id) ?? 'Member' : 'Unassigned'} · Due {formatDateTime(t.due_at, timeZone)}
+              </p>
+              {hint?.(t) && <p className="mt-1 text-sm font-medium text-brand">→ {hint(t)}</p>}
             </div>
-            <p className="muted mt-2">
-              {t.assignee_id ? names.get(t.assignee_id) ?? 'Member' : 'Unassigned'} · Due {formatDateTime(t.due_at, timeZone)}
-            </p>
-            {hint?.(t) && <p className="mt-1 text-sm font-medium text-brand">→ {hint(t)}</p>}
-          </li>
+          </TaskSwipeRow>
         ))}
       </ul>
-      <div className="card hidden overflow-x-auto p-0 md:block">
-        <table className="table">
-          <thead>
-            <tr>
-              <th scope="col">Task</th>
-              <th scope="col">Status</th>
-              <th scope="col">Priority</th>
-              <th scope="col">Owner</th>
-              <th scope="col">Planned</th>
-              <th scope="col">Deadline</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tasks.map((t) => (
-              <tr key={t.id}>
-                <td>
-                  <Link href={`/tasks/${t.id}`} className="link">{t.title}</Link>
-                  {hint?.(t) && <div className="text-xs font-medium text-brand">→ {hint(t)}</div>}
-                </td>
-                <td>
-                  <div className="flex flex-wrap gap-1"><StatusBadge status={t.status} />{isOverdue(t, now) && <OverdueBadge />}</div>
-                </td>
-                <td><PriorityBadge priority={t.priority} /></td>
-                <td>{t.assignee_id ? names.get(t.assignee_id) ?? 'Member' : <span className="text-ink-soft">Unassigned</span>}</td>
-                <td className="whitespace-nowrap">{t.planned_date}</td>
-                <td className="whitespace-nowrap">{formatDateTime(t.due_at, timeZone)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div role="table" aria-label="Tasks" className="card hidden overflow-hidden p-0 text-sm md:block">
+        <div role="row" className={`${COLS} border-b border-line px-3 py-2 text-xs font-semibold uppercase tracking-wide text-ink-soft`}>
+          <span role="columnheader">Task</span>
+          <span role="columnheader">Status</span>
+          <span role="columnheader">Priority</span>
+          <span role="columnheader">Owner</span>
+          <span role="columnheader">Planned</span>
+          <span role="columnheader">Deadline</span>
+        </div>
+        {tasks.map((t) => (
+          <TaskSwipeRow key={t.id} id={t.id} title={t.title} enabled={canSwipe(t)} className="border-b border-line last:border-b-0">
+            <div role="row" className={`${COLS} px-3 py-2.5`}>
+              <span role="cell" className="min-w-0">
+                <Link href={`/tasks/${t.id}`} className="link break-words">{t.title}</Link>
+                {hint?.(t) && <span className="block text-xs font-medium text-brand">→ {hint(t)}</span>}
+              </span>
+              <span role="cell" className="flex flex-wrap gap-1"><StatusBadge status={t.status} />{isOverdue(t, now) && <OverdueBadge />}</span>
+              <span role="cell"><PriorityBadge priority={t.priority} /></span>
+              <span role="cell" className="min-w-0 truncate">{t.assignee_id ? names.get(t.assignee_id) ?? 'Member' : <span className="text-ink-soft">Unassigned</span>}</span>
+              <span role="cell" className="whitespace-nowrap">{t.planned_date}</span>
+              <span role="cell" className="whitespace-nowrap">{formatDateTime(t.due_at, timeZone)}</span>
+            </div>
+          </TaskSwipeRow>
+        ))}
       </div>
     </>
   )
