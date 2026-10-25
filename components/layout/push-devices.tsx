@@ -1,11 +1,11 @@
-// Settings: which phones/computers receive your alerts, with "This device",
-// Remove, and — on computers — what keeps alerts coming with the app closed.
+// Settings: which phones/computers receive your alerts, with "This device"
+// and Remove. (If a device can't show an alert, the email fallback covers it.)
 // Tags: FR-008
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/lib/client/api'
 import { currentEndpoint, deviceLabel, forgetPush, pushSupported, syncPush } from '@/lib/client/push'
-import { IconAlert, IconCheck, IconMonitor } from '@/components/ui/icons'
+import { IconAlert, IconMonitor } from '@/components/ui/icons'
 
 type Device = { endpoint: string; device: string | null; created_at: string; last_seen_at: string }
 
@@ -83,21 +83,6 @@ export function PushDevices({ vapidKey }: { vapidKey: string | null }) {
             )
           })}
         </ul>
-      )}
-
-      {computer && (
-        <div className="rounded-lg bg-canvas px-3 py-3 text-sm">
-          <p className="mb-2 font-medium">Getting alerts on a computer while the app is closed</p>
-          <ol className="list-decimal space-y-1.5 pl-5 text-ink-soft">
-            <li>
-              Chrome must be allowed to run in the background: open <code className="rounded bg-surface px-1 py-0.5 text-[12px] text-ink ring-1 ring-line">chrome://settings/system</code> in
-              the address bar and turn on <strong className="text-ink">“Continue running background apps when Google Chrome is closed”</strong>. (Edge: <code className="rounded bg-surface px-1 py-0.5 text-[12px] text-ink ring-1 ring-line">edge://settings/system</code> → “Continue running background extensions and apps”.)
-            </li>
-            <li>Windows: <strong className="text-ink">Settings → System → Notifications</strong> → make sure notifications and <strong className="text-ink">Google Chrome</strong> are on, and <strong className="text-ink">Do not disturb</strong> is off.</li>
-            <li>If the computer was off or asleep, alerts from the last 24 hours arrive when it wakes up.</li>
-          </ol>
-          {registered && <p className="mt-2 flex items-center gap-2 text-success"><IconCheck className="size-4" />This computer is registered.</p>}
-        </div>
       )}
     </div>
   )
