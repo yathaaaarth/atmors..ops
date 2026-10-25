@@ -22,6 +22,24 @@ function sameKey(a: ArrayBuffer | null | undefined, b: Uint8Array) {
   return x.every((v, i) => v === b[i])
 }
 
+/** Human name for this browser/device, e.g. "Chrome on Windows (app)". */
+export function deviceLabel() {
+  const ua = navigator.userAgent
+  const browser = /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox\//.test(ua) ? 'Firefox'
+    : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser'
+  const os = /Android/.test(ua) ? 'Android' : /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'iPad'
+    : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'device'
+  const app = window.matchMedia('(display-mode: standalone)').matches ? ' (app)' : ''
+  return `${browser} on ${os}${app}`
+}
+
+/** This browser's current push endpoint, if subscribed. */
+export async function currentEndpoint(): Promise<string | null> {
+  if (!pushSupported()) return null
+  const reg = await navigator.serviceWorker.getRegistration('/')
+  return (await reg?.pushManager.getSubscription())?.endpoint ?? null
+}
+
 /** Subscribe (or refresh) this device for push. Returns true when the server has it. */
 export async function syncPush(vapidKey: string | null): Promise<boolean> {
   if (!vapidKey || !pushSupported() || Notification.permission !== 'granted') return false
@@ -35,7 +53,7 @@ export async function syncPush(vapidKey: string | null): Promise<boolean> {
       sub = null
     }
     sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
-    const r = await api('/api/push/subscriptions', 'POST', sub.toJSON() as Record<string, unknown>)
+    const r = await api('/api/push/subscriptions', 'POST', { ...(sub.toJSON() as Record<string, unknown>), device: deviceLabel() })
     return r.ok
   } catch {
     return false

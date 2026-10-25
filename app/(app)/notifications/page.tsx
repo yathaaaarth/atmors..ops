@@ -9,7 +9,7 @@ import { NOTIFICATION_LABEL } from '@/lib/tasks/labels'
 import { paginationSchema } from '@/lib/validation/schemas'
 import type { Notification } from '@/lib/types'
 import { EmptyState, PageHeader } from '@/components/ui/states'
-import { DeleteAllRead, DeleteNotification, MarkAllRead, OpenNotification } from './actions'
+import { DeleteAllRead, MarkAllRead, NotificationRow, OpenNotification } from './actions'
 
 export const metadata: Metadata = { title: 'Notifications' }
 
@@ -42,10 +42,9 @@ export default async function NotificationsPage({ searchParams }: { searchParams
             const title = typeof n.payload.title === 'string' ? n.payload.title : null
             const { href } = describeNotification(n)
             return (
-              <li key={n.id} className={`relative flex flex-wrap items-start justify-between gap-2 p-3 pl-5 ${n.read_at ? '' : 'bg-info-soft/40'}`}>
-                <div className="min-w-0">
+              <NotificationRow key={n.id} id={n.id} unread={!n.read_at}>
+                <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">
-                    {!n.read_at && <span className="absolute top-[1.15rem] left-2 size-1.5 rounded-full bg-info" aria-label="Unread" />}
                     {NOTIFICATION_LABEL[n.type] ?? n.type}
                   </p>
                   {title && <p className="truncate text-sm">{title}</p>}
@@ -53,11 +52,8 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                   {typeof n.payload.reason === 'string' && <p className="mt-1 text-sm text-ink-soft">Reason: {n.payload.reason}</p>}
                   <p className="text-xs text-ink-soft">{formatDateTime(n.created_at, tz)}</p>
                 </div>
-                <div className="flex items-center gap-1">
-                  <OpenNotification id={n.id} href={href} unread={!n.read_at} />
-                  <DeleteNotification id={n.id} />
-                </div>
-              </li>
+                <OpenNotification id={n.id} href={href} unread={!n.read_at} />
+              </NotificationRow>
             )
           })}
         </ul>
