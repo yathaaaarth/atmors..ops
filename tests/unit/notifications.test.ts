@@ -16,6 +16,8 @@ describe('notification wording (toast, push, email)', () => {
   })
   it('links day notifications to the report and rejects odd dates', () => {
     expect(describeNotification({ type: 'day_closed', task_id: null, payload: { report_date: '2026-10-24' } }).href).toBe('/reports/2026-10-24')
+    const refused = describeNotification({ type: 'sign_in_refused', task_id: null, payload: { email: 'x@gmail.com', reason: 'not_invited' } })
+    expect(refused).toEqual({ title: 'Someone outside the team tried to sign in', detail: 'x@gmail.com tried to sign in (not invited)', href: '/settings#security' })
     expect(describeNotification({ type: 'day_closed', task_id: null, payload: { report_date: '//evil.com' } }).href).toBe('/notifications')
   })
   it('links help notifications to the thread on the Help page', () => {

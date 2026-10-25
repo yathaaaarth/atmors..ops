@@ -347,6 +347,25 @@ describe('invitations & membership (FR-002)', () => {
     expect(m.role).toBe('member')
   })
 
+  it('a deactivated member can be removed from the list, and invited back', async () => {
+    const o = await db.seedOrg('Removals', 'UTC')
+    const [t] = await db.as<Task>(o.admin, `select * from public.create_task(p_organization_id => $1, p_title => 'kept', p_planned_date => current_date, p_assignee_id => $2)`, [o.orgId, o.member.id])
+    await expectCode(db.as(o.admin, `select public.remove_member($1, $2)`, [o.orgId, o.member.id]), 'OT409') // still active
+    await db.as(o.admin, `select public.set_member_status($1, $2, 'deactivated')`, [o.orgId, o.member.id])
+    await expectCode(db.as(o.reviewer, `select public.remove_member($1, $2)`, [o.orgId, o.member.id]), 'OT403')
+    await db.as(o.admin, `select public.remove_member($1, $2)`, [o.orgId, o.member.id])
+    const [m] = await db.sql<{ removed_at: string | null }>(`select removed_at from public.memberships where organization_id = $1 and user_id = $2`, [o.orgId, o.member.id])
+    expect(m.removed_at).not.toBeNull()
+    expect(await db.sql(`select id from public.tasks where id = $1`, [t.id])).toHaveLength(1) // history kept
+    await expectCode(db.as(o.admin, `select public.set_member_status($1, $2, 'active')`, [o.orgId, o.member.id]), 'OT404')
+    // Inviting the same email brings the old membership back.
+    const [{ email }] = await db.sql<{ email: string }>(`select email from public.profiles where user_id = $1`, [o.member.id])
+    const [inv] = await db.as<{ id: string }>(o.admin, `select * from public.invite_member($1, $2, 'reviewer')`, [o.orgId, email])
+    await db.as(o.member, `select public.accept_invitation($1)`, [inv.id])
+    const [back] = await db.sql<{ status: string; role: string; removed_at: string | null }>(`select status, role, removed_at from public.memberships where organization_id = $1 and user_id = $2`, [o.orgId, o.member.id])
+    expect(back).toEqual({ status: 'active', role: 'reviewer', removed_at: null })
+  })
+
   it('members cannot invite or escalate', async () => {
     await expectCode(db.as(s.member, `select public.invite_member($1, 'x@y.z', 'admin')`, [s.orgId]), 'OT403')
     await expectCode(db.as(s.member, `select public.set_member_role($1, $2, 'admin')`, [s.orgId, s.member.id]), 'OT403')
@@ -641,6 +660,14 @@ describe('sign-in link guard', () => {
     const alerts = await db.as<{ type: string }>(s.admin, `select type from public.notifications where type = 'security_alert'`)
     expect(alerts).toHaveLength(1)
     expect(await db.as(s.member, `select id from public.notifications where type = 'security_alert'`)).toHaveLength(0)
+  })
+
+  it('tells admins which email tried to sign in and why, once per email per hour', async () => {
+    for (let i = 0; i < 2; i++) await db.as('service_role', `select public.record_auth_link_attempt($1, $2, 'denied', 'Outsider@Gmail.com', 'deactivated')`, [h('q'), h('r')])
+    const rows = await db.as<{ payload: { email: string; reason: string } }>(s.admin, `select payload from public.notifications where type = 'sign_in_refused' and payload->>'email' = 'outsider@gmail.com'`)
+    expect(rows).toHaveLength(1)
+    expect(rows[0].payload.reason).toBe('deactivated')
+    expect(await db.as(s.member, `select id from public.notifications where type = 'sign_in_refused'`)).toHaveLength(0)
   })
 
   it('only admins can see refused attempts (full email); nobody can touch the table directly', async () => {

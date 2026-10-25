@@ -39,8 +39,9 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       ) : (
         <ul className="card divide-y divide-line p-0">
           {data.map((n) => {
-            const title = typeof n.payload.title === 'string' ? n.payload.title : null
-            const { href } = describeNotification(n)
+            const { href, detail } = describeNotification(n)
+            const refused = n.type === 'sign_in_refused' // detail reads "email tried to sign in (why)"
+            const title = refused ? detail : typeof n.payload.title === 'string' ? n.payload.title : null
             return (
               <NotificationRow key={n.id} id={n.id} unread={!n.read_at}>
                 <div className="min-w-0 flex-1">
@@ -49,7 +50,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                   </p>
                   {title && <p className="truncate text-sm">{title}</p>}
                   {typeof n.payload.feedback === 'string' && <p className="mt-1 whitespace-pre-wrap text-sm text-ink-soft">“{n.payload.feedback}”</p>}
-                  {typeof n.payload.reason === 'string' && <p className="mt-1 text-sm text-ink-soft">Reason: {n.payload.reason}</p>}
+                  {!refused && typeof n.payload.reason === 'string' && <p className="mt-1 text-sm text-ink-soft">Reason: {n.payload.reason}</p>}
                   <p className="text-xs text-ink-soft">{formatDateTime(n.created_at, tz)}</p>
                 </div>
                 <OpenNotification id={n.id} href={href} unread={!n.read_at} />

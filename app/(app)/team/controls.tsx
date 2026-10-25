@@ -84,13 +84,29 @@ export function MemberControls({ userId, role, status, name }: { userId: string;
           onConfirm={() => patch({ status: 'deactivated' })}
         />
       ) : (
-        <ActionDialog
-          trigger="Reactivate"
-          triggerClass="btn-ghost min-h-10 md:min-h-8 px-2 py-1"
-          title={`Reactivate ${name}?`}
-          confirmLabel="Reactivate"
-          onConfirm={() => patch({ status: 'active' })}
-        />
+        <>
+          <ActionDialog
+            trigger="Reactivate"
+            triggerClass="btn-ghost min-h-10 md:min-h-8 px-2 py-1"
+            title={`Reactivate ${name}?`}
+            confirmLabel="Reactivate"
+            onConfirm={() => patch({ status: 'active' })}
+          />
+          <ActionDialog
+            trigger="Delete"
+            triggerClass="btn-ghost min-h-10 md:min-h-8 px-2 py-1 text-danger"
+            title={`Delete ${name} from the team list?`}
+            description="They disappear from this list. Their past tasks, reports and history keep their name. You can invite them again later."
+            confirmLabel="Delete"
+            confirmClass="btn-danger"
+            onConfirm={async () => {
+              const r = await api(`/api/team/members/${userId}`, 'DELETE')
+              if (!r.ok) return r.message
+              router.refresh()
+              return null
+            }}
+          />
+        </>
       )}
     </div>
   )

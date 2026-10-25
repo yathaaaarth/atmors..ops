@@ -21,7 +21,7 @@ export default async function TeamPage() {
       ? supabase.from('invitations').select('id,email,role,expires_at').eq('organization_id', ctx.organization.id).is('accepted_at', null).is('revoked_at', null).order('created_at', { ascending: false })
       : Promise.resolve({ data: [] as { id: string; email: string; role: string; expires_at: string }[] }),
   ])
-  const visible = isAdmin ? members : members.filter((m) => m.status === 'active')
+  const visible = members.filter((m) => !m.removed && (isAdmin || m.status === 'active'))
 
   return (
     <>

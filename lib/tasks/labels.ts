@@ -54,4 +54,5 @@ export const NOTIFICATION_LABEL: Record<string, string> = {
   help_solved: 'Help request marked solved',
   help_reopened: 'Help request reopened',
   security_alert: 'Unusual sign-in activity',
+  sign_in_refused: 'Someone outside the team tried to sign in',
 }

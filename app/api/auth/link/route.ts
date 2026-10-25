@@ -16,6 +16,7 @@ import { after, NextResponse, type NextRequest } from 'next/server'
 import { createHmac } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { z } from 'zod'
+import { deliverPending } from '@/lib/notifications/worker'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { publicEnv } from '@/lib/env'
 import { isSameOrigin } from '@/lib/api/origin'
@@ -64,9 +65,11 @@ export async function POST(req: NextRequest) {
   const emailHash = hash(`email:${email}`)
   const admin = createAdminClient()
   // Logged after the response is sent (doesn't add to the wait).
-  const record = (outcome: 'sent' | 'checked' | 'denied' | 'blocked') => after(async () => {
-    const { error } = await admin.rpc('record_auth_link_attempt', { p_ip_hash: ipHash, p_email_hash: emailHash, p_outcome: outcome, p_email: email })
-    if (error) console.error('[auth-link] record failed:', error.code)
+  // A refusal also alerts admins (push/email sent right away).
+  const record = (outcome: 'sent' | 'checked' | 'denied' | 'blocked', reason?: string) => after(async () => {
+    const { error } = await admin.rpc('record_auth_link_attempt', { p_ip_hash: ipHash, p_email_hash: emailHash, p_outcome: outcome, p_email: email, p_reason: reason ?? null })
+    if (error) return console.error('[auth-link] record failed:', error.code)
+    if (outcome === 'denied') await deliverPending(admin).catch((e) => console.error('[auth-link] alert delivery failed:', (e as Error).message))
   })
 
   // All lookups at once: usage limits, profile + memberships (joined), invitations.
@@ -86,7 +89,7 @@ export async function POST(req: NextRequest) {
 
   const access = decideAccess({ profile, memberships: memberships ?? [], invitations: invitations ?? [] })
   if (access !== 'member' && access !== 'invited') {
-    record('denied')
+    record('denied', access)
     return reply({ status: access, title: ACCESS_TITLE[access], message: ACCESS_MESSAGE[access] })
   }
   if (check_only) {

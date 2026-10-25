@@ -8,13 +8,27 @@ export function describeNotification(n: { type: string; task_id: string | null; 
   const title = NOTIFICATION_LABEL[n.type] ?? 'New notification'
   const task = typeof n.payload.title === 'string' ? n.payload.title : null
   const feedback = typeof n.payload.feedback === 'string' ? n.payload.feedback : null
-  const detail = feedback ? `${task ?? ''}${task ? ' — ' : ''}“${feedback.slice(0, 140)}”` : task
+  const detail = n.type === 'sign_in_refused' ? refusedDetail(n.payload)
+    : feedback ? `${task ?? ''}${task ? ' — ' : ''}“${feedback.slice(0, 140)}”` : task
   const d = n.payload.report_date
   const help = n.payload.help_id
-  const href = n.type === 'security_alert' ? '/settings#security'
+  const href = n.type === 'security_alert' || n.type === 'sign_in_refused' ? '/settings#security'
     : n.task_id
     ? `/tasks/${n.task_id}`
     : typeof help === 'string' && /^[0-9a-f-]{36}$/i.test(help) ? `/help#h-${help}`
     : typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? `/reports/${d}` : '/notifications'
   return { title, detail, href }
+}
+
+const REFUSED_WHY: Record<string, string> = {
+  not_invited: 'not invited',
+  invite_expired: 'invitation expired or withdrawn',
+  deactivated: 'deactivated member',
+}
+
+/** "someone@gmail.com tried to sign in (not invited)" */
+function refusedDetail(p: Record<string, unknown>) {
+  const email = typeof p.email === 'string' ? p.email : 'Someone'
+  const why = typeof p.reason === 'string' ? REFUSED_WHY[p.reason] : undefined
+  return `${email} tried to sign in${why ? ` (${why})` : ''}`
 }
