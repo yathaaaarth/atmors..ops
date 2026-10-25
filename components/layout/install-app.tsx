@@ -104,19 +104,12 @@ export function InstallApp({ compact = false }: { compact?: boolean }) {
   if (state === 'installed') {
     return phone ? (
       <Installed compact={compact}>
-        Open <strong>Ops Tracker</strong> from your home screen. If its text looks tiny, it was installed with “Desktop site” on: remove it from the home screen and install again from here.
+        Open <strong>Ops Tracker</strong> from your home screen.
       </Installed>
     ) : (
       <Installed compact={compact}>
         Open <strong>Ops Tracker</strong> from your Start menu, dock or desktop. In Chrome you can also click <strong>Open in app</strong> at the right end of the address bar.
       </Installed>
-    )
-  }
-  if (state === 'desktop-site') {
-    return (
-      <p className="text-sm">
-        <IconAlert className="mr-1.5 inline size-4 align-[-3px] text-warn" /><strong>Desktop site</strong> is on, so the app would install with tiny text. Tap <strong>⋮</strong> (top right) → untick <strong>Desktop site</strong>, then install from here.
-      </p>
     )
   }
   if (state === 'ios') {
@@ -132,13 +125,18 @@ export function InstallApp({ compact = false }: { compact?: boolean }) {
   }
   return (
     <>
+      {state === 'desktop-site' && (
+        <p className="mb-1.5 flex items-center gap-1 text-xs text-ink-soft">
+          <IconAlert className="size-3.5 shrink-0 text-warn" />Desktop site is on, so the app may install with small text.
+        </p>
+      )}
       <button className={compact ? 'btn-secondary w-full' : 'btn-primary'} onClick={install}>
         <IconDownload className="size-4" />Install app
       </button>
       <dialog ref={steps} aria-labelledby="install-steps-h" className="sheet" onClick={(e) => { if (e.target === e.currentTarget) steps.current?.close() }}>
         <div className="space-y-3 p-5">
           <h2 id="install-steps-h" className="h2">Install in two taps</h2>
-          {state === 'android' ? (
+          {state === 'android' || state === 'desktop-site' ? (
             <ol className="list-decimal space-y-2 pl-5">
               <li>Tap <strong>⋮</strong> at the top right of Chrome.</li>
               <li>Tap <strong>Install app</strong> (or <strong>Add to Home screen</strong> → <strong>Install</strong>).</li>
