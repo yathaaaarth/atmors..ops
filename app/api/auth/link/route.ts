@@ -6,10 +6,12 @@
 //  * limits stored in the database (shared by every server instance),
 //  * a network that tries several unknown emails is locked out for an hour,
 //  * admins are alerted when many unknown emails are tried (DB function),
-//  * every answer takes the same ~1.2s, so scripts are slow and can't time it.
+//  * every answer takes the same ~1.5s, so scripts are slow and can't time it
+//    (lookups run in parallel and logging happens after the reply, so the
+//    real work stays well under that).
 // Emails/IPs are stored only as keyed hashes (+ masked email when refused).
 // Tags: FR-001 SEC-ABUSE SEC-CSRF
-import { NextResponse, type NextRequest } from 'next/server'
+import { after, NextResponse, type NextRequest } from 'next/server'
 import { createHmac } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { z } from 'zod'
@@ -23,7 +25,7 @@ import { ACCESS_MESSAGE, ACCESS_TITLE, LINK_LIMITS, decideAccess, maskEmail } fr
 
 export const dynamic = 'force-dynamic'
 
-const MIN_RESPONSE_MS = 1200
+const MIN_RESPONSE_MS = 1500
 
 const body = z.object({
   email: z.email().max(320).transform((e) => e.trim().toLowerCase()),
@@ -60,31 +62,34 @@ export async function POST(req: NextRequest) {
   const ipHash = hash(`ip:${ip}`)
   const emailHash = hash(`email:${email}`)
   const admin = createAdminClient()
-  const record = (outcome: 'sent' | 'checked' | 'denied' | 'blocked') =>
-    admin.rpc('record_auth_link_attempt', { p_ip_hash: ipHash, p_email_hash: emailHash, p_outcome: outcome, p_email_masked: maskEmail(email) })
+  // Logged after the response is sent (doesn't add to the wait).
+  const record = (outcome: 'sent' | 'checked' | 'denied' | 'blocked') => after(async () => {
+    const { error } = await admin.rpc('record_auth_link_attempt', { p_ip_hash: ipHash, p_email_hash: emailHash, p_outcome: outcome, p_email_masked: maskEmail(email) })
+    if (error) console.error('[auth-link] record failed:', error.code)
+  })
 
-  const { data: usage } = await admin.rpc('auth_link_usage', { p_ip_hash: ipHash, p_email_hash: emailHash })
-  const u = (usage as { ip_attempts: number; email_attempts: number; ip_denied_emails: number }[] | null)?.[0]
-  if (u && (u.ip_attempts >= LINK_LIMITS.perNetwork || u.email_attempts >= LINK_LIMITS.perEmail || u.ip_denied_emails >= LINK_LIMITS.unknownEmailsPerNetwork)) {
-    await record('blocked')
-    return reply(BLOCKED, 429)
-  }
-
-  const { data: profile } = await admin.from('profiles').select('user_id,is_active').eq('email', email).maybeSingle<{ user_id: string; is_active: boolean }>()
-  const [{ data: memberships }, { data: invitations }] = await Promise.all([
-    profile
-      ? admin.from('memberships').select('status').eq('user_id', profile.user_id).returns<{ status: 'active' | 'deactivated' }[]>()
-      : Promise.resolve({ data: [] as { status: 'active' | 'deactivated' }[] }),
+  // All lookups at once: usage limits, profile + memberships (joined), invitations.
+  const [{ data: usage }, { data: profile }, { data: memberships }, { data: invitations }] = await Promise.all([
+    admin.rpc('auth_link_usage', { p_ip_hash: ipHash, p_email_hash: emailHash }),
+    admin.from('profiles').select('user_id,is_active').eq('email', email).maybeSingle<{ user_id: string; is_active: boolean }>(),
+    admin.from('memberships').select('status, profile:profiles!inner(email)').eq('profile.email', email)
+      .returns<{ status: 'active' | 'deactivated' }[]>(),
     admin.from('invitations').select('expires_at,accepted_at,revoked_at').eq('email', email)
       .returns<{ expires_at: string; accepted_at: string | null; revoked_at: string | null }[]>(),
   ])
+  const u = (usage as { ip_attempts: number; email_attempts: number; ip_denied_emails: number }[] | null)?.[0]
+  if (u && (u.ip_attempts >= LINK_LIMITS.perNetwork || u.email_attempts >= LINK_LIMITS.perEmail || u.ip_denied_emails >= LINK_LIMITS.unknownEmailsPerNetwork)) {
+    record('blocked')
+    return reply(BLOCKED, 429)
+  }
+
   const access = decideAccess({ profile, memberships: memberships ?? [], invitations: invitations ?? [] })
   if (access !== 'member' && access !== 'invited') {
-    await record('denied')
+    record('denied')
     return reply({ status: access, title: ACCESS_TITLE[access], message: ACCESS_MESSAGE[access] })
   }
   if (check_only) {
-    await record('checked')
+    record('checked')
     return reply({ status: access })
   }
 
@@ -97,7 +102,7 @@ export async function POST(req: NextRequest) {
     ? await createClient(publicEnv.NEXT_PUBLIC_SUPABASE_URL, publicEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } })
         .auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: callback.toString() } })
     : await admin.auth.admin.inviteUserByEmail(email, { redirectTo: callback.toString() })
-  await record('sent')
+  record('sent')
   if (error) {
     console.error('[auth-link] send failed:', error.status, error.code)
     return error.status === 429
