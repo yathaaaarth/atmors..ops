@@ -632,23 +632,25 @@ describe('sign-in link guard', () => {
   const h = (c: string) => c.repeat(64).slice(0, 64)
   it('counts attempts per network/address and distinct refused emails', async () => {
     const ip = h('a')
-    for (const e of ['1', '2', '2']) await db.as('service_role', `select public.record_auth_link_attempt($1, $2, 'denied', 'x•••@y.com')`, [ip, h(e)])
+    for (const e of ['1', '2', '2']) await db.as('service_role', `select public.record_auth_link_attempt($1, $2, 'denied', 'x@y.com')`, [ip, h(e)])
     await db.as('service_role', `select public.record_auth_link_attempt($1, $2, 'sent')`, [ip, h('3')])
     const [u] = await db.as<{ ip_attempts: number; email_attempts: number; ip_denied_emails: number }>('service_role', `select * from public.auth_link_usage($1, $2)`, [ip, h('2')])
     expect(u).toEqual({ ip_attempts: 4, email_attempts: 2, ip_denied_emails: 2 })
   })
 
   it('alerts admins once per hour when many unknown emails are tried', async () => {
-    for (const e of ['b', 'c', 'd', 'e', 'f', 'g']) await db.as('service_role', `select public.record_auth_link_attempt($1, $2, 'denied', 'm•••@x.com')`, [h('z'), h(e)])
+    for (const e of ['b', 'c', 'd', 'e', 'f', 'g']) await db.as('service_role', `select public.record_auth_link_attempt($1, $2, 'denied', 'Mallory@X.com')`, [h('z'), h(e)])
     const alerts = await db.as<{ type: string }>(s.admin, `select type from public.notifications where type = 'security_alert'`)
     expect(alerts).toHaveLength(1)
     expect(await db.as(s.member, `select id from public.notifications where type = 'security_alert'`)).toHaveLength(0)
   })
 
-  it('only admins can see refused attempts; nobody can touch the table directly', async () => {
-    const rows = await db.as<{ email_masked: string }>(s.admin, `select * from public.recent_refused_sign_ins()`)
-    expect(rows.length).toBeGreaterThan(0)
-    expect(rows.every((r) => r.email_masked.includes('•••'))).toBe(true)
+  it('only admins can see refused attempts (full email); nobody can touch the table directly', async () => {
+    const rows = await db.as<{ email: string }>(s.admin, `select * from public.recent_refused_sign_ins()`)
+    expect(rows.map((r) => r.email)).toEqual(expect.arrayContaining(['mallory@x.com', 'x@y.com']))
+    // Allowed attempts never store the email.
+    await db.as('service_role', `select public.record_auth_link_attempt($1, $2, 'sent', 'member@acme.test')`, ['s'.repeat(64), 't'.repeat(64)])
+    expect(await db.sql(`select 1 from public.auth_link_attempts where email = 'member@acme.test'`)).toHaveLength(0)
     await expectCode(db.as(s.member, `select * from public.recent_refused_sign_ins()`), 'OT403')
     await expectCode(db.as(s.admin, `select * from public.auth_link_attempts`), '42501')
     await expectCode(db.as('anon', `select public.record_auth_link_attempt('a', 'b', 'sent')`), '42501')

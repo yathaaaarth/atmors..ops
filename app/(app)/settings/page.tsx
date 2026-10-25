@@ -23,7 +23,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const zones = Intl.supportedValuesOf('timeZone')
   // Admins: recent sign-in-link attempts from emails that aren't on the team.
   const refused = ctx.role === 'admin'
-    ? ((await (await createClient()).rpc('recent_refused_sign_ins', { p_limit: 15 })).data as { email_masked: string | null; outcome: string; attempts: number; last_at: string }[] | null) ?? []
+    ? ((await (await createClient()).rpc('recent_refused_sign_ins', { p_limit: 15 })).data as { email: string | null; outcome: string; attempts: number; last_at: string }[] | null) ?? []
     : []
   return (
     <>
@@ -73,8 +73,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             ) : (
               <ul className="divide-y divide-line rounded-lg border border-line text-sm">
                 {refused.map((r) => (
-                  <li key={`${r.email_masked}-${r.last_at}`} className="flex items-center justify-between gap-3 px-3 py-2">
-                    <span className="min-w-0 truncate font-medium">{r.email_masked ?? 'Unknown'}</span>
+                  <li key={`${r.email}-${r.last_at}`} className="flex items-center justify-between gap-3 px-3 py-2">
+                    <span className="min-w-0 truncate font-medium">{r.email ?? 'Unknown'}</span>
                     <span className="shrink-0 text-xs text-ink-soft">
                       {r.attempts} {r.attempts === 1 ? 'try' : 'tries'}{r.outcome === 'blocked' ? ' · blocked' : ''} · {formatDateTime(r.last_at, ctx.organization.timezone)}
                     </span>

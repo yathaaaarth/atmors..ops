@@ -9,7 +9,8 @@
 //  * every answer takes the same ~1.5s, so scripts are slow and can't time it
 //    (lookups run in parallel and logging happens after the reply, so the
 //    real work stays well under that).
-// Emails/IPs are stored only as keyed hashes (+ masked email when refused).
+// Emails/IPs are stored as keyed hashes; refused emails are also kept in full
+// for the admin-only Sign-in security list (7 days).
 // Tags: FR-001 SEC-ABUSE SEC-CSRF
 import { after, NextResponse, type NextRequest } from 'next/server'
 import { createHmac } from 'node:crypto'
@@ -21,7 +22,7 @@ import { isSameOrigin } from '@/lib/api/origin'
 import { rateLimit } from '@/lib/api/rate-limit'
 import { serverEnv } from '@/lib/server-env'
 import { safeNextPath } from '@/lib/validation/schemas'
-import { ACCESS_MESSAGE, ACCESS_TITLE, LINK_LIMITS, decideAccess, maskEmail } from '@/lib/auth/access'
+import { ACCESS_MESSAGE, ACCESS_TITLE, LINK_LIMITS, decideAccess } from '@/lib/auth/access'
 
 export const dynamic = 'force-dynamic'
 
@@ -64,7 +65,7 @@ export async function POST(req: NextRequest) {
   const admin = createAdminClient()
   // Logged after the response is sent (doesn't add to the wait).
   const record = (outcome: 'sent' | 'checked' | 'denied' | 'blocked') => after(async () => {
-    const { error } = await admin.rpc('record_auth_link_attempt', { p_ip_hash: ipHash, p_email_hash: emailHash, p_outcome: outcome, p_email_masked: maskEmail(email) })
+    const { error } = await admin.rpc('record_auth_link_attempt', { p_ip_hash: ipHash, p_email_hash: emailHash, p_outcome: outcome, p_email: email })
     if (error) console.error('[auth-link] record failed:', error.code)
   })
 

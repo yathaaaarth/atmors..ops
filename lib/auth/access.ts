@@ -29,11 +29,5 @@ export const ACCESS_TITLE: Record<keyof typeof ACCESS_MESSAGE, string> = {
   deactivated: 'Access removed',
 }
 
-/** "jo•••@gmail.com" — enough for an admin to recognise, not the full address. */
-export function maskEmail(email: string) {
-  const [local = '', domain = ''] = email.split('@')
-  return `${local.slice(0, 2)}•••@${domain}`.slice(0, 120)
-}
-
 /** Limits for the public sign-in-link check (per hour). */
 export const LINK_LIMITS = { perNetwork: 20, perEmail: 10, unknownEmailsPerNetwork: 5 } as const
