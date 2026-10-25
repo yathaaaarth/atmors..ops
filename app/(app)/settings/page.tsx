@@ -7,7 +7,6 @@ import { OrgSettingsForm, ProfileForm } from './forms'
 import { PasswordForm } from './password-form'
 import { DesktopNotificationSetting } from '@/components/layout/notification-popups'
 import { InstallApp } from '@/components/layout/install-app'
-import { PhoneOnly } from '@/components/ui/phone-only'
 import { ThemeSwitcher } from '@/components/layout/theme'
 import { PushDevices } from '@/components/layout/push-devices'
 import { serverEnv } from '@/lib/server-env'
@@ -44,13 +43,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <p className="muted mb-3">System follows your phone or computer’s dark mode.</p>
           <ThemeSwitcher />
         </section>
-        <PhoneOnly>
-          <section id="install" className="card" aria-labelledby="install-h">
-            <h2 id="install-h" className="h2 mb-3">Install on your phone</h2>
-            <p className="muted mb-3">Add Ops Tracker to your home screen to open it full-screen, like an app.</p>
-            <InstallApp />
-          </section>
-        </PhoneOnly>
+        <section id="install" className="card" aria-labelledby="install-h">
+          <h2 id="install-h" className="h2 mb-3">Install the app</h2>
+          <p className="muted mb-3">Open Ops Tracker like an app: from your home screen on a phone, or in its own window on a computer.</p>
+          <InstallApp />
+        </section>
         <section className="card" aria-labelledby="me-h">
           <h2 id="me-h" className="h2 mb-3">Your profile</h2>
           <ProfileForm fullName={ctx.profile.full_name} email={ctx.email} notifyEmail={ctx.profile.notify_email} />
