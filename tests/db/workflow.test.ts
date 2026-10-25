@@ -712,6 +712,23 @@ describe('shown receipts and email fallback', () => {
     expect(d).toEqual({ status: 'failed', last_error: 'expired' })
   })
 
+  it('expires a queued email whose alert is over 2 hours old, even if queued recently', async () => {
+    const id = await pushTask()
+    await db.sql(`update public.notifications set created_at = now() - interval '3 hours' where id = $1`, [id])
+    await db.sql(`insert into public.notification_deliveries (notification_id, channel) values ($1, 'email')`, [id])
+    await db.as('service_role', `select public.enqueue_unseen_fallbacks()`)
+    const [d] = await db.sql<{ status: string }>(`select status from public.notification_deliveries where notification_id = $1 and channel = 'email'`, [id])
+    expect(d.status).toBe('failed')
+  })
+
+  it('never hands a stale alert email to the sender', async () => {
+    const id = await pushTask()
+    await db.sql(`update public.notifications set created_at = now() - interval '3 hours' where id = $1`, [id])
+    await db.sql(`insert into public.notification_deliveries (notification_id, channel) values ($1, 'email')`, [id])
+    const claimed = await db.as<{ notification_id: string }>('service_role', `select * from public.claim_notification_deliveries(100, array['email'])`)
+    expect(claimed.some((c) => c.notification_id === id)).toBe(false)
+  })
+
   it('users cannot run the fallback job', async () => {
     await expectCode(db.as(s.admin, `select public.enqueue_unseen_fallbacks()`), '42501')
   })
