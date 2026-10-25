@@ -754,8 +754,8 @@ describe('deleting (archiving) finished tasks', () => {
   })
 })
 
-describe('closing a day archives its approved tasks', () => {
-  it('approved tasks of that day leave the lists; the snapshot keeps them; others stay', async () => {
+describe('closing a day archives its finished tasks', () => {
+  it('approved and cancelled tasks of that day leave the lists; the snapshot keeps them; open ones stay', async () => {
     const o = await db.seedOrg('Umbrella', 'UTC')
     const day = '2026-02-10'
     const mk = async (title: string) => (await db.as<Task>(o.admin,
@@ -772,7 +772,7 @@ describe('closing a day archives its approved tasks', () => {
 
     const rows = await db.sql<{ id: string; archived_at: string | null }>(`select id, archived_at from public.tasks where id = any($1)`, [[approved.id, cancelled.id, open.id]])
     const archived = Object.fromEntries(rows.map((r) => [r.id, r.archived_at !== null]))
-    expect(archived).toEqual({ [approved.id]: true, [cancelled.id]: false, [open.id]: false })
+    expect(archived).toEqual({ [approved.id]: true, [cancelled.id]: true, [open.id]: false })
     const snap = await db.sql<{ task_id: string; end_of_day_status: string }>(
       `select t.task_id, t.end_of_day_status from public.daily_report_tasks t join public.daily_reports r on r.id = t.report_id where r.organization_id = $1`, [o.orgId])
     expect(snap.find((x) => x.task_id === approved.id)?.end_of_day_status).toBe('approved')
