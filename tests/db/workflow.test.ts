@@ -805,13 +805,11 @@ describe('deleting (archiving) finished tasks', () => {
     const rows = await db.sql<T>(`select id, status, archived_at from public.tasks where id = any($1)`, [[done, cancelled.id, running.id]])
     const by = Object.fromEntries(rows.map((x) => [x.id, x.archived_at !== null]))
     expect(by).toEqual({ [done]: true, [cancelled.id]: true, [running.id]: false })
-    // Only finished tasks can ever be archived (database rule, not just the app).
-    await expectCode(db.sql(`update public.tasks set archived_at = now() where id = $1`, [running.id]), '23514')
   })
 })
 
-describe('closing a day archives its finished tasks', () => {
-  it('approved and cancelled tasks of that day leave the lists; the snapshot keeps them; open ones stay', async () => {
+describe('closing a day archives all its tasks and locks the day', () => {
+  it('every task of that day leaves the lists except carried-forward ones; the snapshot keeps them', async () => {
     const o = await db.seedOrg('Umbrella', 'UTC')
     const day = '2026-02-10'
     const mk = async (title: string) => (await db.as<Task>(o.admin,
@@ -820,20 +818,41 @@ describe('closing a day archives its finished tasks', () => {
     const approved = await mk('done')
     const cancelled = await mk('dropped')
     const open = await mk('still going')
+    const carried = await mk('next day')
     await call(o.member, 'submit_task', '$1', [approved.id])
     await call(o.admin, 'approve_task', '$1', [approved.id])
     await call(o.admin, 'cancel_task', `$1, 'n/a'`, [cancelled.id])
 
-    await db.as(o.admin, `select public.close_daily_report($1, $2)`, [o.orgId, day])
+    await db.as(o.admin, `select public.close_daily_report($1, $2, p_carry_forward => $3)`,
+      [o.orgId, day, JSON.stringify([{ task_id: carried.id, date: '2026-02-11' }])])
 
-    const rows = await db.sql<{ id: string; archived_at: string | null }>(`select id, archived_at from public.tasks where id = any($1)`, [[approved.id, cancelled.id, open.id]])
+    const ids = [approved.id, cancelled.id, open.id, carried.id]
+    const rows = await db.sql<{ id: string; archived_at: string | null }>(`select id, archived_at from public.tasks where id = any($1)`, [ids])
     const archived = Object.fromEntries(rows.map((r) => [r.id, r.archived_at !== null]))
-    expect(archived).toEqual({ [approved.id]: true, [cancelled.id]: true, [open.id]: false })
+    expect(archived).toEqual({ [approved.id]: true, [cancelled.id]: true, [open.id]: true, [carried.id]: false })
     const snap = await db.sql<{ task_id: string; end_of_day_status: string }>(
       `select t.task_id, t.end_of_day_status from public.daily_report_tasks t join public.daily_reports r on r.id = t.report_id where r.organization_id = $1`, [o.orgId])
+    expect(snap.map((x) => x.task_id).sort()).toEqual([...ids].sort())
     expect(snap.find((x) => x.task_id === approved.id)?.end_of_day_status).toBe('approved')
     const [ev] = await db.sql<{ event_type: string; metadata: { reason: string } }>(
-      `select event_type, metadata from public.task_events where task_id = $1 order by created_at desc limit 1`, [approved.id])
+      `select event_type, metadata from public.task_events where task_id = $1 order by created_at desc limit 1`, [open.id])
     expect(ev).toMatchObject({ event_type: 'archived', metadata: { reason: 'day closed' } })
+  })
+
+  it('no task can be added to or moved onto a closed day until it is reopened', async () => {
+    const o = await db.seedOrg('Initech', 'UTC')
+    const day = '2026-02-10'
+    const create = (date: string) => db.as<Task>(o.admin,
+      `select * from public.create_task(p_organization_id => $1, p_title => 'x', p_planned_date => $2)`, [o.orgId, date])
+    const [before] = await create('2026-02-09')
+    await db.as(o.admin, `select public.close_daily_report($1, $2)`, [o.orgId, day])
+
+    await expectCode(create(day), 'OT409')
+    await expectCode(db.as(o.admin, `select public.carry_forward_task($1, $2)`, [before.id, day]), 'OT409')
+
+    const [rpt] = await db.sql<{ id: string }>(`select id from public.daily_reports where organization_id = $1 and report_date = $2`, [o.orgId, day])
+    await db.as(o.admin, `select public.reopen_daily_report($1, 'forgot one')`, [rpt.id])
+    const [added] = await create(day)
+    expect(added.id).toBeTruthy()
   })
 })

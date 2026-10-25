@@ -25,7 +25,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const supabase = await createClient()
 
   let q = supabase.from('tasks').select('id,title,status,priority,planned_date,due_at,assignee_id', { count: 'exact' }).eq('organization_id', ctx.organization.id)
-  q = q.is('archived_at', null) // finished tasks leave the list when their day is closed
+  q = q.is('archived_at', null) // a day's tasks leave the list when that day is closed
   if (f.date) q = q.eq('planned_date', f.date)
   if (f.status) q = q.eq('status', f.status)
   if (f.priority) q = q.eq('priority', f.priority)

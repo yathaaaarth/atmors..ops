@@ -70,7 +70,7 @@ export function CloseReportForm({ date, defaultCarryDate, unfinished }: { date: 
       </form>
       <dialog ref={dialog} aria-labelledby="close-confirm-h" className="sheet p-5 sm:w-[min(28rem,calc(100vw-2rem))]">
         <h2 id="close-confirm-h" className="h2">Close {date}?</h2>
-        <p className="muted mt-2">A snapshot of every task&apos;s status is frozen now. Later changes won&apos;t alter it; reopening requires a reason and is audited.</p>
+        <p className="muted mt-2">A snapshot of every task&apos;s status is frozen now, then all of this day&apos;s tasks are removed from the lists (except ones you carry forward). No new tasks can be added to a closed day; reopening requires a reason and is audited.</p>
         <div className="sheet-actions mt-4">
           <button className="btn-ghost" onClick={() => dialog.current?.close()}>Cancel</button>
           <button className="btn-primary" disabled={busy} aria-busy={busy} onClick={close}>{busy ? 'Closing…' : 'Close day'}</button>
