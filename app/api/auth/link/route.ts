@@ -1,11 +1,16 @@
 // POST /api/auth/link — public. Checks the email against the team (members and
-// pending invitations) and, if allowed, sends the sign-in link from the server
-// (next to the database, so the page answers quickly). Unknown, expired or
-// removed addresses get a specific message instead of a link.
+// pending invitations) and, if allowed, sends the sign-in link from the server.
+// Unknown, expired or removed addresses get a specific message instead.
 // This intentionally reveals whether an address is on the team (product
-// decision); it is rate-limited per IP and per email to blunt probing.
+// decision), so it is guarded against bulk probing:
+//  * limits stored in the database (shared by every server instance),
+//  * a network that tries several unknown emails is locked out for an hour,
+//  * admins are alerted when many unknown emails are tried (DB function),
+//  * every answer takes the same ~1.2s, so scripts are slow and can't time it.
+// Emails/IPs are stored only as keyed hashes (+ masked email when refused).
 // Tags: FR-001 SEC-ABUSE SEC-CSRF
 import { NextResponse, type NextRequest } from 'next/server'
+import { createHmac } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -14,9 +19,11 @@ import { isSameOrigin } from '@/lib/api/origin'
 import { rateLimit } from '@/lib/api/rate-limit'
 import { serverEnv } from '@/lib/server-env'
 import { safeNextPath } from '@/lib/validation/schemas'
-import { ACCESS_MESSAGE, ACCESS_TITLE, decideAccess } from '@/lib/auth/access'
+import { ACCESS_MESSAGE, ACCESS_TITLE, LINK_LIMITS, decideAccess, maskEmail } from '@/lib/auth/access'
 
 export const dynamic = 'force-dynamic'
+
+const MIN_RESPONSE_MS = 1200
 
 const body = z.object({
   email: z.email().max(320).transform((e) => e.trim().toLowerCase()),
@@ -24,10 +31,17 @@ const body = z.object({
   check_only: z.boolean().optional(),
 })
 
-const reply = (data: Record<string, unknown>, status = 200) =>
-  NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
+const BLOCKED = { status: 'rate_limited', message: 'Too many attempts from this network. Try again in an hour, or ask your admin.' }
 
 export async function POST(req: NextRequest) {
+  const started = Date.now()
+  // Same answer time whatever the outcome.
+  const reply = async (data: Record<string, unknown>, status = 200) => {
+    const wait = MIN_RESPONSE_MS - (Date.now() - started)
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+    return NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
+  }
+
   const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host')
   if (!isSameOrigin(req.headers.get('origin'), req.headers.get('sec-fetch-site'), serverEnv().APP_URL, host)) {
     return reply({ status: 'error', message: 'Cross-site request rejected.' }, 403)
@@ -36,13 +50,26 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return reply({ status: 'error', message: 'Enter a valid email address.' }, 422)
   const { email, next, check_only } = parsed.data
 
+  const key = serverEnv().SUPABASE_SERVICE_ROLE_KEY
+  if (!key) return reply({ status: 'error', message: 'Sign-in links are not available right now.' }, 503)
   const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0]!.trim() || 'unknown'
-  if (!rateLimit(`auth-link:ip:${ip}`, 10) || !rateLimit(`auth-link:email:${email}`, 5)) {
-    return reply({ status: 'rate_limited', message: 'Too many attempts. Wait a minute and try again.' }, 429)
-  }
-  if (!serverEnv().SUPABASE_SERVICE_ROLE_KEY) return reply({ status: 'error', message: 'Sign-in links are not available right now.' }, 503)
+  // Cheap per-instance first line; the database limits below are the real ones.
+  if (!rateLimit(`auth-link:ip:${ip}`, 10) || !rateLimit(`auth-link:email:${email}`, 5)) return reply(BLOCKED, 429)
 
+  const hash = (v: string) => createHmac('sha256', key).update(`auth-link:${v}`).digest('hex')
+  const ipHash = hash(`ip:${ip}`)
+  const emailHash = hash(`email:${email}`)
   const admin = createAdminClient()
+  const record = (outcome: 'sent' | 'checked' | 'denied' | 'blocked') =>
+    admin.rpc('record_auth_link_attempt', { p_ip_hash: ipHash, p_email_hash: emailHash, p_outcome: outcome, p_email_masked: maskEmail(email) })
+
+  const { data: usage } = await admin.rpc('auth_link_usage', { p_ip_hash: ipHash, p_email_hash: emailHash })
+  const u = (usage as { ip_attempts: number; email_attempts: number; ip_denied_emails: number }[] | null)?.[0]
+  if (u && (u.ip_attempts >= LINK_LIMITS.perNetwork || u.email_attempts >= LINK_LIMITS.perEmail || u.ip_denied_emails >= LINK_LIMITS.unknownEmailsPerNetwork)) {
+    await record('blocked')
+    return reply(BLOCKED, 429)
+  }
+
   const { data: profile } = await admin.from('profiles').select('user_id,is_active').eq('email', email).maybeSingle<{ user_id: string; is_active: boolean }>()
   const [{ data: memberships }, { data: invitations }] = await Promise.all([
     profile
@@ -52,8 +79,14 @@ export async function POST(req: NextRequest) {
       .returns<{ expires_at: string; accepted_at: string | null; revoked_at: string | null }[]>(),
   ])
   const access = decideAccess({ profile, memberships: memberships ?? [], invitations: invitations ?? [] })
-  if (access !== 'member' && access !== 'invited') return reply({ status: access, title: ACCESS_TITLE[access], message: ACCESS_MESSAGE[access] })
-  if (check_only) return reply({ status: access })
+  if (access !== 'member' && access !== 'invited') {
+    await record('denied')
+    return reply({ status: access, title: ACCESS_TITLE[access], message: ACCESS_MESSAGE[access] })
+  }
+  if (check_only) {
+    await record('checked')
+    return reply({ status: access })
+  }
 
   const origin = new URL(req.url).origin
   const callback = new URL('/auth/callback', origin)
@@ -64,6 +97,7 @@ export async function POST(req: NextRequest) {
     ? await createClient(publicEnv.NEXT_PUBLIC_SUPABASE_URL, publicEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } })
         .auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: callback.toString() } })
     : await admin.auth.admin.inviteUserByEmail(email, { redirectTo: callback.toString() })
+  await record('sent')
   if (error) {
     console.error('[auth-link] send failed:', error.status, error.code)
     return error.status === 429

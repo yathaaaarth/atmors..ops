@@ -10,6 +10,9 @@ import { InstallApp } from '@/components/layout/install-app'
 import { ThemeSwitcher } from '@/components/layout/theme'
 import { PushDevices } from '@/components/layout/push-devices'
 import { serverEnv } from '@/lib/server-env'
+import { createClient } from '@/lib/supabase/server'
+import { formatDateTime } from '@/lib/dates'
+import { LINK_LIMITS } from '@/lib/auth/access'
 
 export const metadata: Metadata = { title: 'Settings' }
 
@@ -17,6 +20,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const ctx = await requireContext()
   const welcome = (await searchParams).welcome === '1'
   const zones = Intl.supportedValuesOf('timeZone')
+  // Admins: recent sign-in-link attempts from emails that aren't on the team.
+  const refused = ctx.role === 'admin'
+    ? ((await (await createClient()).rpc('recent_refused_sign_ins', { p_limit: 15 })).data as { email_masked: string | null; outcome: string; attempts: number; last_at: string }[] | null) ?? []
+    : []
   return (
     <>
       <PageHeader title="Settings" />
@@ -49,6 +56,29 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <section className="card" aria-labelledby="org-h">
             <h2 id="org-h" className="h2 mb-3">Organization</h2>
             <OrgSettingsForm name={ctx.organization.name} timezone={ctx.organization.timezone} zones={zones} />
+          </section>
+        )}
+        {ctx.role === 'admin' && (
+          <section id="security" className="card scroll-mt-24" aria-labelledby="sec-h">
+            <h2 id="sec-h" className="h2 mb-1">Sign-in security</h2>
+            <p className="muted mb-3">
+              Emails that asked for a sign-in link but aren’t on the team (last 7 days). A network is locked out for an hour after {LINK_LIMITS.unknownEmailsPerNetwork} unknown
+              emails, and you’re alerted if many are tried at once.
+            </p>
+            {refused.length === 0 ? (
+              <p className="text-sm text-ink-soft">No refused attempts.</p>
+            ) : (
+              <ul className="divide-y divide-line rounded-lg border border-line text-sm">
+                {refused.map((r) => (
+                  <li key={`${r.email_masked}-${r.last_at}`} className="flex items-center justify-between gap-3 px-3 py-2">
+                    <span className="min-w-0 truncate font-medium">{r.email_masked ?? 'Unknown'}</span>
+                    <span className="shrink-0 text-xs text-ink-soft">
+                      {r.attempts} {r.attempts === 1 ? 'try' : 'tries'}{r.outcome === 'blocked' ? ' · blocked' : ''} · {formatDateTime(r.last_at, ctx.organization.timezone)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         )}
       </div>
