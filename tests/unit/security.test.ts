@@ -141,3 +141,23 @@ describe('rate limiter', () => {
     expect(rateLimit('k', 3, t + 61_000)).toBe(true)
   })
 })
+
+describe('sign-in link access', () => {
+  const now = new Date('2026-10-25T12:00:00Z')
+  const inv = (o: Partial<{ expires_at: string; accepted_at: string | null; revoked_at: string | null }> = {}) =>
+    ({ expires_at: '2026-10-30T00:00:00Z', accepted_at: null, revoked_at: null, ...o })
+  it('lets active members and people with a live invitation in', async () => {
+    const { decideAccess } = await import('@/lib/auth/access')
+    expect(decideAccess({ profile: { is_active: true }, memberships: [{ status: 'active' }], invitations: [], now })).toBe('member')
+    expect(decideAccess({ profile: null, memberships: [], invitations: [inv()], now })).toBe('invited')
+    expect(decideAccess({ profile: { is_active: true }, memberships: [], invitations: [inv()], now })).toBe('invited')
+  })
+  it('names the reason when someone is turned away', async () => {
+    const { decideAccess } = await import('@/lib/auth/access')
+    expect(decideAccess({ profile: null, memberships: [], invitations: [], now })).toBe('not_invited')
+    expect(decideAccess({ profile: null, memberships: [], invitations: [inv({ expires_at: '2026-10-01T00:00:00Z' })], now })).toBe('invite_expired')
+    expect(decideAccess({ profile: null, memberships: [], invitations: [inv({ revoked_at: '2026-10-20T00:00:00Z' })], now })).toBe('invite_expired')
+    expect(decideAccess({ profile: { is_active: true }, memberships: [{ status: 'deactivated' }], invitations: [], now })).toBe('deactivated')
+    expect(decideAccess({ profile: { is_active: false }, memberships: [{ status: 'active' }], invitations: [inv()], now })).toBe('deactivated')
+  })
+})
