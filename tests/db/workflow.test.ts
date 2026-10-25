@@ -366,6 +366,17 @@ describe('invitations & membership (FR-002)', () => {
     expect(back).toEqual({ status: 'active', role: 'reviewer', removed_at: null })
   })
 
+  it('a deactivated member can be invited back without being removed first', async () => {
+    const o = await db.seedOrg('Comeback', 'UTC')
+    const [{ email }] = await db.sql<{ email: string }>(`select email from public.profiles where user_id = $1`, [o.member.id])
+    await expectCode(db.as(o.admin, `select public.invite_member($1, $2, 'member')`, [o.orgId, email]), 'OT409') // still active
+    await db.as(o.admin, `select public.set_member_status($1, $2, 'deactivated')`, [o.orgId, o.member.id])
+    const [inv] = await db.as<{ id: string }>(o.admin, `select * from public.invite_member($1, $2, 'reviewer')`, [o.orgId, email])
+    await db.as(o.member, `select public.accept_invitation($1)`, [inv.id])
+    const [m] = await db.sql<{ status: string; role: string }>(`select status, role from public.memberships where organization_id = $1 and user_id = $2`, [o.orgId, o.member.id])
+    expect(m).toEqual({ status: 'active', role: 'reviewer' })
+  })
+
   it('members cannot invite or escalate', async () => {
     await expectCode(db.as(s.member, `select public.invite_member($1, 'x@y.z', 'admin')`, [s.orgId]), 'OT403')
     await expectCode(db.as(s.member, `select public.set_member_role($1, $2, 'admin')`, [s.orgId, s.member.id]), 'OT403')

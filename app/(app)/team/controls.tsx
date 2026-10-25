@@ -26,7 +26,7 @@ export function InviteForm() {
     if (!r.ok) return setMsg({ tone: 'error', text: r.details?.[0]?.message ?? r.message })
     const text = {
       sent: 'Invitation email sent.',
-      already_registered: 'Invitation recorded. This person already has an account — they can sign in from the login page and accept it.',
+      already_registered: 'Invitation recorded. This person already has an account: they can sign in from the login page and accept it.',
       not_configured: 'Invitation recorded, but NO email was sent: the server is missing SUPABASE_SERVICE_ROLE_KEY. Fix it in Vercel → Settings → Environment Variables, redeploy, then revoke and re-invite.',
       bad_key: 'Invitation recorded, but NO email was sent: the server’s SUPABASE_SERVICE_ROLE_KEY is wrong (Supabase refused it). In Vercel, paste the service_role / secret key from Supabase → Project Settings → API Keys, redeploy, then revoke and re-invite.',
       send_failed: 'Invitation recorded, but the email could not be sent. Check Supabase → Logs → Auth and your SMTP settings, then revoke and re-invite.',
