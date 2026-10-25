@@ -32,7 +32,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="flex items-center justify-between gap-3 pb-2 md:mb-2 md:pb-0">
           <Link href="/" className="flex shrink-0 items-center gap-2 font-semibold tracking-tight">
             <LogoMark className="size-7 text-ink" />
-            <span className="text-[15px]">Ops Tracker</span>
+            <span className="text-[15px]">Atmors Ops</span>
           </Link>
           <div className="flex min-w-0 items-center gap-2 text-sm">
             <div className="min-w-0 truncate">
