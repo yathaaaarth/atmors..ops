@@ -57,6 +57,7 @@ export const IconClock = make(['M12 21a9 9 0 100-18 9 9 0 000 18z', 'M12 7.5V12l
 export const IconArrowUp = make(['M12 19V5', 'M6.5 10.5L12 5l5.5 5.5'])
 export const IconHelp = make(['M12 21a9 9 0 100-18 9 9 0 000 18z', 'M9.2 9.2a2.9 2.9 0 015.6.8c0 2-2.8 2.6-2.8 4', 'M12 17h.01'])
 export const IconSend = make(['M4 12l16-8-6 16-2.5-6.5L4 12z'])
+export const IconRefresh = make(['M20 11a8 8 0 00-14.3-4.9L4 8', 'M4 3.5V8h4.5', 'M4 13a8 8 0 0014.3 4.9L20 16', 'M20 20.5V16h-4.5'])
 
 /** Brand mark (same shape as public/icon.svg). */
 export function LogoMark({ className = 'size-7' }: { className?: string }) {

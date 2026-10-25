@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { requireContext, canReview } from '@/lib/auth/context'
 import { createClient } from '@/lib/supabase/server'
 import { AppNav } from '@/components/layout/app-nav'
+import { RefreshButton } from '@/components/layout/refresh-button'
 import { RealtimeRefresh } from '@/components/layout/realtime-refresh'
 import { NotificationPopups, SignOutButton } from '@/components/layout/notification-popups'
 import { serverEnv } from '@/lib/server-env'
@@ -40,7 +41,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span className="hidden text-ink-soft md:inline">
               {name} · <span className="capitalize">{ctx.role}</span>
             </span>
-            <div className="hidden md:block">
+            <div className="hidden items-center gap-1 md:flex">
+              <RefreshButton className="btn-ghost min-h-8 px-2 py-1" />
               <SignOutButton className="btn-ghost min-h-8 px-2 py-1" />
             </div>
             <MobileBell unread={unread.count ?? 0} />
