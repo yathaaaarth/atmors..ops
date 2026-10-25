@@ -161,6 +161,7 @@ export function safeNextPath(next: string | null | undefined) {
 export const pushSubscriptionSchema = z.object({
   endpoint: z.url({ protocol: /^https$/ }).max(1000),
   keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
+  device: z.string().max(80).optional(),
 })
 export const pushEndpointSchema = z.object({ endpoint: z.string().max(1000) })
 // Ask a teammate for help.  Tags: team help

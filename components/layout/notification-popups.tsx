@@ -17,6 +17,7 @@ import { describeNotification } from '@/lib/notifications/format'
 import { forgetPush, pushSupported, syncPush } from '@/lib/client/push'
 import { isIOS, isInstalled } from './install-app'
 import { IconBell, IconCheck, IconClose } from '@/components/ui/icons'
+import { Swipeable } from '@/components/ui/swipe'
 
 type Row = { id: string; type: string; task_id: string | null; payload: Record<string, unknown>; created_at: string }
 type Toast = { id: string; title: string; detail: string | null; href: string }
@@ -109,8 +110,9 @@ export function NotificationPopups({ userId, vapidKey }: { userId: string; vapid
     <>
       <div aria-live="polite" aria-atomic="false" className="pointer-events-none fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-end gap-2 md:inset-x-auto md:right-4 md:bottom-4 md:w-96">
         {toasts.map((t) => (
-          <div key={t.id} role="status" className="rise-in pointer-events-auto w-full rounded-xl border border-line bg-surface p-3 shadow-lg">
-            <div className="flex items-start gap-2.5">
+          <div key={t.id} role="status" className="rise-in pointer-events-auto w-full overflow-hidden rounded-xl border border-line bg-surface shadow-lg">
+            <Swipeable onSwipe={() => dismiss(t.id)} label="Dismiss" danger={false}>
+            <div className="flex items-start gap-2.5 p-3">
               <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-canvas text-ink-soft"><IconBell className="size-4" /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold">{t.title}</p>
@@ -119,6 +121,7 @@ export function NotificationPopups({ userId, vapidKey }: { userId: string; vapid
               </div>
               <button className="icon-btn size-8" aria-label="Dismiss notification" onClick={() => dismiss(t.id)}><IconClose className="size-4" /></button>
             </div>
+            </Swipeable>
           </div>
         ))}
         {permission === 'default' && !promptHidden && (

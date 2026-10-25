@@ -1,8 +1,10 @@
 'use client'
 // Tags: FR-008
+import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
 import { IconTrash } from '@/components/ui/icons'
+import { Swipeable } from '@/components/ui/swipe'
 
 export function OpenNotification({ id, href, unread }: { id: string; href: string; unread: boolean }) {
   const router = useRouter()
@@ -29,17 +31,44 @@ export function MarkAllRead() {
   )
 }
 
-export function DeleteNotification({ id }: { id: string }) {
+/** One notification: swipe sideways (or tap the bin) to delete, with Undo. */
+export function NotificationRow({ id, unread, children }: { id: string; unread: boolean; children: React.ReactNode }) {
   const router = useRouter()
+  const [deleted, setDeleted] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  async function remove() {
+    setDeleted(true)
+    const r = await api(`/api/notifications/${id}/delete`)
+    if (!r.ok) return setDeleted(false)
+    timer.current = setTimeout(() => router.refresh(), 6000) // drop the Undo row after a moment
+  }
+  async function undo() {
+    if (timer.current) clearTimeout(timer.current)
+    const r = await api(`/api/notifications/${id}/restore`)
+    if (r.ok) { setDeleted(false); router.refresh() }
+  }
+
+  if (deleted) {
+    return (
+      <li className="rise-in flex items-center justify-between gap-3 px-5 py-3 text-sm text-ink-soft">
+        Notification deleted
+        <button type="button" className="btn-ghost btn-sm font-semibold text-brand" onClick={undo}>Undo</button>
+      </li>
+    )
+  }
   return (
-    <button
-      className="icon-btn hover:text-danger"
-      aria-label="Delete notification"
-      title="Delete"
-      onClick={async () => { await api(`/api/notifications/${id}/delete`); router.refresh() }}
-    >
-      <IconTrash className="size-4" />
-    </button>
+    <li>
+      <Swipeable onSwipe={remove} label="Delete">
+        <div className={`relative flex flex-wrap items-start justify-between gap-2 p-3 pl-5 ${unread ? 'bg-info-soft/40' : ''}`}>
+          {unread && <span className="absolute top-[1.15rem] left-2 size-1.5 rounded-full bg-info" aria-label="Unread" />}
+          {children}
+          <button type="button" className="icon-btn hover:text-danger" aria-label="Delete notification" title="Delete" onClick={remove}>
+            <IconTrash className="size-4" />
+          </button>
+        </div>
+      </Swipeable>
+    </li>
   )
 }
 

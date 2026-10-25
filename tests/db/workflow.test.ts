@@ -603,3 +603,27 @@ describe('help receipts, reopen alerts, deleting solved conversations', () => {
     expect(await db.sql(`select id from public.help_requests where id = $1`, [h2.id])).toHaveLength(0)
   })
 })
+
+describe('push devices and notification undo', () => {
+  it('lists only your own devices, with their names', async () => {
+    const ep = `https://push.example.com/dev-${randomUUID()}`
+    await db.as(s.member, `select public.save_push_subscription($1, 'k', 'a', 'Chrome on Windows')`, [ep])
+    const mine = await db.as<{ endpoint: string; device: string }>(s.member, `select * from public.my_push_devices()`)
+    expect(mine.find((d) => d.endpoint === ep)?.device).toBe('Chrome on Windows')
+    const theirs = await db.as<{ endpoint: string }>(s.member2, `select * from public.my_push_devices()`)
+    expect(theirs.some((d) => d.endpoint === ep)).toBe(false)
+    // Re-registering without a name keeps the old one.
+    await db.as(s.member, `select public.save_push_subscription($1, 'k', 'a')`, [ep])
+    expect((await db.as<{ endpoint: string; device: string }>(s.member, `select * from public.my_push_devices()`)).find((d) => d.endpoint === ep)?.device).toBe('Chrome on Windows')
+    await db.as(s.member, `select public.delete_push_subscription($1)`, [ep])
+  })
+
+  it('a deleted notification can be restored by its recipient only', async () => {
+    const t = await newTask(s.member2.id)
+    const [n] = await db.as<{ id: string }>(s.member2, `select id from public.notifications where task_id = $1`, [t.id])
+    await db.as(s.member2, `select public.delete_notification($1)`, [n.id])
+    await expectCode(db.as(s.member, `select public.restore_notification($1)`, [n.id]), 'OT404')
+    await db.as(s.member2, `select public.restore_notification($1)`, [n.id])
+    expect(await db.as(s.member2, `select id from public.notifications where id = $1`, [n.id])).toHaveLength(1)
+  })
+})
