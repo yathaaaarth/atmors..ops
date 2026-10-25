@@ -33,6 +33,8 @@ export const EVENT_LABEL: Record<string, string> = {
   cancelled: 'Cancelled',
   carried_forward: 'Carried forward',
   attachment_added: 'Attachment added',
+  archived: 'Deleted',
+  restored: 'Restored',
 }
 
 export const NOTIFICATION_LABEL: Record<string, string> = {

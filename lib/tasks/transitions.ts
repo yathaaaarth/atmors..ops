@@ -6,9 +6,9 @@ import type { Role, TaskStatus } from '@/lib/types'
 
 export type TaskAction =
   | 'assign' | 'start' | 'resume' | 'submit' | 'approve' | 'request_changes'
-  | 'reopen' | 'cancel' | 'edit' | 'carry_forward'
+  | 'reopen' | 'cancel' | 'edit' | 'carry_forward' | 'archive' | 'restore'
 
-export const TRANSITIONS: Record<Exclude<TaskAction, 'edit' | 'carry_forward'>, { from: TaskStatus[]; to: TaskStatus[] }> = {
+export const TRANSITIONS: Record<Exclude<TaskAction, 'edit' | 'carry_forward' | 'archive' | 'restore'>, { from: TaskStatus[]; to: TaskStatus[] }> = {
   assign: { from: ['draft', 'assigned', 'in_progress', 'changes_requested'], to: ['assigned'] },
   start: { from: ['assigned'], to: ['in_progress'] },
   resume: { from: ['changes_requested'], to: ['in_progress'] },
@@ -26,13 +26,15 @@ export function canTransition(from: TaskStatus, action: keyof typeof TRANSITIONS
 }
 
 type Actor = { userId: string; role: Role }
-type TaskLike = { status: TaskStatus; assignee_id: string | null }
+type TaskLike = { status: TaskStatus; assignee_id: string | null; archived_at?: string | null }
 
 /** Actions this actor may attempt on this task right now. */
 export function availableActions(task: TaskLike, actor: Actor): TaskAction[] {
   const isAdmin = actor.role === 'admin'
   const isAssignee = task.assignee_id === actor.userId
   const out: TaskAction[] = []
+  // Deleted (archived) tasks are read-only until an admin restores them.
+  if (task.archived_at) return isAdmin ? ['restore'] : []
 
   if (isAssignee) {
     if (canTransition(task.status, 'start')) out.push('start')
@@ -50,6 +52,7 @@ export function availableActions(task: TaskLike, actor: Actor): TaskAction[] {
     if (canTransition(task.status, 'assign')) out.push('assign')
     if (!TERMINAL.includes(task.status)) out.push('carry_forward')
     if (canTransition(task.status, 'cancel')) out.push('cancel')
+    if (TERMINAL.includes(task.status)) out.push('archive') // "Delete" finished work from lists
   }
   return out
 }

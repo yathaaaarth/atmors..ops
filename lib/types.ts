@@ -30,6 +30,7 @@ export type Task = {
   approved_at: string | null
   approved_by: string | null
   cancelled_reason: string | null
+  archived_at?: string | null
   version: number
   created_at: string
   updated_at: string

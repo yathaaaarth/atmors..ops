@@ -716,3 +716,40 @@ describe('shown receipts and email fallback', () => {
     await expectCode(db.as(s.admin, `select public.enqueue_unseen_fallbacks()`), '42501')
   })
 })
+
+describe('deleting (archiving) finished tasks', () => {
+  type T = { id: string; status: string; archived_at: string | null }
+  const finished = async () => {
+    const t = await newTask(s.member.id)
+    await call(s.member, 'submit_task', '$1', [t.id])
+    await call(s.admin, 'approve_task', '$1', [t.id])
+    return t.id
+  }
+
+  it('only admins, only approved/cancelled; recorded in history; restorable', async () => {
+    const open = await newTask(s.member.id)
+    await expectCode(db.as(s.admin, `select public.archive_task($1)`, [open.id]), 'OT409')
+    const id = await finished()
+    await expectCode(db.as(s.member, `select public.archive_task($1)`, [id]), 'OT403')
+    const [a] = await db.as<T>(s.admin, `select * from public.archive_task($1)`, [id])
+    expect(a.archived_at).not.toBeNull()
+    const [r] = await db.as<T>(s.admin, `select * from public.restore_task($1)`, [id])
+    expect(r.archived_at).toBeNull()
+    const evs = await db.sql<{ event_type: string }>(`select event_type from public.task_events where task_id = $1 order by created_at`, [id])
+    expect(evs.map((e) => e.event_type).slice(-2)).toEqual(['archived', 'restored'])
+  })
+
+  it('"clear finished" archives approved + cancelled only, and keeps report rows intact', async () => {
+    const done = await finished()
+    const cancelled = await newTask(s.member.id)
+    await call(s.admin, 'cancel_task', `$1, 'n/a'`, [cancelled.id])
+    const running = await newTask(s.member.id)
+    await expectCode(db.as(s.member, `select public.archive_finished_tasks($1)`, [s.orgId]), 'OT403')
+    await db.as(s.admin, `select public.archive_finished_tasks($1)`, [s.orgId])
+    const rows = await db.sql<T>(`select id, status, archived_at from public.tasks where id = any($1)`, [[done, cancelled.id, running.id]])
+    const by = Object.fromEntries(rows.map((x) => [x.id, x.archived_at !== null]))
+    expect(by).toEqual({ [done]: true, [cancelled.id]: true, [running.id]: false })
+    // Only finished tasks can ever be archived (database rule, not just the app).
+    await expectCode(db.sql(`update public.tasks set archived_at = now() where id = $1`, [running.id]), '23514')
+  })
+})

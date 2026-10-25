@@ -38,6 +38,7 @@ export default async function MyWorkPage() {
       .eq('organization_id', ctx.organization.id)
       .eq('assignee_id', ctx.userId)
       .in('status', ['approved', 'cancelled'])
+      .is('archived_at', null)
       .gte('updated_at', new Date(Date.now() - 30 * 86400_000).toISOString())
       .order('updated_at', { ascending: false })
       .limit(20)

@@ -61,6 +61,13 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           </div>
         </div>
 
+        {task.archived_at && (
+          <div role="note" className="tone-neutral rounded-xl border px-3 py-2.5 text-sm text-ink">
+            This task was deleted from the lists on {formatDateTime(task.archived_at, tz)}. It still appears in past reports and its history.
+            {ctx.role === 'admin' && ' Restore it below to bring it back.'}
+          </div>
+        )}
+
         {task.status === 'changes_requested' && latestFeedback && (
           <div role="note" className="tone-danger rounded-2xl border p-3 text-sm">
             <p className="font-semibold">Reviewer feedback from {who(latestFeedback.actor_id)}</p>
