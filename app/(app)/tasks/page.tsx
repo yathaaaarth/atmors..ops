@@ -12,7 +12,6 @@ import { STATUS_META, PRIORITY_LABEL } from '@/lib/tasks/labels'
 import { TaskTable } from '@/components/tasks/task-table'
 import { EmptyState, Notice, PageHeader } from '@/components/ui/states'
 import { PhoneCollapsible } from '@/components/ui/phone-collapsible'
-import { ClearFinishedTasks } from '@/components/tasks/clear-finished'
 
 export const metadata: Metadata = { title: 'Tasks' }
 
@@ -21,15 +20,12 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   // Team members work from My work; the full task list is the admin view.
   if (!canReview(ctx.role)) redirect('/my-work')
   const raw = Object.fromEntries(Object.entries(await searchParams).filter(([, v]) => v))
-  // "Show deleted": finished tasks that were removed from the lists (archived).
-  const deleted = raw.deleted === '1'
-  const { deleted: _deleted, ...filters } = raw
-  const parsed = taskFilterSchema.safeParse(filters)
+  const parsed = taskFilterSchema.safeParse(raw)
   const f = parsed.success ? parsed.data : taskFilterSchema.parse({})
   const supabase = await createClient()
 
   let q = supabase.from('tasks').select('id,title,status,priority,planned_date,due_at,assignee_id', { count: 'exact' }).eq('organization_id', ctx.organization.id)
-  q = deleted ? q.not('archived_at', 'is', null) : q.is('archived_at', null)
+  q = q.is('archived_at', null) // finished tasks leave the list when their day is closed
   if (f.date) q = q.eq('planned_date', f.date)
   if (f.status) q = q.eq('status', f.status)
   if (f.priority) q = q.eq('priority', f.priority)
@@ -45,12 +41,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title={deleted ? 'Deleted tasks' : 'Tasks'} description={deleted ? 'Finished tasks removed from your lists. Open one to restore it.' : 'All tasks in your organization.'}>
-        {ctx.role === 'admin' && !deleted && <ClearFinishedTasks />}
-        {ctx.role === 'admin' && (deleted
-          ? <Link href="/tasks" className="btn-secondary">Back to tasks</Link>
-          : <Link href="/tasks?deleted=1" className="btn-ghost">Show deleted</Link>)}
-        {ctx.role === 'admin' && !deleted && <Link href="/tasks/new" className="btn-primary">New task</Link>}
+      <PageHeader title="Tasks" description="All tasks in your organization. Approved and cancelled tasks leave this list when their day is closed.">
+        {ctx.role === 'admin' && <Link href="/tasks/new" className="btn-primary">New task</Link>}
       </PageHeader>
       {!parsed.success && <div className="mb-3"><Notice tone="warn">Some filters were invalid and were ignored.</Notice></div>}
       <PhoneCollapsible
@@ -94,10 +86,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       </PhoneCollapsible>
       {data && data.length > 0 ? (
         <>
-          {ctx.role === 'admin' && !deleted && data.some((t) => t.status === 'approved' || t.status === 'cancelled') && (
-            <p className="hint mb-2">Tip: swipe a finished task right to delete it. Swipe an approved task left to reopen it.</p>
-          )}
-          <TaskTable tasks={data} names={nameMap(members)} timeZone={ctx.organization.timezone} swipe={ctx.role === 'admin' && !deleted} />
+          <TaskTable tasks={data} names={nameMap(members)} timeZone={ctx.organization.timezone} />
           <nav aria-label="Pagination" className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="muted">{total} task{total === 1 ? '' : 's'} · page {f.page} of {pages}</span>
             <span className="flex gap-2">

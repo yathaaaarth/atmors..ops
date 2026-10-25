@@ -35,13 +35,10 @@ describe('state machine (PRD §7.2)', () => {
     expect(nextActionHint(theirs, { userId: R, role: 'reviewer' })).toBe('Waiting for review')
   })
 
-  it('only admins can delete, and only finished tasks; deleted tasks only offer restore', () => {
-    expect(availableActions({ status: 'approved', assignee_id: M }, { userId: A, role: 'admin' })).toContain('archive')
-    expect(availableActions({ status: 'cancelled', assignee_id: M }, { userId: A, role: 'admin' })).toContain('archive')
-    expect(availableActions({ status: 'in_progress', assignee_id: M }, { userId: A, role: 'admin' })).not.toContain('archive')
-    expect(availableActions({ status: 'approved', assignee_id: M }, { userId: M, role: 'member' })).not.toContain('archive')
-    expect(availableActions({ status: 'approved', assignee_id: M, archived_at: '2026-10-25T00:00:00Z' }, { userId: A, role: 'admin' })).toEqual(['restore'])
-    expect(availableActions({ status: 'approved', assignee_id: M, archived_at: '2026-10-25T00:00:00Z' }, { userId: M, role: 'member' })).toEqual([])
+  it('tasks removed at day close are read-only for everyone', () => {
+    const archived = { status: 'approved' as const, assignee_id: M, archived_at: '2026-10-25T00:00:00Z' }
+    expect(availableActions(archived, { userId: A, role: 'admin' })).toEqual([])
+    expect(availableActions(archived, { userId: M, role: 'member' })).toEqual([])
   })
 
   it('members get only assignee actions', () => {
