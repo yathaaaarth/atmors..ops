@@ -77,6 +77,10 @@ export function NotificationPopups({ userId, vapidKey }: { userId: string; vapid
         const t = toToast(row)
         setToasts((ts) => [t, ...ts].slice(0, MAX_TOASTS))
         setTimeout(() => dismiss(t.id), TOAST_MS)
+        // Seen here if the app is on screen, or a system pop-up can show it (no email fallback then).
+        if (document.visibilityState === 'visible' || (desktopSupported() && Notification.permission === 'granted')) {
+          void api('/api/push/ack', 'POST', { ids: [row.id] })
+        }
         if (document.visibilityState === 'hidden') void showDesktop(t)
         router.refresh() // unread badge + lists
       })

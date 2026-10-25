@@ -10,17 +10,35 @@ self.addEventListener('push', (event) => {
   let data = {}
   try { data = event.data ? event.data.json() : {} } catch { data = {} }
   const title = typeof data.title === 'string' && data.title ? data.title : 'Ops Tracker'
+  const tag = typeof data.tag === 'string' ? data.tag : undefined
   event.waitUntil(
-    self.registration.showNotification(title, {
+    showAndAck(title, tag, {
       body: typeof data.body === 'string' ? data.body : '',
       // Same tag as the in-app/system pop-up for this notification → shown once.
-      tag: typeof data.tag === 'string' ? data.tag : undefined,
+      tag,
       data: { url: typeof data.url === 'string' ? data.url : '/notifications' },
       icon: '/icons/192',
       badge: '/icons/192',
     }),
   )
 })
+
+// Tell the server this device displayed the alert, so no email fallback is sent.
+// Best effort: if it fails (e.g. signed out), the fallback email simply goes out.
+async function showAndAck(title, tag, options) {
+  await self.registration.showNotification(title, options)
+  if (!tag || !/^[0-9a-f-]{36}$/i.test(tag)) return
+  try {
+    await fetch('/api/push/ack', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: [tag] }),
+    })
+  } catch {
+    // offline — fine
+  }
+}
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()

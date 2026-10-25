@@ -654,3 +654,63 @@ describe('sign-in link guard', () => {
     await expectCode(db.as('anon', `select public.record_auth_link_attempt('a', 'b', 'sent')`), '42501')
   })
 })
+
+describe('shown receipts and email fallback', () => {
+  const pushTask = async () => {
+    const t = await newTask(s.member2.id)
+    const [n] = await db.sql<{ id: string }>(`select id from public.notifications where task_id = $1 and recipient_id = $2`, [t.id, s.member2.id])
+    // Simulate: delivered by push, created 5 minutes ago.
+    await db.sql(`delete from public.notification_deliveries where notification_id = $1`, [n.id])
+    await db.sql(`insert into public.notification_deliveries (notification_id, channel, status) values ($1, 'push', 'delivered')`, [n.id])
+    await db.sql(`update public.notifications set created_at = now() - interval '5 minutes' where id = $1`, [n.id])
+    return n.id
+  }
+  const emailQueued = (id: string) => db.sql(`select 1 from public.notification_deliveries where notification_id = $1 and channel = 'email'`, [id]).then((r) => r.length > 0)
+
+  it('only the recipient can mark an alert shown', async () => {
+    const id = await pushTask()
+    expect((await db.as<{ mark_notifications_shown: number }>(s.member, `select public.mark_notifications_shown($1)`, [[id]]))[0].mark_notifications_shown).toBe(0)
+    expect((await db.as<{ mark_notifications_shown: number }>(s.member2, `select public.mark_notifications_shown($1)`, [[id]]))[0].mark_notifications_shown).toBe(1)
+  })
+
+  it('emails alerts no device showed after 2 minutes — once, and not if shown/read/deleted/opted out', async () => {
+    const unseen = await pushTask()
+    const shown = await pushTask()
+    const read = await pushTask()
+    const deleted = await pushTask()
+    await db.as(s.member2, `select public.mark_notifications_shown($1)`, [[shown]])
+    await db.as(s.member2, `select public.mark_notification_read($1)`, [read])
+    await db.as(s.member2, `select public.delete_notification($1)`, [deleted])
+    await db.as('service_role', `select public.enqueue_unseen_fallbacks()`)
+    expect(await emailQueued(unseen)).toBe(true)
+    expect(await emailQueued(shown)).toBe(false)
+    expect(await emailQueued(read)).toBe(false)
+    expect(await emailQueued(deleted)).toBe(false)
+    await db.as('service_role', `select public.enqueue_unseen_fallbacks()`)
+    expect((await db.sql(`select 1 from public.notification_deliveries where notification_id = $1 and channel = 'email'`, [unseen])).length).toBe(1)
+
+    await db.sql(`update public.profiles set notify_email = false where user_id = $1`, [s.member2.id])
+    const optedOut = await pushTask()
+    await db.as('service_role', `select public.enqueue_unseen_fallbacks()`)
+    expect(await emailQueued(optedOut)).toBe(false)
+    await db.sql(`update public.profiles set notify_email = true where user_id = $1`, [s.member2.id])
+  })
+
+  it('waits the full 2 minutes, and expires deliveries stuck for 12 hours', async () => {
+    const t = await newTask(s.member2.id)
+    const [n] = await db.sql<{ id: string }>(`select id from public.notifications where task_id = $1 and recipient_id = $2`, [t.id, s.member2.id])
+    await db.sql(`delete from public.notification_deliveries where notification_id = $1`, [n.id])
+    await db.sql(`insert into public.notification_deliveries (notification_id, channel, status) values ($1, 'push', 'delivered')`, [n.id])
+    await db.as('service_role', `select public.enqueue_unseen_fallbacks()`)
+    expect(await emailQueued(n.id)).toBe(false) // brand new: give devices time to show it
+
+    await db.sql(`update public.notification_deliveries set status = 'pending', created_at = now() - interval '13 hours' where notification_id = $1`, [n.id])
+    await db.as('service_role', `select public.enqueue_unseen_fallbacks()`)
+    const [d] = await db.sql<{ status: string; last_error: string }>(`select status, last_error from public.notification_deliveries where notification_id = $1 and channel = 'push'`, [n.id])
+    expect(d).toEqual({ status: 'failed', last_error: 'expired' })
+  })
+
+  it('users cannot run the fallback job', async () => {
+    await expectCode(db.as(s.admin, `select public.enqueue_unseen_fallbacks()`), '42501')
+  })
+})

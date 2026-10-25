@@ -174,3 +174,5 @@ export const askHelpSchema = z.object({
 export const helpMessageSchema = z.object({ message: z.string().trim().min(1, 'Write a message').max(2000) })
 export const helpReplySchema = z.object({ body: z.string().trim().min(1, 'Write a reply').max(2000) })
 export const helpStatusSchema = z.object({ solved: z.boolean() })
+// Devices reporting which notifications they actually displayed.  Tags: FR-008
+export const shownSchema = z.object({ ids: z.array(uuid).min(1).max(50) })
