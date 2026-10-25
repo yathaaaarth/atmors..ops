@@ -101,7 +101,7 @@ export function NotificationPopups({ userId, vapidKey }: { userId: string; vapid
     setPermission(p)
     if (p === 'granted') {
       await syncPush(vapidKey)
-      void showDesktop({ id: 'welcome', title: 'Pop-ups are on', detail: 'You’ll get Ops Tracker alerts on this device, even when the app is closed.', href: '/notifications' })
+      void showDesktop({ id: 'welcome', title: 'Pop-ups are on', detail: 'You’ll get Atmors Ops alerts on this device, even when the app is closed.', href: '/notifications' })
     }
   }
 

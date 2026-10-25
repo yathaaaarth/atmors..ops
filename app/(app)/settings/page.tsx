@@ -45,7 +45,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </section>
         <section id="install" className="card" aria-labelledby="install-h">
           <h2 id="install-h" className="h2 mb-3">Install the app</h2>
-          <p className="muted mb-3">Open Ops Tracker like an app: from your home screen on a phone, or in its own window on a computer.</p>
+          <p className="muted mb-3">Open Atmors Ops like an app: from your home screen on a phone, or in its own window on a computer.</p>
           <InstallApp />
         </section>
         <section className="card" aria-labelledby="me-h">

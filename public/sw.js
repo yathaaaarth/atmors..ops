@@ -9,7 +9,7 @@ self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim(
 self.addEventListener('push', (event) => {
   let data = {}
   try { data = event.data ? event.data.json() : {} } catch { data = {} }
-  const title = typeof data.title === 'string' && data.title ? data.title : 'Ops Tracker'
+  const title = typeof data.title === 'string' && data.title ? data.title : 'Atmors Ops'
   const tag = typeof data.tag === 'string' ? data.tag : undefined
   event.waitUntil(
     showAndAck(title, tag, {

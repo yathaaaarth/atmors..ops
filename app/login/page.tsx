@@ -12,7 +12,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <main id="main" className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4">
       {/* eslint-disable-next-line @next/next/no-img-element -- small static logo */}
       <img src="/brand/logo.png" alt="Atmors" width={640} height={607} className="mb-6 h-auto w-24 dark:invert" />
-      <h1 className="h1 mb-1">Ops Tracker</h1>
+      <h1 className="h1 mb-1">Atmors Ops</h1>
       <p className="muted mb-6">Sign in with your work email and password, or get a one-time link by email.</p>
       <LoginForm next={safeNextPath(sp.next)} linkError={sp.error === 'link'} />
     </main>
