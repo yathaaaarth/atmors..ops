@@ -161,3 +161,11 @@ describe('sign-in link access', () => {
     expect(decideAccess({ profile: { is_active: false }, memberships: [{ status: 'active' }], invitations: [inv()], now })).toBe('deactivated')
   })
 })
+
+describe('masked emails for the admin security list', () => {
+  it('keeps two letters and the domain only', async () => {
+    const { maskEmail } = await import('@/lib/auth/access')
+    expect(maskEmail('john.smith@gmail.com')).toBe('jo•••@gmail.com')
+    expect(maskEmail('a@x.io')).toBe('a•••@x.io')
+  })
+})
