@@ -70,7 +70,7 @@ export function MemberControls({ userId, role, status, name }: { userId: string;
         triggerClass="btn-ghost min-h-10 md:min-h-8 px-2 py-1"
         title={`Change role for ${name}`}
         confirmLabel="Save"
-        fields={[{ name: 'role', label: 'Role', type: 'select', defaultValue: role === 'reviewer' ? 'member' : role, options: ASSIGNABLE_ROLES.map((r) => ({ value: r, label: r })) }]}
+        fields={[{ name: 'role', label: 'Role', type: 'select', defaultValue: role, options: ASSIGNABLE_ROLES.map((r) => ({ value: r, label: r })) }]}
         onConfirm={(v) => patch({ role: v.role ?? role })}
       />
       {status === 'active' ? (

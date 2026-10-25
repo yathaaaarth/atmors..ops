@@ -30,7 +30,7 @@ const SECTIONS: { title: string; statuses: TaskStatus[] }[] = [
 export default async function ReportPage({ params }: { params: Promise<{ date: string }> }) {
   const { date } = await params
   if (!isoDate.safeParse(date).success) notFound()
-  const ctx = await requireContext(['admin'])
+  const ctx = await requireContext(['admin', 'reviewer'])
   const supabase = await createClient()
   const tz = ctx.organization.timezone
   const [r, members] = await Promise.all([loadReport(supabase, ctx.organization.id, date), getMembers(ctx.organization.id)])

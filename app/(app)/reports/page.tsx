@@ -12,7 +12,7 @@ import { ReportDateJump } from '@/components/reports/date-jump'
 export const metadata: Metadata = { title: 'Reports' }
 
 export default async function ReportsPage() {
-  const ctx = await requireContext(['admin'])
+  const ctx = await requireContext(['admin', 'reviewer'])
   const supabase = await createClient()
   const today = dateInZone(ctx.organization.timezone)
   const { data } = await supabase

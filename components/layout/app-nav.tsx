@@ -8,11 +8,11 @@ import type { Role } from '@/lib/types'
 import { IconBell } from '@/components/ui/icons'
 
 export const NAV_ITEMS: { href: string; label: string; roles: Role[] }[] = [
-  { href: '/dashboard', label: 'Dashboard', roles: ['admin'] },
+  { href: '/dashboard', label: 'Dashboard', roles: ['admin', 'reviewer'] },
   { href: '/my-work', label: 'My work', roles: ['admin', 'reviewer', 'member'] },
-  { href: '/tasks', label: 'Tasks', roles: ['admin'] },
-  { href: '/approvals', label: 'Approvals', roles: ['admin'] },
-  { href: '/reports', label: 'Reports', roles: ['admin'] },
+  { href: '/tasks', label: 'Tasks', roles: ['admin', 'reviewer'] },
+  { href: '/approvals', label: 'Approvals', roles: ['admin', 'reviewer'] },
+  { href: '/reports', label: 'Reports', roles: ['admin', 'reviewer'] },
   { href: '/help', label: 'Help', roles: ['admin', 'reviewer', 'member'] },
   { href: '/team', label: 'Team', roles: ['admin', 'reviewer', 'member'] },
   { href: '/settings', label: 'Settings', roles: ['admin', 'reviewer', 'member'] },

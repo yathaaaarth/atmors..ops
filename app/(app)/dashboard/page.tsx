@@ -16,7 +16,7 @@ import { EmptyState, PageHeader } from '@/components/ui/states'
 export const metadata: Metadata = { title: 'Dashboard' }
 
 export default async function DashboardPage() {
-  const ctx = await requireContext(['admin'])
+  const ctx = await requireContext(['admin', 'reviewer'])
   const supabase = await createClient()
   const tz = ctx.organization.timezone
   const today = dateInZone(tz)

@@ -31,6 +31,7 @@ type TaskLike = { status: TaskStatus; assignee_id: string | null; archived_at?: 
 /** Actions this actor may attempt on this task right now. */
 export function availableActions(task: TaskLike, actor: Actor): TaskAction[] {
   const isAdmin = actor.role === 'admin'
+  const isReviewer = isAdmin || actor.role === 'reviewer'
   const isAssignee = task.assignee_id === actor.userId
   const out: TaskAction[] = []
   // Tasks removed when their day was closed (archived) are read-only.
@@ -41,12 +42,12 @@ export function availableActions(task: TaskLike, actor: Actor): TaskAction[] {
     if (canTransition(task.status, 'resume')) out.push('resume')
     if (canTransition(task.status, 'submit')) out.push('submit')
   }
-  // Only admins review, and never their own work (PRD §3.2).
-  if (isAdmin && !isAssignee) {
+  // Admins and reviewers review, never their own work (PRD §3.2).
+  if (isReviewer && !isAssignee) {
     if (canTransition(task.status, 'approve')) out.push('approve')
     if (canTransition(task.status, 'request_changes')) out.push('request_changes')
   }
-  if (isAdmin && canTransition(task.status, 'reopen')) out.push('reopen')
+  if (isReviewer && canTransition(task.status, 'reopen')) out.push('reopen')
   if (isAdmin) {
     if (['draft', 'assigned'].includes(task.status)) out.push('edit')
     if (canTransition(task.status, 'assign')) out.push('assign')
@@ -66,7 +67,7 @@ export function nextActionHint(task: TaskLike, actor: Actor): string | null {
     case 'in_progress': return isAssignee ? 'Submit your deliverable for review' : 'In progress'
     case 'changes_requested': return isAssignee ? 'Address feedback, then resume' : 'Waiting for changes'
     case 'submitted':
-      return actor.role === 'admin' && !isAssignee ? 'Review: approve or request changes' : 'Waiting for review'
+      return actor.role !== 'member' && !isAssignee ? 'Review: approve or request changes' : 'Waiting for review'
     case 'approved': return null
     case 'cancelled': return null
   }

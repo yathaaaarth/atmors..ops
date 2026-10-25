@@ -16,7 +16,7 @@ import { IconLink } from '@/components/ui/icons'
 export const metadata: Metadata = { title: 'Approvals' }
 
 export default async function ApprovalsPage() {
-  const ctx = await requireContext(['admin'])
+  const ctx = await requireContext(['admin', 'reviewer'])
   const supabase = await createClient()
   const { data: tasks } = await supabase
     .from('tasks')

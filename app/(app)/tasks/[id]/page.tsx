@@ -48,7 +48,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       <div className="space-y-5">
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {ctx.role === 'admin'
+            {ctx.role !== 'member'
               ? <Link href="/tasks" className="link text-sm">← Tasks</Link>
               : <Link href="/my-work" className="link text-sm">← My work</Link>}
             {task.assignee_id === ctx.userId && <Link href={`/help?task=${task.id}`} className="link inline-flex items-center gap-1.5 text-sm"><IconHelp className="size-4" />Ask a teammate for help</Link>}
@@ -111,7 +111,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             ))}
             {!comments?.some((c) => c.kind === 'deliverable_link') && !attachments?.length && <li className="muted">Nothing attached yet.</li>}
           </ul>
-          {task.status !== 'cancelled' && (task.assignee_id === ctx.userId || ctx.role === 'admin') && (
+          {task.status !== 'cancelled' && (task.assignee_id === ctx.userId || ctx.role !== 'member') && (
             <AttachmentUpload taskId={task.id} organizationId={task.organization_id} />
           )}
         </section>

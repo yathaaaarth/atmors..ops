@@ -28,11 +28,12 @@ describe('state machine (PRD §7.2)', () => {
     expect(availableActions(own, { userId: A, role: 'admin' })).toContain('approve')
   })
 
-  it('legacy reviewers get member actions only (review is admin-only)', () => {
+  it('reviewers review and reopen, but cannot assign, edit or cancel', () => {
     const theirs = { status: 'submitted' as const, assignee_id: M }
-    expect(availableActions(theirs, { userId: R, role: 'reviewer' })).toEqual([])
-    expect(availableActions({ status: 'approved', assignee_id: M }, { userId: R, role: 'reviewer' })).not.toContain('reopen')
-    expect(nextActionHint(theirs, { userId: R, role: 'reviewer' })).toBe('Waiting for review')
+    expect(availableActions(theirs, { userId: R, role: 'reviewer' })).toEqual(['approve', 'request_changes'])
+    expect(availableActions({ status: 'approved', assignee_id: M }, { userId: R, role: 'reviewer' })).toEqual(['reopen'])
+    expect(availableActions({ status: 'assigned', assignee_id: M }, { userId: R, role: 'reviewer' })).toEqual([])
+    expect(nextActionHint(theirs, { userId: R, role: 'reviewer' })).toBe('Review: approve or request changes')
   })
 
   it('admins can delete cancelled tasks only', () => {
