@@ -1,6 +1,6 @@
-// Swipe a finished (approved) task: right → delete from lists (with Undo),
-// left → reopen (asks where it goes back to and why — required by the
-// database). Admin-only; the server re-checks both.  Tags: FR-013 UX-RESPONSIVE
+// Swipe a finished task: right → delete from lists (with Undo; approved or
+// cancelled), left → reopen (approved only; asks where it goes back to and
+// why — required by the database). Admin-only; the server re-checks both.  Tags: FR-013 UX-RESPONSIVE
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -9,10 +9,11 @@ import { api } from '@/lib/client/api'
 import { Swipeable } from '@/components/ui/swipe'
 import { Notice } from '@/components/ui/states'
 
-export function TaskSwipeRow({ id, title, enabled, as = 'div', className = '', children }: {
+export function TaskSwipeRow({ id, title, enabled, canReopen = true, as = 'div', className = '', children }: {
   id: string
   title: string
   enabled: boolean
+  canReopen?: boolean
   as?: 'div' | 'li'
   className?: string
   children: React.ReactNode
@@ -56,7 +57,7 @@ export function TaskSwipeRow({ id, title, enabled, as = 'div', className = '', c
         as={as}
         className={className}
         right={{ label: 'Delete', tone: 'danger', onSwipe: remove }}
-        left={{ label: 'Reopen', tone: 'info', slideOut: false, onSwipe: () => { setError(null); dialog.current?.showModal() } }}
+        left={canReopen ? { label: 'Reopen', tone: 'info', slideOut: false, onSwipe: () => { setError(null); dialog.current?.showModal() } } : null}
       >
         {children}
       </Swipeable>

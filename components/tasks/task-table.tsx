@@ -1,5 +1,5 @@
-// Responsive task list: rows on desktop, cards on phones. With `swipe`, finished
-// (approved) tasks can be swiped right to delete or left to reopen (admin).
+// Responsive task list: rows on desktop, cards on phones. With `swipe` (admin),
+// approved/cancelled tasks swipe right to delete; approved ones swipe left to reopen.
 // Desktop uses ARIA table roles on a CSS grid so rows can be swiped.
 // Tags: FR-013 UX-RESPONSIVE
 import Link from 'next/link'
@@ -14,12 +14,12 @@ const COLS = 'grid grid-cols-[minmax(0,2.4fr)_minmax(0,1.4fr)_minmax(5.5rem,auto
 
 export function TaskTable({ tasks, names, timeZone, hint, swipe = false }: { tasks: Row[]; names: Map<string, string>; timeZone: string; hint?: (t: Row) => string | null; swipe?: boolean }) {
   const now = new Date()
-  const canSwipe = (t: Row) => swipe && t.status === 'approved'
+  const canSwipe = (t: Row) => swipe && (t.status === 'approved' || t.status === 'cancelled')
   return (
     <>
       <ul className="space-y-2 md:hidden">
         {tasks.map((t) => (
-          <TaskSwipeRow key={t.id} as="li" id={t.id} title={t.title} enabled={canSwipe(t)} className="card p-0">
+          <TaskSwipeRow key={t.id} as="li" id={t.id} title={t.title} enabled={canSwipe(t)} canReopen={t.status === 'approved'} className="card p-0">
             <div className="p-3">
               <Link href={`/tasks/${t.id}`} className="link block text-base">{t.title}</Link>
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -45,7 +45,7 @@ export function TaskTable({ tasks, names, timeZone, hint, swipe = false }: { tas
           <span role="columnheader">Deadline</span>
         </div>
         {tasks.map((t) => (
-          <TaskSwipeRow key={t.id} id={t.id} title={t.title} enabled={canSwipe(t)} className="border-b border-line last:border-b-0">
+          <TaskSwipeRow key={t.id} id={t.id} title={t.title} enabled={canSwipe(t)} canReopen={t.status === 'approved'} className="border-b border-line last:border-b-0">
             <div role="row" className={`${COLS} px-3 py-2.5`}>
               <span role="cell" className="min-w-0">
                 <Link href={`/tasks/${t.id}`} className="link break-words">{t.title}</Link>
