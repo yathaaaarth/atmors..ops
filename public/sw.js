@@ -17,8 +17,8 @@ self.addEventListener('push', (event) => {
       // Same tag as the in-app/system pop-up for this notification → shown once.
       tag,
       data: { url: typeof data.url === 'string' ? data.url : '/notifications' },
-      icon: '/icons/192',
-      badge: '/icons/192',
+      icon: '/icons/192.png',
+      badge: '/icons/badge.png', // monochrome + transparent, for the Android status bar
     }),
   )
 })

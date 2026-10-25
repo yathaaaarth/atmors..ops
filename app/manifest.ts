@@ -12,13 +12,13 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',
-    background_color: '#f4f6f9',
+    background_color: '#ffffff',
     theme_color: '#ffffff',
     icons: [
-      { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' },
-      { src: '/icons/192', sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: '/icons/512', sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: '/icons/512', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      // Atmors logo (generated from asset/logo; see public/brand).
+      { src: '/icons/192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icons/512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
     // Lets the page ask Chrome (getInstalledRelatedApps) whether it is already installed.
     related_applications: [{ platform: 'webapp', url: '/manifest.webmanifest' }], // resolved against this manifest's own origin

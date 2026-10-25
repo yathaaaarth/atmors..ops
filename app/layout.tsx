@@ -15,7 +15,10 @@ export const metadata: Metadata = {
   description: 'Internal workspace for daily planning, task ownership, approvals and end-of-day reporting.',
   robots: { index: false, follow: false }, // internal tool
   // Installable to the home screen (see app/manifest.ts).
-  icons: { icon: '/icon.svg', apple: { url: '/icons/180', sizes: '180x180', type: 'image/png' } },
+  icons: {
+    icon: [{ url: '/icons/32.png', sizes: '32x32', type: 'image/png' }, { url: '/icons/48.png', sizes: '48x48', type: 'image/png' }],
+    apple: { url: '/icons/180.png', sizes: '180x180', type: 'image/png' },
+  },
   appleWebApp: { capable: true, title: 'Ops Tracker', statusBarStyle: 'default' },
   formatDetection: { telephone: false },
   // Follow the phone's font-size setting, including in the installed app.

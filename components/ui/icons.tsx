@@ -59,12 +59,9 @@ export const IconHelp = make(['M12 21a9 9 0 100-18 9 9 0 000 18z', 'M9.2 9.2a2.9
 export const IconSend = make(['M4 12l16-8-6 16-2.5-6.5L4 12z'])
 export const IconRefresh = make(['M20 11a8 8 0 00-14.3-4.9L4 8', 'M4 3.5V8h4.5', 'M4 13a8 8 0 0014.3 4.9L20 16', 'M20 20.5V16h-4.5'])
 
-/** Brand mark (same shape as public/icon.svg). */
+/** Atmors mark (public/brand/mark.png), painted in the current text colour so
+ *  it follows light/dark mode. */
+const MARK = { maskImage: 'url(/brand/mark.png)', maskSize: 'contain', maskRepeat: 'no-repeat', maskPosition: 'center' } as const
 export function LogoMark({ className = 'size-7' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 64 64" className={className} aria-hidden="true" focusable="false">
-      <rect width="64" height="64" rx="14" fill="currentColor" />
-      <path d="M18 44V20h28v24H18zm6-18v12h16V26H24z" fill="var(--color-surface)" />
-    </svg>
-  )
+  return <span aria-hidden="true" className={`inline-block shrink-0 bg-current ${className}`} style={{ ...MARK, WebkitMaskImage: MARK.maskImage, WebkitMaskSize: 'contain', WebkitMaskRepeat: 'no-repeat', WebkitMaskPosition: 'center' }} />
 }

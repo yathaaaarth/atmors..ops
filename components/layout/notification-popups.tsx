@@ -36,7 +36,7 @@ function desktopSupported() {
 
 async function showDesktop(t: Toast) {
   if (!desktopSupported() || Notification.permission !== 'granted') return
-  const options: NotificationOptions = { body: t.detail ?? '', tag: t.id, data: { url: t.href }, icon: '/icon.svg' }
+  const options: NotificationOptions = { body: t.detail ?? '', tag: t.id, data: { url: t.href }, icon: '/icons/192.png' }
   try {
     // Service worker route works on Android Chrome; `new Notification` works on desktop.
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration('/') : undefined
