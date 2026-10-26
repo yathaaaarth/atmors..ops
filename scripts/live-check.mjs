@@ -106,6 +106,11 @@ await check('invalid auth link → /login?error=link', async () => {
   const r = await get('/auth/callback?code=not-a-real-code')
   assert((r.headers.get('location') ?? '').includes('/login?error=link'), `location ${r.headers.get('location')}`)
 })
+await check('fragment sign-in link → /auth/finish, same site only', async () => {
+  const r = await get(`/auth/callback?next=${encodeURIComponent('//evil.com')}`)
+  const loc = r.headers.get('location') ?? ''
+  assert(loc.startsWith(base + '/auth/finish') && !loc.includes('evil.com'), `location ${loc}`)
+})
 
 // ---- information leakage -------------------------------------------------
 await check('404 page does not leak stack traces', async () => {

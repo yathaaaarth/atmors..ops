@@ -13,6 +13,12 @@ export async function GET(req: NextRequest) {
     const supabase = await createClient()
     const { error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error) return NextResponse.redirect(new URL(next, url.origin))
+    return NextResponse.redirect(new URL('/login?error=link', url.origin))
   }
-  return NextResponse.redirect(new URL('/login?error=link', url.origin))
+  // No code: links sent from the server carry the session in the fragment
+  // (#access_token=…), which only the browser can read. The fragment survives
+  // this redirect; /auth/finish signs in or reports the link as invalid.
+  const finish = new URL('/auth/finish', url.origin)
+  finish.searchParams.set('next', next)
+  return NextResponse.redirect(finish)
 }
