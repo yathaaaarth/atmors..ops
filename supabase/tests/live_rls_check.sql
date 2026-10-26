@@ -153,7 +153,9 @@ begin
   perform public.submit_task(t_sub);
   perform set_config('request.jwt.claim.sub', admin_id::text, true);
   perform set_config('request.jwt.claims', jsonb_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
-  rpt := (public.close_daily_report(org, (now() at time zone 'Asia/Kolkata')::date)).id;
+  -- close the same date the tasks were planned on (current_date); the org's IST
+  -- "today" is a day ahead between 18:30 and 24:00 UTC, which would miss them.
+  rpt := (public.close_daily_report(org, current_date)).id;
   perform public.approve_task(t_sub);
   select end_of_day_status::text into st from public.daily_report_tasks where report_id = rpt and task_id = t_sub;
   r := r || jsonb_build_object('check', 'closed snapshot unchanged by later approval', 'ok', st = 'submitted');
