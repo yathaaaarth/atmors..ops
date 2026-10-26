@@ -11,6 +11,9 @@
 //    real work stays well under that).
 // Emails/IPs are stored as keyed hashes; refused emails are also kept in full
 // for the admin-only Sign-in security list (7 days).
+// Forgot password (`reset`): members get a 6-digit code by email to set a new
+// password on the login page (needs the app's Resend email); without Resend
+// they get a sign-in link that opens straight on "set a new password".
 // Tags: FR-001 SEC-ABUSE SEC-CSRF
 import { after, NextResponse, type NextRequest } from 'next/server'
 import { createHmac } from 'node:crypto'
@@ -33,6 +36,7 @@ const body = z.object({
   email: z.email().max(320).transform((e) => e.trim().toLowerCase()),
   next: z.string().max(500).optional(),
   check_only: z.boolean().optional(),
+  reset: z.boolean().optional(),
 })
 
 const BLOCKED = { status: 'rate_limited', message: 'Too many attempts from this network. Try again in an hour, or ask your admin.' }
@@ -52,7 +56,7 @@ export async function POST(req: NextRequest) {
   }
   const parsed = body.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return reply({ status: 'error', message: 'Enter a valid email address.' }, 422)
-  const { email, next, check_only } = parsed.data
+  const { email, next, check_only, reset } = parsed.data
 
   const key = serverEnv().SUPABASE_SERVICE_ROLE_KEY
   if (!key) return reply({ status: 'error', message: 'Sign-in links are not available right now.' }, 503)
@@ -98,8 +102,16 @@ export async function POST(req: NextRequest) {
   }
 
   const origin = new URL(req.url).origin
+  const env = serverEnv()
+  if (reset && profile && env.RESEND_API_KEY && env.EMAIL_FROM) {
+    const sent = await emailResetCode(admin, email, env.RESEND_API_KEY, env.EMAIL_FROM)
+    record('sent')
+    return sent
+      ? reply({ status: 'code_sent' })
+      : reply({ status: 'error', message: 'We couldn’t send the code right now. Try again in a minute.' }, 502)
+  }
   const callback = new URL('/auth/callback', origin)
-  callback.searchParams.set('next', access === 'invited' && !profile ? '/onboarding' : safeNextPath(next))
+  callback.searchParams.set('next', access === 'invited' && !profile ? '/onboarding' : reset ? '/settings?reset=1' : safeNextPath(next))
 
   // Existing account → one-time link. Invited but never signed up → (re)send the invitation.
   const { error } = profile
@@ -114,4 +126,32 @@ export async function POST(req: NextRequest) {
       : reply({ status: 'error', message: 'We couldn’t send the link right now. Try again in a minute.' }, 502)
   }
   return reply({ status: 'sent' })
+}
+
+// A one-time code from Supabase Auth (verified in the browser with verifyOtp),
+// sent with the app's own email so no Supabase template change is needed.
+async function emailResetCode(admin: ReturnType<typeof createAdminClient>, email: string, apiKey: string, from: string) {
+  const { data, error } = await admin.auth.admin.generateLink({ type: 'magiclink', email })
+  const code = data?.properties?.email_otp
+  if (error || !code) {
+    console.error('[auth-link] reset code failed:', error?.status, error?.code)
+    return false
+  }
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      from,
+      to: [email],
+      subject: `${code} is your Atmors Ops code`,
+      text: `Your code to set a new password is ${code}\n\nIt works once and expires in 15 minutes. If you didn’t ask for it, ignore this email.`,
+      html: `<p style="font:16px system-ui,sans-serif">Your code to set a new password:</p>`
+        + `<p style="font:700 28px ui-monospace,monospace;letter-spacing:4px">${code}</p>`
+        + `<p style="font:13px system-ui,sans-serif;color:#475569">It works once and expires in 15 minutes. If you didn’t ask for it, ignore this email.</p>`,
+    }),
+    signal: AbortSignal.timeout(10_000),
+    redirect: 'error',
+  }).catch(() => null)
+  if (!res?.ok) console.error('[auth-link] reset email failed:', res?.status ?? 'network')
+  return !!res?.ok
 }

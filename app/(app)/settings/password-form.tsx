@@ -7,7 +7,7 @@ import { getBrowserClient } from '@/lib/supabase/browser'
 import { passwordSchema } from '@/lib/validation/schemas'
 import { Notice } from '@/components/ui/states'
 
-export function PasswordForm({ email, highlight }: { email: string; highlight: boolean }) {
+export function PasswordForm({ email, prompt }: { email: string; prompt: 'welcome' | 'reset' | null }) {
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -42,9 +42,10 @@ export function PasswordForm({ email, highlight }: { email: string; highlight: b
 
   return (
     <form onSubmit={onSubmit} className="space-y-3">
-      {highlight && (
+      {prompt === 'welcome' && (
         <Notice tone="info">Welcome! Set a password now so you can sign in without waiting for an email next time.</Notice>
       )}
+      {prompt === 'reset' && <Notice tone="info">You’re signed in. Set a new password below.</Notice>}
       {/* Hidden username helps password managers save the right account. */}
       <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
       <div>

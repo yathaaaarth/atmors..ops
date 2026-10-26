@@ -383,6 +383,36 @@ describe('invitations & membership (FR-002)', () => {
   })
 })
 
+describe('team owner manages people (FR-002)', () => {
+  it('only the owner adds, re-roles, deactivates or removes people; other admins keep reviewing', async () => {
+    const o = await db.seedOrg('Owned', 'UTC')
+    const otherAdmin = await db.createUser(`admin2-${randomUUID().slice(0, 8)}@owned.test`)
+    await db.sql(`insert into public.memberships (organization_id, user_id, role) values ($1, $2, 'admin')`, [o.orgId, otherAdmin.id])
+    await db.sql(`update app.team_owner set email = $1`, [o.admin.email])
+    try {
+      const [{ can }] = await db.as<{ can: boolean }>(o.admin, `select public.can_manage_team($1) as can`, [o.orgId])
+      const [{ can: cannot }] = await db.as<{ can: boolean }>(otherAdmin, `select public.can_manage_team($1) as can`, [o.orgId])
+      expect([can, cannot]).toEqual([true, false])
+
+      await expectCode(db.as(otherAdmin, `select public.invite_member($1, 'new@owned.test', 'member')`, [o.orgId]), 'OT403')
+      await expectCode(db.as(otherAdmin, `select public.set_member_role($1, $2, 'reviewer')`, [o.orgId, o.member.id]), 'OT403')
+      await expectCode(db.as(otherAdmin, `select public.set_member_status($1, $2, 'deactivated')`, [o.orgId, o.member.id]), 'OT403')
+      const [inv] = await db.as<{ id: string }>(o.admin, `select * from public.invite_member($1, 'new@owned.test', 'member')`, [o.orgId])
+      await expectCode(db.as(otherAdmin, `select public.revoke_invitation($1)`, [inv.id]), 'OT403')
+      await db.as(o.admin, `select public.revoke_invitation($1)`, [inv.id])
+
+      // The owner can't demote themselves; other admins still review work.
+      await expectCode(db.as(o.admin, `select public.set_member_role($1, $2, 'member')`, [o.orgId, o.admin.id]), 'OT409')
+      const [t] = await db.as<Task>(o.admin, `select * from public.create_task(p_organization_id => $1, p_title => 'owned', p_planned_date => current_date, p_assignee_id => $2)`, [o.orgId, o.member.id])
+      await db.as(o.member, `select public.submit_task($1)`, [t.id])
+      const [done] = await db.as<Task>(otherAdmin, `select * from public.approve_task($1)`, [t.id])
+      expect(done.status).toBe('approved')
+    } finally {
+      await db.sql(`update app.team_owner set email = null`)
+    }
+  })
+})
+
 describe('reminders & outbox (FR-015, §13 delivery design)', () => {
   it('reminders are deduplicated and deliveries retry with backoff', async () => {
     await db.sql(`update public.profiles set notify_email = true where user_id = $1`, [s.member2.id])

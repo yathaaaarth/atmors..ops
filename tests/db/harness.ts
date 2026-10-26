@@ -40,6 +40,8 @@ export async function createDb() {
     if (SUPABASE_ONLY.test(file)) continue
     await pg.exec(readFileSync(join(MIGRATIONS, file), 'utf8'))
   }
+  // No team owner by default (any admin manages people); owner tests set one.
+  await pg.exec(`update app.team_owner set email = null`)
 
   /** Create an auth user (fires the profile trigger). */
   async function createUser(email: string, fullName = email.split('@')[0]) {

@@ -16,9 +16,10 @@ import { LINK_LIMITS } from '@/lib/auth/access'
 
 export const metadata: Metadata = { title: 'Settings' }
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ welcome?: string; reset?: string }> }) {
   const ctx = await requireContext()
-  const welcome = (await searchParams).welcome === '1'
+  const sp = await searchParams
+  const prompt = sp.reset === '1' ? 'reset' : sp.welcome === '1' ? 'welcome' : null
   const zones = Intl.supportedValuesOf('timeZone')
   // Admins: recent sign-in-link attempts from emails that aren't on the team.
   const refused = ctx.role === 'admin'
@@ -28,9 +29,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader title="Settings" />
       <div className="grid gap-6 lg:grid-cols-2">
-        <section id="password" className={`card ${welcome ? 'border-brand ring-2 ring-brand/30' : ''}`} aria-labelledby="pw-h">
+        <section id="password" className={`card ${prompt ? 'border-brand ring-2 ring-brand/30' : ''}`} aria-labelledby="pw-h">
           <h2 id="pw-h" className="h2 mb-3">Password</h2>
-          <PasswordForm email={ctx.email} highlight={welcome} />
+          <PasswordForm email={ctx.email} prompt={prompt} />
         </section>
         <section className="card" aria-labelledby="pop-h">
           <h2 id="pop-h" className="h2 mb-3">Pop-up notifications</h2>
