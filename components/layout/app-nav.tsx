@@ -15,6 +15,7 @@ export const NAV_ITEMS: { href: string; label: string; roles: Role[] }[] = [
   { href: '/reports', label: 'Reports', roles: ['admin', 'reviewer'] },
   { href: '/help', label: 'Help', roles: ['admin', 'reviewer', 'member'] },
   { href: '/team', label: 'Team', roles: ['admin', 'reviewer', 'member'] },
+  { href: '/docs', label: 'Docs', roles: ['admin', 'reviewer', 'member'] },
   { href: '/settings', label: 'Settings', roles: ['admin', 'reviewer', 'member'] },
 ]
 

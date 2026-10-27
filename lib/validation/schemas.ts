@@ -82,6 +82,23 @@ export const attachmentSchema = z.object({
   size_bytes: z.number().int().positive().max(MAX_ATTACHMENT_BYTES),
 })
 
+// Docs library: shared files (bigger + legacy Office formats) and links.  Tags: SEC-FILES
+export const ALLOWED_DOC_TYPES = [
+  ...ALLOWED_ATTACHMENT_TYPES, 'application/msword', 'application/vnd.ms-excel', 'application/vnd.ms-powerpoint',
+] as const
+export const MAX_DOC_BYTES = 25 * 1024 * 1024
+const docText = { title: z.string().trim().min(1, 'Give it a title').max(200), description: text(1000).default('') }
+export const addDocSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('link'), ...docText, url: httpsUrl }),
+  z.object({
+    kind: z.literal('file'), ...docText,
+    storage_path: z.string().max(512).regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[^/]+$/, 'Invalid path').refine((p) => !p.includes('..'), 'Invalid path'),
+    filename: z.string().trim().min(1).max(255),
+    content_type: z.enum(ALLOWED_DOC_TYPES),
+    size_bytes: z.number().int().positive().max(MAX_DOC_BYTES),
+  }),
+])
+
 /** Strip path separators/control chars so the object key is predictable. */
 export function safeFilename(name: string) {
   const cleaned = name

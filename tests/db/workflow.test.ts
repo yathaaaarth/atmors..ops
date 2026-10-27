@@ -556,6 +556,39 @@ describe('ask a teammate for help', () => {
   })
 })
 
+describe('docs library', () => {
+  type Doc = { id: string; kind: string; title: string }
+  const link = (who: Parameters<Db['as']>[0], url = 'https://docs.google.com/doc/1') =>
+    db.as<Doc>(who, `select * from public.add_doc_link($1, $2, $3, $4)`, [s.orgId, 'Brand guide', url, 'Logos and fonts']).then((r) => r[0])
+  const file = (who: Parameters<Db['as']>[0], path: string, type = 'application/pdf', bytes = 1000) =>
+    db.as<Doc>(who, `select * from public.register_doc_file($1, $2, $3, $4, $5, $6)`, [s.orgId, 'Handbook', path, 'handbook.pdf', type, bytes]).then((r) => r[0])
+
+  it('admins add links and files; every member can see them, outsiders cannot', async () => {
+    const l = await link(s.admin)
+    const f = await file(s.admin, `${s.orgId}/${randomUUID()}/handbook.pdf`)
+    for (const who of [s.member, s.member2, s.reviewer]) {
+      expect((await db.as<{ id: string }>(who, `select id from public.team_docs where id = any($1::uuid[])`, [[l.id, f.id]])).length).toBe(2)
+    }
+    const other = await db.seedOrg('Pied Piper', 'UTC')
+    expect(await db.as(other.admin, `select id from public.team_docs where id = $1`, [l.id])).toHaveLength(0)
+  })
+
+  it('only admins add or delete; input is validated', async () => {
+    await expectCode(link(s.member), 'OT403')
+    await expectCode(file(s.member, `${s.orgId}/${randomUUID()}/x.pdf`), 'OT403')
+    await expectCode(link(s.admin, 'http://insecure.example'), 'OT422')
+    await expectCode(file(s.admin, `${randomUUID()}/${randomUUID()}/x.pdf`), 'OT422') // another org's folder
+    await expectCode(file(s.admin, `${s.orgId}/${randomUUID()}/x.exe`, 'application/x-msdownload'), 'OT422')
+    await expectCode(file(s.admin, `${s.orgId}/${randomUUID()}/x.pdf`, 'application/pdf', 30 * 1024 * 1024), 'OT422')
+    await expectCode(db.as(s.admin, `insert into public.team_docs (organization_id, created_by, title, kind, url) values ($1, $2, 'x', 'link', 'https://x.y')`,
+      [s.orgId, s.admin.id]), '42501')
+    const l = await link(s.admin)
+    await expectCode(db.as(s.member, `select public.delete_doc($1)`, [l.id]), 'OT403')
+    await db.as(s.admin, `select public.delete_doc($1)`, [l.id])
+    expect(await db.as(s.member, `select id from public.team_docs where id = $1`, [l.id])).toHaveLength(0)
+  })
+})
+
 describe('task reminders', () => {
   const remind = (who: Parameters<Db['as']>[0], id: string, note: string | null = null) =>
     db.as(who, `select public.remind_task_owner($1, $2)`, [id, note])
