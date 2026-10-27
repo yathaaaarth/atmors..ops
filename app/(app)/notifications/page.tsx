@@ -11,6 +11,7 @@ import type { Notification } from '@/lib/types'
 import { EmptyState, PageHeader } from '@/components/ui/states'
 import { DeleteAllRead, MarkAllRead, NotificationRow, OpenNotification } from './actions'
 import { Linkify } from '@/components/ui/linkify'
+import { IconCalendar } from '@/components/ui/icons'
 
 export const metadata: Metadata = { title: 'Notifications' }
 
@@ -40,13 +41,14 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       ) : (
         <ul className="card divide-y divide-line p-0">
           {data.map((n) => {
-            const { href, detail } = describeNotification(n)
+            const { href, detail, highlight } = describeNotification(n)
             const refused = n.type === 'sign_in_refused' // detail reads "email tried to sign in (why)"
             const title = refused ? detail : typeof n.payload.title === 'string' ? n.payload.title : null
             return (
-              <NotificationRow key={n.id} id={n.id} unread={!n.read_at}>
+              <NotificationRow key={n.id} id={n.id} unread={!n.read_at} highlight={highlight}>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium">
+                  <p className={`flex items-center gap-1.5 text-sm ${highlight ? 'font-semibold text-info' : 'font-medium'}`}>
+                    {highlight && <IconCalendar className="size-4 shrink-0" />}
                     {NOTIFICATION_LABEL[n.type] ?? n.type}
                   </p>
                   {title && <p className="truncate text-sm">{title}</p>}

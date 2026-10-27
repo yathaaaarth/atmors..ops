@@ -32,7 +32,7 @@ export function MarkAllRead() {
 }
 
 /** One notification: swipe sideways (or tap the bin) to delete, with Undo. */
-export function NotificationRow({ id, unread, children }: { id: string; unread: boolean; children: React.ReactNode }) {
+export function NotificationRow({ id, unread, highlight = false, children }: { id: string; unread: boolean; highlight?: boolean; children: React.ReactNode }) {
   const router = useRouter()
   const [deleted, setDeleted] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -60,7 +60,7 @@ export function NotificationRow({ id, unread, children }: { id: string; unread: 
   return (
     <li>
       <Swipeable onSwipe={remove} label="Delete">
-        <div className={`relative flex flex-wrap items-start justify-between gap-2 p-3 pl-5 ${unread ? 'bg-info-soft/40' : ''}`}>
+        <div className={`relative flex flex-wrap items-start justify-between gap-2 p-3 pl-5 ${highlight ? 'border-l-4 border-info bg-info-soft' : unread ? 'bg-info-soft/40' : ''}`}>
           {unread && <span className="absolute top-[1.15rem] left-2 size-1.5 rounded-full bg-info" aria-label="Unread" />}
           {children}
           <button type="button" className="icon-btn hover:text-danger" aria-label="Delete notification" title="Delete" onClick={remove}>

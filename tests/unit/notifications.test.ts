@@ -12,19 +12,26 @@ const { configuredChannels } = await import('@/lib/notifications/worker')
 describe('notification wording (toast, push, email)', () => {
   it('uses the label, task title and feedback, and links to the task', () => {
     const v = describeNotification({ type: 'changes_requested', task_id: 't1', payload: { title: 'Launch post', feedback: 'Add pricing' } })
-    expect(v).toEqual({ title: 'Changes requested on your work', detail: 'Launch post — “Add pricing”', href: '/tasks/t1' })
+    expect(v).toEqual({ title: 'Changes requested on your work', detail: 'Launch post — “Add pricing”', href: '/tasks/t1', highlight: false })
   })
   it('links day notifications to the report and rejects odd dates', () => {
     expect(describeNotification({ type: 'day_closed', task_id: null, payload: { report_date: '2026-10-24' } }).href).toBe('/reports/2026-10-24')
     const refused = describeNotification({ type: 'sign_in_refused', task_id: null, payload: { email: 'x@gmail.com', reason: 'not_invited' } })
-    expect(refused).toEqual({ title: 'Someone outside the team tried to sign in', detail: 'x@gmail.com tried to sign in (not invited)', href: '/settings#security' })
+    expect(refused).toEqual({ title: 'Someone outside the team tried to sign in', detail: 'x@gmail.com tried to sign in (not invited)', href: '/settings#security', highlight: false })
     expect(describeNotification({ type: 'day_closed', task_id: null, payload: { report_date: '//evil.com' } }).href).toBe('/notifications')
   })
   it('links help notifications to the thread on the Help page', () => {
     const id = '3f2b8c1e-1d2a-4c5b-9e8f-0a1b2c3d4e5f'
     expect(describeNotification({ type: 'help_requested', task_id: null, payload: { help_id: id, title: 'Max: stuck on export' } }))
-      .toEqual({ title: 'A teammate asked for your help', detail: 'Max: stuck on export', href: `/help#h-${id}` })
+      .toEqual({ title: 'A teammate asked for your help', detail: 'Max: stuck on export', href: `/help#h-${id}`, highlight: false })
     expect(describeNotification({ type: 'help_replied', task_id: null, payload: { help_id: 'javascript:alert(1)' } }).href).toBe('/notifications')
+  })
+
+  it('highlights team meetings and links to them on the Team page', () => {
+    const id = '3f2b8c1e-1d2a-4c5b-9e8f-0a1b2c3d4e5f'
+    expect(describeNotification({ type: 'meeting_reminder', task_id: null, payload: { meeting_id: id, title: 'Weekly sync · 28 Oct, 15:30' } }))
+      .toEqual({ title: 'Team meeting starts in 15 minutes', detail: 'Weekly sync · 28 Oct, 15:30', href: `/team#m-${id}`, highlight: true })
+    expect(describeNotification({ type: 'meeting_scheduled', task_id: null, payload: { meeting_id: 'x' } })).toMatchObject({ href: '/notifications', highlight: true })
   })
 })
 

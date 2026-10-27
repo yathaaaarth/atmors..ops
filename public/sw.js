@@ -19,6 +19,7 @@ self.addEventListener('push', (event) => {
       data: { url: typeof data.url === 'string' ? data.url : '/notifications' },
       icon: '/icons/192.png',
       badge: '/icons/badge.png', // monochrome + transparent, for the Android status bar
+      requireInteraction: data.sticky === true, // team meetings stay on screen until tapped
     }),
   )
 })

@@ -76,7 +76,7 @@ async function sendPush(admin: Admin, d: Claimed): Promise<string | null> {
   if (targets.error) return `push_targets ${targets.error.code}`
   const view = describeNotification({ type: d.notification_type, task_id: d.task_id, payload: d.payload })
   // Encrypted end-to-end to the device (RFC 8291); the push service can't read it.
-  const body = JSON.stringify({ title: view.title, body: view.detail ?? '', url: view.href, tag: d.notification_id })
+  const body = JSON.stringify({ title: view.highlight ? `📅 ${view.title}` : view.title, body: view.detail ?? '', url: view.href, tag: d.notification_id, sticky: view.highlight })
   let sent = 0
   let lastError: string | null = null
   for (const t of (targets.data ?? []) as { endpoint: string; p256dh: string; auth: string }[]) {
@@ -97,7 +97,9 @@ async function sendPush(admin: Admin, d: Claimed): Promise<string | null> {
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 async function sendEmail(env: Env, d: Claimed): Promise<string | null> {
-  const { title, href } = describeNotification({ type: d.notification_type, task_id: d.task_id, payload: d.payload })
+  const view = describeNotification({ type: d.notification_type, task_id: d.task_id, payload: d.payload })
+  const { href } = view
+  const title = view.highlight ? `📅 ${view.title}` : view.title
   // Minimal content — a link back into the app, no task content (data minimization §15).
   const link = `${env.APP_URL}${href}`
 

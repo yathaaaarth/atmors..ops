@@ -16,11 +16,11 @@ import { api } from '@/lib/client/api'
 import { describeNotification } from '@/lib/notifications/format'
 import { forgetPush, pushSupported, syncPush } from '@/lib/client/push'
 import { isIOS, isInstalled } from './install-app'
-import { IconBell, IconCheck, IconClose } from '@/components/ui/icons'
+import { IconBell, IconCalendar, IconCheck, IconClose } from '@/components/ui/icons'
 import { Swipeable } from '@/components/ui/swipe'
 
 type Row = { id: string; type: string; task_id: string | null; payload: Record<string, unknown>; created_at: string }
-type Toast = { id: string; title: string; detail: string | null; href: string }
+type Toast = { id: string; title: string; detail: string | null; href: string; highlight?: boolean }
 
 const DISMISS_KEY = 'ot:desktop-prompt-dismissed'
 const MAX_TOASTS = 4
@@ -36,7 +36,7 @@ function desktopSupported() {
 
 async function showDesktop(t: Toast) {
   if (!desktopSupported() || Notification.permission !== 'granted') return
-  const options: NotificationOptions = { body: t.detail ?? '', tag: t.id, data: { url: t.href }, icon: '/icons/192.png' }
+  const options: NotificationOptions = { body: t.detail ?? '', tag: t.id, data: { url: t.href }, icon: '/icons/192.png', requireInteraction: !!t.highlight }
   try {
     // Service worker route works on Android Chrome; `new Notification` works on desktop.
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration('/') : undefined
@@ -76,7 +76,7 @@ export function NotificationPopups({ userId, vapidKey }: { userId: string; vapid
         seen.current.add(row.id)
         const t = toToast(row)
         setToasts((ts) => [t, ...ts].slice(0, MAX_TOASTS))
-        setTimeout(() => dismiss(t.id), TOAST_MS)
+        if (!t.highlight) setTimeout(() => dismiss(t.id), TOAST_MS) // meetings stay until dismissed
         // Seen here if the app is on screen, or a system pop-up can show it (no email fallback then).
         if (document.visibilityState === 'visible' || (desktopSupported() && Notification.permission === 'granted')) {
           void api('/api/push/ack', 'POST', { ids: [row.id] })
@@ -114,10 +114,12 @@ export function NotificationPopups({ userId, vapidKey }: { userId: string; vapid
     <>
       <div aria-live="polite" aria-atomic="false" className="pointer-events-none fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-end gap-2 md:inset-x-auto md:right-4 md:bottom-4 md:w-96">
         {toasts.map((t) => (
-          <div key={t.id} role="status" className="rise-in pointer-events-auto w-full overflow-hidden rounded-xl border border-line bg-surface shadow-lg">
+          <div key={t.id} role="status" className={`rise-in pointer-events-auto w-full overflow-hidden rounded-xl border shadow-lg ${t.highlight ? 'border-info-line border-l-4 border-l-info bg-info-soft' : 'border-line bg-surface'}`}>
             <Swipeable onSwipe={() => dismiss(t.id)} label="Dismiss" danger={false}>
             <div className="flex items-start gap-2.5 p-3">
-              <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-canvas text-ink-soft"><IconBell className="size-4" /></span>
+              {t.highlight
+                ? <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-info text-surface"><IconCalendar className="size-4" /></span>
+                : <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-canvas text-ink-soft"><IconBell className="size-4" /></span>}
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold">{t.title}</p>
                 {t.detail && <p className="mt-0.5 line-clamp-2 break-words text-sm text-ink-soft">{t.detail}</p>}

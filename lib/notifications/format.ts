@@ -2,7 +2,8 @@
 // and email.  Tags: FR-008
 import { NOTIFICATION_LABEL } from '@/lib/tasks/labels'
 
-export type NotificationView = { title: string; detail: string | null; href: string }
+// `highlight`: team meetings stand out (in-app colour, sticky pop-ups, 📅 in push/email).
+export type NotificationView = { title: string; detail: string | null; href: string; highlight: boolean }
 
 export function describeNotification(n: { type: string; task_id: string | null; payload: Record<string, unknown> }): NotificationView {
   const title = NOTIFICATION_LABEL[n.type] ?? 'New notification'
@@ -19,7 +20,7 @@ export function describeNotification(n: { type: string; task_id: string | null; 
     : typeof help === 'string' && /^[0-9a-f-]{36}$/i.test(help) ? `/help#h-${help}`
     : typeof meeting === 'string' && /^[0-9a-f-]{36}$/i.test(meeting) ? `/team#m-${meeting}`
     : typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? `/reports/${d}` : '/notifications'
-  return { title, detail, href }
+  return { title, detail, href, highlight: n.type.startsWith('meeting_') }
 }
 
 const REFUSED_WHY: Record<string, string> = {
