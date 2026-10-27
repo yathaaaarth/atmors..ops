@@ -556,6 +556,47 @@ describe('ask a teammate for help', () => {
   })
 })
 
+describe('team meetings', () => {
+  type Meeting = { id: string; title: string; cancelled_at: string | null }
+  const inAnHour = () => new Date(Date.now() + 3600_000).toISOString()
+  const schedule = (who: Parameters<Db['as']>[0], invitees: string[], link = 'https://meet.google.com/abc-defg-hij', at = inAnHour()) =>
+    db.as<Meeting>(who, `select * from public.schedule_meeting($1, $2, $3, $4, $5::uuid[], $6)`, [s.orgId, 'Weekly sync', link, at, invitees, 'Agenda']).then((r) => r[0])
+
+  it('admin schedules; only invitees are notified and can see it', async () => {
+    const m = await schedule(s.admin, [s.member.id, s.admin.id])
+    const [n] = await db.as<{ type: string; payload: { meeting_id: string; title: string } }>(s.member,
+      `select type, payload from public.notifications where payload->>'meeting_id' = $1`, [m.id])
+    expect(n).toMatchObject({ type: 'meeting_scheduled', payload: { meeting_id: m.id } })
+    expect(n.payload.title).toMatch(/^Weekly sync · /)
+    expect(await db.as(s.admin, `select 1 from public.notifications where payload->>'meeting_id' = $1`, [m.id])).toHaveLength(0) // not self
+    expect(await db.as(s.member, `select id from public.team_meetings where id = $1`, [m.id])).toHaveLength(1)
+    expect(await db.as(s.member2, `select id from public.team_meetings where id = $1`, [m.id])).toHaveLength(0)
+    expect(await db.as(s.member2, `select 1 from public.team_meeting_invitees where meeting_id = $1`, [m.id])).toHaveLength(0)
+  })
+
+  it('only admins schedule or cancel; input is validated', async () => {
+    await expectCode(schedule(s.member, [s.member2.id]), 'OT403')
+    await expectCode(schedule(s.reviewer, [s.member2.id]), 'OT403')
+    await expectCode(schedule(s.admin, []), 'OT422')
+    await expectCode(schedule(s.admin, [s.member.id], 'http://zoom.us/j/1'), 'OT422')
+    await expectCode(schedule(s.admin, [s.member.id], undefined, new Date(Date.now() - 86400_000).toISOString()), 'OT422')
+    const other = await db.seedOrg('Hooli', 'UTC')
+    await expectCode(schedule(s.admin, [other.member.id]), 'OT422')
+    await expectCode(db.as(s.admin, `insert into public.team_meetings (organization_id, created_by, title, link, starts_at) values ($1, $2, 'x', 'https://x.y', now())`,
+      [s.orgId, s.admin.id]), '42501')
+    const m = await schedule(s.admin, [s.member.id])
+    await expectCode(db.as(s.member, `select public.cancel_meeting($1)`, [m.id]), 'OT403')
+  })
+
+  it('cancelling tells the invitees', async () => {
+    const m = await schedule(s.admin, [s.member2.id])
+    const [c] = await db.as<Meeting>(s.admin, `select * from public.cancel_meeting($1)`, [m.id])
+    expect(c.cancelled_at).not.toBeNull()
+    const types = await db.as<{ type: string }>(s.member2, `select type from public.notifications where payload->>'meeting_id' = $1 order by created_at`, [m.id])
+    expect(types.map((t) => t.type)).toEqual(['meeting_scheduled', 'meeting_cancelled'])
+  })
+})
+
 describe('deleting notifications', () => {
   it('hides only your own; deleted reminders are not re-created', async () => {
     const soon = new Date(Date.now() + 20 * 60_000).toISOString()

@@ -174,5 +174,13 @@ export const askHelpSchema = z.object({
 export const helpMessageSchema = z.object({ message: z.string().trim().min(1, 'Write a message').max(2000) })
 export const helpReplySchema = z.object({ body: z.string().trim().min(1, 'Write a reply').max(2000) })
 export const helpStatusSchema = z.object({ solved: z.boolean() })
+// Team meetings: a Meet/Zoom link, a time and who's invited.  Tags: FR-008
+export const scheduleMeetingSchema = z.object({
+  title: z.string().trim().min(1, 'Give the meeting a title').max(200),
+  link: httpsUrl,
+  starts_at: z.iso.datetime({ offset: true }),
+  invitee_ids: z.array(uuid).min(1, 'Invite at least one person').max(200),
+  notes: text(2000).default(''),
+})
 // Devices reporting which notifications they actually displayed.  Tags: FR-008
 export const shownSchema = z.object({ ids: z.array(uuid).min(1).max(50) })

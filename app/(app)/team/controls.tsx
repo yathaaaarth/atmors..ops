@@ -1,11 +1,12 @@
 'use client'
-// Tags: FR-002 UX-CONFIRM
-import { useState } from 'react'
+// Tags: FR-002 FR-008 UX-CONFIRM
+import { useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
 import { ASSIGNABLE_ROLES, type Role } from '@/lib/types'
 import { ActionDialog } from '@/components/ui/action-dialog'
 import { Notice } from '@/components/ui/states'
+import { zonedLocalToUtc } from '@/lib/dates'
 
 export function InviteForm() {
   const router = useRouter()
@@ -123,6 +124,106 @@ export function RevokeInvite({ id }: { id: string }) {
       confirmClass="btn-danger"
       onConfirm={async () => {
         const r = await api(`/api/team/invitations/${id}`, 'DELETE')
+        if (!r.ok) return r.message
+        router.refresh()
+        return null
+      }}
+    />
+  )
+}
+
+// Admin: schedule a Meet/Zoom call, pick the time (org timezone) and who's invited.
+export function ScheduleMeeting({ people, timeZone }: { people: { user_id: string; name: string }[]; timeZone: string }) {
+  const router = useRouter()
+  const ref = useRef<HTMLDialogElement>(null)
+  const id = useId()
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const allPicked = people.length > 0 && picked.size === people.length
+  const toggle = (uid: string) => setPicked((p) => { const n = new Set(p); if (n.has(uid)) n.delete(uid); else n.add(uid); return n })
+
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (busy) return
+    const form = e.currentTarget
+    const fd = new FormData(form)
+    if (!picked.size) return setError('Invite at least one person.')
+    setBusy(true)
+    setError(null)
+    const r = await api('/api/team/meetings', 'POST', {
+      title: fd.get('title'), link: fd.get('link'), notes: fd.get('notes'),
+      starts_at: zonedLocalToUtc(String(fd.get('starts_local')), timeZone), invitee_ids: [...picked],
+    })
+    setBusy(false)
+    if (!r.ok) return setError(r.details?.[0]?.message ?? r.message)
+    form.reset()
+    setPicked(new Set())
+    ref.current?.close()
+    router.refresh()
+  }
+
+  return (
+    <>
+      <button type="button" className="btn-primary" onClick={() => { setError(null); ref.current?.showModal() }}>Schedule team meeting</button>
+      <dialog ref={ref} aria-labelledby={`${id}-t`} className="sheet">
+        <form onSubmit={submit} className="space-y-4 p-5">
+          <h2 id={`${id}-t`} className="h2">Schedule a team meeting</h2>
+          <p className="muted text-sm">Create the call in Google Meet or Zoom, paste its link here, and everyone you invite gets a notification.</p>
+          <div>
+            <label htmlFor={`${id}-title`} className="label">Title<span className="text-danger"> *</span></label>
+            <input id={`${id}-title`} name="title" required maxLength={200} className="input" placeholder="Weekly sync" />
+          </div>
+          <div>
+            <label htmlFor={`${id}-link`} className="label">Meet / Zoom link<span className="text-danger"> *</span></label>
+            <input id={`${id}-link`} name="link" type="url" required maxLength={2000} pattern="https://.*" className="input" placeholder="https://meet.google.com/abc-defg-hij" />
+          </div>
+          <div>
+            <label htmlFor={`${id}-when`} className="label">Date and time ({timeZone})<span className="text-danger"> *</span></label>
+            <input id={`${id}-when`} name="starts_local" type="datetime-local" required className="input" />
+          </div>
+          <fieldset>
+            <legend className="label">Invite<span className="text-danger"> *</span></legend>
+            <label className="flex min-h-10 items-center gap-2 font-medium">
+              <input type="checkbox" checked={allPicked} onChange={() => setPicked(allPicked ? new Set() : new Set(people.map((p) => p.user_id)))} />
+              Everyone
+            </label>
+            <div className="max-h-48 overflow-y-auto">
+              {people.map((p) => (
+                <label key={p.user_id} className="flex min-h-10 items-center gap-2">
+                  <input type="checkbox" checked={picked.has(p.user_id)} onChange={() => toggle(p.user_id)} />
+                  {p.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div>
+            <label htmlFor={`${id}-notes`} className="label">Agenda / notes</label>
+            <textarea id={`${id}-notes`} name="notes" rows={3} maxLength={2000} className="input" />
+          </div>
+          {error && <p role="alert" className="field-error text-sm">{error}</p>}
+          <div className="sheet-actions">
+            <button type="button" className="btn-ghost" onClick={() => ref.current?.close()}>Cancel</button>
+            <button type="submit" className="btn-primary" disabled={busy} aria-busy={busy}>{busy ? 'Sending…' : 'Schedule and notify'}</button>
+          </div>
+        </form>
+      </dialog>
+    </>
+  )
+}
+
+export function CancelMeeting({ id, title }: { id: string; title: string }) {
+  const router = useRouter()
+  return (
+    <ActionDialog
+      trigger="Cancel meeting"
+      triggerClass="btn-ghost min-h-10 md:min-h-8 px-2 py-1 text-danger"
+      title={`Cancel “${title}”?`}
+      description="Everyone invited gets a notification that it's cancelled."
+      confirmLabel="Cancel meeting"
+      confirmClass="btn-danger"
+      onConfirm={async () => {
+        const r = await api(`/api/team/meetings/${id}`, 'DELETE')
         if (!r.ok) return r.message
         router.refresh()
         return null
