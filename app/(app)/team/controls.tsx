@@ -169,7 +169,7 @@ export function ScheduleMeeting({ people, timeZone }: { people: { user_id: strin
       <dialog ref={ref} aria-labelledby={`${id}-t`} className="sheet">
         <form onSubmit={submit} className="space-y-4 p-5">
           <h2 id={`${id}-t`} className="h2">Schedule a team meeting</h2>
-          <p className="muted text-sm">Create the call in Google Meet or Zoom, paste its link here, and everyone you invite gets a notification.</p>
+          <p className="muted text-sm">Create the call in Google Meet or Zoom, paste its link here, and everyone you invite gets a notification now and a reminder 15 minutes before it starts.</p>
           <div>
             <label htmlFor={`${id}-title`} className="label">Title<span className="text-danger"> *</span></label>
             <input id={`${id}-title`} name="title" required maxLength={200} className="input" placeholder="Weekly sync" />

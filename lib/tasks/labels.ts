@@ -57,4 +57,5 @@ export const NOTIFICATION_LABEL: Record<string, string> = {
   sign_in_refused: 'Someone outside the team tried to sign in',
   meeting_scheduled: 'You were invited to a team meeting',
   meeting_cancelled: 'A team meeting was cancelled',
+  meeting_reminder: 'Team meeting starts in 15 minutes',
 }

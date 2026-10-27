@@ -595,6 +595,25 @@ describe('team meetings', () => {
     const types = await db.as<{ type: string }>(s.member2, `select type from public.notifications where payload->>'meeting_id' = $1 order by created_at`, [m.id])
     expect(types.map((t) => t.type)).toEqual(['meeting_scheduled', 'meeting_cancelled'])
   })
+
+  it('reminds invitees and the organizer once, 15 minutes before', async () => {
+    const soon = new Date(Date.now() + 10 * 60_000).toISOString()
+    const m = await schedule(s.admin, [s.member.id], undefined, soon)
+    const reminders = (who: Parameters<Db['as']>[0]) =>
+      db.as(who, `select 1 from public.notifications where type = 'meeting_reminder' and payload->>'meeting_id' = $1`, [m.id])
+    // Scheduled only 10 minutes ahead: the invite is the reminder.
+    await db.sql(`select public.enqueue_meeting_reminders()`)
+    expect(await reminders(s.member)).toHaveLength(0)
+    await db.sql(`update public.team_meetings set created_at = now() - interval '1 day' where id = $1`, [m.id])
+    const [first] = await db.sql<{ n: number }>(`select public.enqueue_meeting_reminders() as n`)
+    expect(first.n).toBeGreaterThanOrEqual(2)
+    const [again] = await db.sql<{ n: number }>(`select public.enqueue_meeting_reminders() as n`)
+    expect(again.n).toBe(0)
+    expect(await reminders(s.member)).toHaveLength(1)
+    expect(await reminders(s.admin)).toHaveLength(1)
+    expect(await reminders(s.member2)).toHaveLength(0)
+    await expectCode(db.as(s.admin, `select public.enqueue_meeting_reminders()`), '42501')
+  })
 })
 
 describe('deleting notifications', () => {
