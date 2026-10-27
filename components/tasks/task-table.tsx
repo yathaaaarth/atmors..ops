@@ -6,7 +6,7 @@ import type { Task } from '@/lib/types'
 
 type Row = Pick<Task, 'id' | 'title' | 'status' | 'priority' | 'planned_date' | 'due_at' | 'assignee_id'>
 
-export function TaskTable({ tasks, names, timeZone, hint }: { tasks: Row[]; names: Map<string, string>; timeZone: string; hint?: (t: Row) => string | null }) {
+export function TaskTable({ tasks, names, timeZone, hint, action }: { tasks: Row[]; names: Map<string, string>; timeZone: string; hint?: (t: Row) => string | null; action?: (t: Row) => React.ReactNode }) {
   const now = new Date()
   return (
     <>
@@ -23,6 +23,7 @@ export function TaskTable({ tasks, names, timeZone, hint }: { tasks: Row[]; name
               {t.assignee_id ? names.get(t.assignee_id) ?? 'Member' : 'Unassigned'} · Due {formatDateTime(t.due_at, timeZone)}
             </p>
             {hint?.(t) && <p className="mt-1 text-sm font-medium text-brand">→ {hint(t)}</p>}
+            {action?.(t) && <div className="mt-2">{action(t)}</div>}
           </li>
         ))}
       </ul>
@@ -36,6 +37,7 @@ export function TaskTable({ tasks, names, timeZone, hint }: { tasks: Row[]; name
               <th scope="col">Owner</th>
               <th scope="col">Planned</th>
               <th scope="col">Deadline</th>
+              {action && <th scope="col"><span className="sr-only">Actions</span></th>}
             </tr>
           </thead>
           <tbody>
@@ -52,6 +54,7 @@ export function TaskTable({ tasks, names, timeZone, hint }: { tasks: Row[]; name
                 <td>{t.assignee_id ? names.get(t.assignee_id) ?? 'Member' : <span className="text-ink-soft">Unassigned</span>}</td>
                 <td className="whitespace-nowrap">{t.planned_date}</td>
                 <td className="whitespace-nowrap">{formatDateTime(t.due_at, timeZone)}</td>
+                {action && <td className="text-right">{action(t)}</td>}
               </tr>
             ))}
           </tbody>

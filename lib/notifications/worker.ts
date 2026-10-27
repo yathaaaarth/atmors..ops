@@ -97,9 +97,8 @@ async function sendPush(admin: Admin, d: Claimed): Promise<string | null> {
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 async function sendEmail(env: Env, d: Claimed): Promise<string | null> {
-  const view = describeNotification({ type: d.notification_type, task_id: d.task_id, payload: d.payload })
-  const { href } = view
-  const title = view.highlight ? `📅 ${view.title}` : view.title
+  // No emoji in the subject: it nudges spam filters (push keeps the 📅).
+  const { title, href } = describeNotification({ type: d.notification_type, task_id: d.task_id, payload: d.payload })
   // Minimal content — a link back into the app, no task content (data minimization §15).
   const link = `${env.APP_URL}${href}`
 
@@ -111,6 +110,8 @@ async function sendEmail(env: Env, d: Claimed): Promise<string | null> {
         from: env.EMAIL_FROM,
         to: [d.recipient_email],
         subject: `${title} · Atmors Ops`,
+        // Lets mail clients offer "unsubscribe" instead of "report spam".
+        headers: { 'List-Unsubscribe': `<${env.APP_URL}/settings>` },
         text: `${title}\n\nOpen it in Atmors Ops: ${link}\n\nTurn these emails off in Settings: ${env.APP_URL}/settings`,
         html: `<p><img src="${escapeHtml(env.APP_URL)}/brand/logo.png" alt="Atmors" width="56" style="display:block;width:56px;height:auto"></p>`
           + `<p style="font:16px system-ui,sans-serif">${escapeHtml(title)}</p>`

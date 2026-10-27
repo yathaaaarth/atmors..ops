@@ -556,6 +556,29 @@ describe('ask a teammate for help', () => {
   })
 })
 
+describe('task reminders', () => {
+  const remind = (who: Parameters<Db['as']>[0], id: string, note: string | null = null) =>
+    db.as(who, `select public.remind_task_owner($1, $2)`, [id, note])
+
+  it('admin reminds the owner, with an optional note, at most once per few minutes', async () => {
+    const t = await newTask(s.member.id)
+    await remind(s.admin, t.id, '  Please finish by 5  ')
+    const [n] = await db.as<{ type: string; payload: { title: string; feedback: string } }>(s.member,
+      `select type, payload from public.notifications where task_id = $1 and type = 'task_reminder'`, [t.id])
+    expect(n.payload).toMatchObject({ title: 'Ship landing page', feedback: 'Please finish by 5' })
+    await expectCode(remind(s.admin, t.id), 'OT409')
+  })
+
+  it('only admins, only for owned work in progress', async () => {
+    const t = await newTask(s.member.id)
+    await expectCode(remind(s.member, t.id), 'OT403')
+    await expectCode(remind(s.reviewer, t.id), 'OT403')
+    await expectCode(remind(s.admin, (await newTask()).id), 'OT422')
+    await call(s.admin, 'cancel_task', '$1, $2', [t.id, 'no longer needed'])
+    await expectCode(remind(s.admin, t.id), 'OT409')
+  })
+})
+
 describe('team meetings', () => {
   type Meeting = { id: string; title: string; cancelled_at: string | null }
   const inAnHour = () => new Date(Date.now() + 3600_000).toISOString()

@@ -10,10 +10,14 @@ import { taskFilterSchema } from '@/lib/validation/schemas'
 import { PRIORITIES, TASK_STATUSES, type Task } from '@/lib/types'
 import { STATUS_META, PRIORITY_LABEL } from '@/lib/tasks/labels'
 import { TaskTable } from '@/components/tasks/task-table'
+import { RemindButton } from '@/components/tasks/remind-button'
 import { EmptyState, Notice, PageHeader } from '@/components/ui/states'
 import { PhoneCollapsible } from '@/components/ui/phone-collapsible'
 
 export const metadata: Metadata = { title: 'Tasks' }
+
+// Work still on the owner's plate, so a reminder makes sense.
+const REMINDABLE = new Set(['assigned', 'in_progress', 'changes_requested'])
 
 export default async function TasksPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const ctx = await requireContext()
@@ -36,6 +40,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     getMembers(ctx.organization.id),
   ])
   const total = count ?? 0
+  const names = nameMap(members)
   const pages = Math.max(1, Math.ceil(total / f.per_page))
   const qs = (page: number) => new URLSearchParams({ ...raw, page: String(page) }).toString()
 
@@ -74,7 +79,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             <label htmlFor="f-assignee" className="label">Owner</label>
             <select id="f-assignee" name="assignee" defaultValue={f.assignee ?? ''} className="input">
               <option value="">Anyone</option>
-              {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.name}</option>)}
+              {members.filter((m) => m.status === 'active' && !m.removed).map((m) => <option key={m.user_id} value={m.user_id}>{m.name}</option>)}
             </select>
           </div>
         )}
@@ -86,7 +91,13 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       </PhoneCollapsible>
       {data && data.length > 0 ? (
         <>
-          <TaskTable tasks={data} names={nameMap(members)} timeZone={ctx.organization.timezone} />
+          <TaskTable
+            tasks={data}
+            names={names}
+            timeZone={ctx.organization.timezone}
+            action={ctx.role === 'admin' ? (t) => t.assignee_id && REMINDABLE.has(t.status)
+              ? <RemindButton taskId={t.id} title={t.title} owner={names.get(t.assignee_id) ?? 'the owner'} /> : null : undefined}
+          />
           <nav aria-label="Pagination" className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="muted">{total} task{total === 1 ? '' : 's'} · page {f.page} of {pages}</span>
             <span className="flex gap-2">

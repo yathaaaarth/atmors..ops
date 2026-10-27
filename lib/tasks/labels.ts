@@ -58,4 +58,5 @@ export const NOTIFICATION_LABEL: Record<string, string> = {
   meeting_scheduled: 'You were invited to a team meeting',
   meeting_cancelled: 'A team meeting was cancelled',
   meeting_reminder: 'Team meeting starts in 15 minutes',
+  task_reminder: 'Reminder about your task',
 }
