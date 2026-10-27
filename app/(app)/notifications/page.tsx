@@ -10,6 +10,7 @@ import { paginationSchema } from '@/lib/validation/schemas'
 import type { Notification } from '@/lib/types'
 import { EmptyState, PageHeader } from '@/components/ui/states'
 import { DeleteAllRead, MarkAllRead, NotificationRow, OpenNotification } from './actions'
+import { Linkify } from '@/components/ui/linkify'
 
 export const metadata: Metadata = { title: 'Notifications' }
 
@@ -49,8 +50,8 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                     {NOTIFICATION_LABEL[n.type] ?? n.type}
                   </p>
                   {title && <p className="truncate text-sm">{title}</p>}
-                  {typeof n.payload.feedback === 'string' && <p className="mt-1 whitespace-pre-wrap text-sm text-ink-soft">“{n.payload.feedback}”</p>}
-                  {!refused && typeof n.payload.reason === 'string' && <p className="mt-1 text-sm text-ink-soft">Reason: {n.payload.reason}</p>}
+                  {typeof n.payload.feedback === 'string' && <p className="mt-1 whitespace-pre-wrap text-sm text-ink-soft">“<Linkify text={n.payload.feedback} />”</p>}
+                  {!refused && typeof n.payload.reason === 'string' && <p className="mt-1 text-sm text-ink-soft">Reason: <Linkify text={n.payload.reason} /></p>}
                   <p className="text-xs text-ink-soft">{formatDateTime(n.created_at, tz)}</p>
                 </div>
                 <OpenNotification id={n.id} href={href} unread={!n.read_at} />

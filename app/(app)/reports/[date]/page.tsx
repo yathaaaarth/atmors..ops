@@ -16,6 +16,7 @@ import { ReportDateJump } from '@/components/reports/date-jump'
 import { StatusBadge, OverdueBadge } from '@/components/ui/status-badge'
 import { Notice, PageHeader } from '@/components/ui/states'
 import { CloseReportForm, ReopenReport } from './controls'
+import { Linkify } from '@/components/ui/linkify'
 
 export const metadata: Metadata = { title: 'Daily report' }
 
@@ -111,7 +112,7 @@ function Block({ label, text }: { label: string; text: string }) {
   return (
     <div>
       <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{label}</h3>
-      <p className="mt-1 whitespace-pre-wrap text-sm">{text || '—'}</p>
+      <p className="mt-1 whitespace-pre-wrap break-words text-sm">{text ? <Linkify text={text} /> : '—'}</p>
     </div>
   )
 }

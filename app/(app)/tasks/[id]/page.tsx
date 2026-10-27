@@ -18,6 +18,7 @@ import { TaskActions } from '@/components/tasks/task-actions'
 import { CommentForm } from '@/components/tasks/comment-form'
 import { AttachmentUpload } from '@/components/tasks/attachment-upload'
 import { IconHelp, IconLink, IconPaperclip } from '@/components/ui/icons'
+import { Linkify } from '@/components/ui/linkify'
 
 export const metadata: Metadata = { title: 'Task' }
 
@@ -70,7 +71,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         {task.status === 'changes_requested' && latestFeedback && (
           <div role="note" className="tone-danger rounded-2xl border p-3 text-sm">
             <p className="font-semibold">Reviewer feedback from {who(latestFeedback.actor_id)}</p>
-            <p className="mt-1 whitespace-pre-wrap text-ink">{String(latestFeedback.metadata.feedback ?? '')}</p>
+            <p className="mt-1 whitespace-pre-wrap text-ink"><Linkify text={String(latestFeedback.metadata.feedback ?? '')} /></p>
           </div>
         )}
 
@@ -99,7 +100,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
               <li key={c.id} className="flex items-start gap-2">
                 <IconLink className="mt-0.5 size-4 shrink-0 text-ink-soft" />
                 <span><a href={c.url!} target="_blank" rel="noopener noreferrer nofollow" className="link break-all">{c.url}</a>
-                <span className="muted"> — {c.body} · {who(c.author_id)}, {formatDateTime(c.created_at, tz)}</span></span>
+                <span className="muted"> — <Linkify text={c.body} /> · {who(c.author_id)}, {formatDateTime(c.created_at, tz)}</span></span>
               </li>
             ))}
             {(attachments ?? []).map((a) => (
@@ -124,7 +125,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                 <p className="text-xs text-ink-soft">
                   <strong className="text-ink">{who(c.author_id)}</strong> · {c.kind === 'progress' ? 'Progress note' : 'Comment'} · {formatDateTime(c.created_at, tz)}
                 </p>
-                <p className="mt-1 whitespace-pre-wrap break-words text-sm">{c.body}</p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm"><Linkify text={c.body} /></p>
               </li>
             ))}
             {!comments?.some((c) => c.kind !== 'deliverable_link') && <li className="muted">No notes yet.</li>}
@@ -177,7 +178,7 @@ function Detail({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{label}</h3>
-      <p className="mt-1 whitespace-pre-wrap break-words text-sm">{value || <span className="text-ink-soft">—</span>}</p>
+      <p className="mt-1 whitespace-pre-wrap break-words text-sm">{value ? <Linkify text={value} /> : <span className="text-ink-soft">—</span>}</p>
     </div>
   )
 }
@@ -188,7 +189,7 @@ function EventDetail({ e, who }: { e: TaskEvent; who: (id: string | null | undef
     return <p className="text-xs">{m.previous_assignee_id ? `${who(m.previous_assignee_id)} → ` : ''}{who(m.new_assignee_id)}</p>
   }
   const text = m.feedback ?? m.reason ?? m.note
-  if (e.event_type === 'carried_forward') return <p className="text-xs">{m.from_date} → {m.to_date}{m.reason ? ` · ${m.reason}` : ''}</p>
+  if (e.event_type === 'carried_forward') return <p className="text-xs">{m.from_date} → {m.to_date}{m.reason ? <> · <Linkify text={m.reason} /></> : null}</p>
   if (e.event_type === 'attachment_added') return <p className="text-xs break-all">{m.filename}</p>
-  return text ? <p className="whitespace-pre-wrap break-words text-xs">“{text}”</p> : null
+  return text ? <p className="whitespace-pre-wrap break-words text-xs">“<Linkify text={text} />”</p> : null
 }

@@ -12,6 +12,7 @@ import { PriorityBadge } from '@/components/ui/status-badge'
 import { TaskActions } from '@/components/tasks/task-actions'
 import { EmptyState, PageHeader } from '@/components/ui/states'
 import { IconLink } from '@/components/ui/icons'
+import { Linkify } from '@/components/ui/linkify'
 
 export const metadata: Metadata = { title: 'Approvals' }
 
@@ -60,13 +61,13 @@ export default async function ApprovalsPage() {
                 {t.acceptance_criteria && (
                   <details>
                     <summary className="cursor-pointer text-sm font-medium">Acceptance criteria</summary>
-                    <p className="mt-1 whitespace-pre-wrap text-sm">{t.acceptance_criteria}</p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm"><Linkify text={t.acceptance_criteria} /></p>
                   </details>
                 )}
                 {evidence.length > 0 && (
                   <ul className="text-sm">
                     {evidence.map((l) => (
-                      <li key={l.id} className="flex items-start gap-1.5"><IconLink className="mt-0.5 size-4 shrink-0 text-ink-soft" /><span><a className="link break-all" href={l.url!} target="_blank" rel="noopener noreferrer nofollow">{l.url}</a> — {l.body}</span></li>
+                      <li key={l.id} className="flex items-start gap-1.5"><IconLink className="mt-0.5 size-4 shrink-0 text-ink-soft" /><span><a className="link break-all" href={l.url!} target="_blank" rel="noopener noreferrer nofollow">{l.url}</a> — <Linkify text={l.body} /></span></li>
                     ))}
                   </ul>
                 )}

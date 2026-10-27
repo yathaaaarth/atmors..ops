@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
 import { Notice } from '@/components/ui/states'
 import { IconCheck, IconCheckDouble, IconMore, IconPencil, IconSend, IconTag, IconTrash, IconUndo } from '@/components/ui/icons'
+import { Linkify } from '@/components/ui/linkify'
 
 /** Opens (and scrolls to) the request a notification linked to: /help#h-<id>. */
 export function OpenFromHash() {
@@ -221,7 +222,7 @@ function Bubble({ m, mine, busy, onEdit, onDelete, receipt }: {
       ) : (
         <div className={`flex max-w-[85%] items-center gap-1 ${mine ? 'flex-row-reverse' : ''}`}>
           <p className={`min-w-0 whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[15px] leading-[1.4] ${mine ? 'rounded-br-[6px] bg-brand text-white' : 'rounded-bl-[6px] bg-bubble text-ink'}`}>
-            {m.body}
+            <Linkify text={m.body} className={`break-all font-medium underline underline-offset-2 ${mine ? 'text-white' : 'text-brand'}`} />
           </p>
           {mine && (
             <div className="relative shrink-0">
