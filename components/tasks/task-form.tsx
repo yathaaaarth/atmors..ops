@@ -75,6 +75,14 @@ export function TaskForm({
       setServerError(res.details?.map((d) => `${d.path}: ${d.message}`).join(' · ') || res.message)
       return
     }
+    // Changing the owner goes through the assign action so both people get notified.
+    if (mode === 'edit' && v.assignee_id && v.assignee_id !== (task!.assignee_id ?? '')) {
+      const r = await api<Task>(`/api/tasks/${task!.id}/assign`, 'POST', { assignee_id: v.assignee_id, request_id: requestId })
+      if (!r.ok) {
+        setServerError(`Details saved, but the owner was not changed: ${r.message}`)
+        return
+      }
+    }
     router.push(`/tasks/${res.data.id}`)
     router.refresh()
   }
@@ -107,16 +115,14 @@ export function TaskForm({
           </select>
         </div>
       </div>
-      {mode === 'create' && (
-        <div>
-          <label htmlFor="assignee_id" className="label">Owner</label>
-          <select id="assignee_id" className="input" {...register('assignee_id')}>
-            <option value="">Leave unassigned (draft)</option>
-            {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.name}</option>)}
-          </select>
-          <p className="hint">Assigning now notifies the owner immediately.</p>
-        </div>
-      )}
+      <div>
+        <label htmlFor="assignee_id" className="label">Owner</label>
+        <select id="assignee_id" className="input" {...register('assignee_id')}>
+          {!task?.assignee_id && <option value="">Leave unassigned (draft)</option>}
+          {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.name}</option>)}
+        </select>
+        <p className="hint">{task?.assignee_id ? 'Changing the owner notifies both the new and the previous owner.' : 'Assigning now notifies the owner immediately.'}</p>
+      </div>
       <div>
         <label htmlFor="description" className="label">Description</label>
         <textarea id="description" rows={4} className="input" maxLength={10000} {...register('description')} />

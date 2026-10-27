@@ -18,7 +18,8 @@ export default async function EditTaskPage({ params }: { params: Promise<{ id: s
   const supabase = await createClient()
   const { data: task } = await supabase.from('tasks').select('*').eq('id', id).maybeSingle<Task>()
   if (!task) notFound()
-  const members = await getMembers(ctx.organization.id)
+  // Active people, plus the current owner so the picker still shows who has it.
+  const members = (await getMembers(ctx.organization.id)).filter((m) => m.status === 'active' || m.user_id === task.assignee_id)
   return (
     <>
       <PageHeader title="Edit task" />
