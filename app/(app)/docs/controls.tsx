@@ -6,6 +6,7 @@ import { useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getBrowserClient } from '@/lib/supabase/browser'
 import { api } from '@/lib/client/api'
+import { toast } from '@/lib/client/toast'
 import { ActionDialog } from '@/components/ui/action-dialog'
 import { ALLOWED_DOC_TYPES, MAX_DOC_BYTES, safeFilename } from '@/lib/validation/schemas'
 
@@ -48,6 +49,7 @@ export function UploadDoc({ organizationId }: { organizationId: string }) {
     setFile(null)
     setTitle('')
     ref.current?.close()
+    toast(`Uploaded ${title}`)
     router.refresh()
   }
 
@@ -97,6 +99,7 @@ export function AddLink() {
       onConfirm={async (v) => {
         const r = await api('/api/docs', 'POST', { kind: 'link', title: v.title, url: v.url, description: v.description ?? '' })
         if (!r.ok) return r.details?.[0]?.message ?? r.message
+        toast('Link added')
         router.refresh()
         return null
       }}
@@ -117,6 +120,7 @@ export function DeleteDoc({ id, title }: { id: string; title: string }) {
       onConfirm={async () => {
         const r = await api(`/api/docs/${id}`, 'DELETE')
         if (!r.ok) return r.message
+        toast(`Deleted ${title}`)
         router.refresh()
         return null
       }}

@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
+import { toast } from '@/lib/client/toast'
 import { ASSIGNABLE_ROLES, type Role } from '@/lib/types'
 import { ActionDialog } from '@/components/ui/action-dialog'
 import { Notice } from '@/components/ui/states'
@@ -35,6 +36,7 @@ export function InviteForm() {
     const d = r.data.diagnostics
     const detail = d ? ` [Server has: ${d.configured_key}${d.supabase_error ? ` · Supabase said: ${d.supabase_error}` : ''}]` : ''
     setMsg({ tone: r.data.email_sent || r.data.email_issue === 'already_registered' ? 'success' : 'error', text: text + detail })
+    if (r.data.email_sent) toast(`Invitation sent to ${fd.get('email')}`)
     form.reset()
     router.refresh()
   }
@@ -61,6 +63,7 @@ export function MemberControls({ userId, role, status, name }: { userId: string;
   const patch = async (body: Record<string, string>) => {
     const r = await api(`/api/team/members/${userId}`, 'PATCH', body)
     if (!r.ok) return r.message
+    toast(body.role ? `${name} is now ${body.role}` : body.status === 'active' ? `${name} reactivated` : `${name} deactivated`)
     router.refresh()
     return null
   }
@@ -103,6 +106,7 @@ export function MemberControls({ userId, role, status, name }: { userId: string;
             onConfirm={async () => {
               const r = await api(`/api/team/members/${userId}`, 'DELETE')
               if (!r.ok) return r.message
+              toast(`${name} removed from the team`)
               router.refresh()
               return null
             }}
@@ -125,6 +129,7 @@ export function RevokeInvite({ id }: { id: string }) {
       onConfirm={async () => {
         const r = await api(`/api/team/invitations/${id}`, 'DELETE')
         if (!r.ok) return r.message
+        toast('Invitation revoked')
         router.refresh()
         return null
       }}
@@ -160,6 +165,7 @@ export function ScheduleMeeting({ people, timeZone }: { people: { user_id: strin
     form.reset()
     setPicked(new Set())
     ref.current?.close()
+    toast('Meeting scheduled. Everyone invited was notified')
     router.refresh()
   }
 
@@ -225,6 +231,7 @@ export function CancelMeeting({ id, title }: { id: string; title: string }) {
       onConfirm={async () => {
         const r = await api(`/api/team/meetings/${id}`, 'DELETE')
         if (!r.ok) return r.message
+        toast('Meeting cancelled')
         router.refresh()
         return null
       }}

@@ -4,6 +4,7 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
+import { toast } from '@/lib/client/toast'
 import { STATUS_META } from '@/lib/tasks/labels'
 import type { TaskStatus } from '@/lib/types'
 import { ActionDialog } from '@/components/ui/action-dialog'
@@ -34,6 +35,7 @@ export function CloseReportForm({ date, defaultCarryDate, unfinished }: { date: 
     setBusy(false)
     dialog.current?.close()
     if (!res.ok) return setError(res.details?.map((d) => d.message).join(' · ') || res.message)
+    toast(`Day closed: ${date}`)
     router.refresh()
   }
 
@@ -93,6 +95,7 @@ export function ReopenReport({ date }: { date: string }) {
       onConfirm={async (v) => {
         const r = await api(`/api/reports/${date}/reopen`, 'POST', { reason: v.reason })
         if (!r.ok) return r.message
+        toast(`Day reopened: ${date}`)
         router.refresh()
         return null
       }}

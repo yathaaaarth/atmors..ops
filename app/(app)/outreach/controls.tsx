@@ -5,6 +5,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
+import { toast } from '@/lib/client/toast'
 import { MARKETS, METRICS, NICHES, NOTE_TAGS, STATUS_META, fmtDay, type IdStatus, type MetricKey, type OutreachId, type OutreachLog, type Totals } from '@/lib/outreach/metrics'
 
 export function DateJump({ base, date, today, params }: { base: string; date: string; today: string; params: Record<string, string> }) {
@@ -85,8 +86,10 @@ export function LogBoard({ date, rows, order, logs, previous, names, openId }: {
     router.refresh()
     const start = order.findIndex((x) => x.id === current.id)
     const nextId = next ? [...order.slice(start + 1), ...order.slice(0, start)].find((x) => !logs[x.id] && !done.has(x.id)) : undefined
-    if (nextId) open(nextId)
-    else ref.current?.close()
+    toast(`Saved ${current.person}`)
+    if (nextId) return open(nextId)
+    ref.current?.close()
+    if (next && order.every((x) => logs[x.id] || done.has(x.id))) toast(`All IDs logged for ${fmtDay(date).split(' ')[0]} 🎉`)
   }
 
   const prev = current ? previous[current.id] : undefined
@@ -248,6 +251,7 @@ export function IdSheetHost({ ids, isAdmin, children }: { ids: OutreachId[]; isA
     setBusy(false)
     if (!r.ok) return setError(r.details?.[0]?.message ?? r.message)
     ref.current?.close()
+    toast(current ? `Saved ${f.person}` : `ID added: ${f.person}`)
     router.refresh()
   }
 
@@ -259,6 +263,7 @@ export function IdSheetHost({ ids, isAdmin, children }: { ids: OutreachId[]; isA
     setBusy(false)
     if (!r.ok) return setError(r.message)
     ref.current?.close()
+    toast(`${current.person} is now ${STATUS_META[status].label.toLowerCase()}`)
     router.refresh()
   }
 

@@ -7,6 +7,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
+import { toast } from '@/lib/client/toast'
 import type { TaskAction } from '@/lib/tasks/transitions'
 import { ActionDialog } from '@/components/ui/action-dialog'
 import { Notice } from '@/components/ui/states'
@@ -26,12 +27,12 @@ export function TaskActions({
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   async function run(path: string, body: Record<string, unknown> = {}, success = 'Done.') {
     const res = await api(`/api/tasks/${taskId}/${path}`, 'POST', body, { idempotent: !['comments', 'carry-forward', 'archive'].includes(path) })
     if (!res.ok) return res.message
-    setMessage({ tone: 'success', text: success })
+    toast(success)
     router.refresh()
     return null
   }
@@ -39,9 +40,9 @@ export function TaskActions({
   async function quick(path: string, success: string) {
     if (busy) return
     setBusy(true)
-    setMessage(null)
+    setError(null)
     const err = await run(path, {}, success)
-    if (err) setMessage({ tone: 'error', text: err })
+    if (err) setError(err)
     setBusy(false)
   }
 
@@ -51,7 +52,7 @@ export function TaskActions({
     <section aria-labelledby="actions-h" className="card space-y-3">
       <h2 id="actions-h" className="h2">Next action</h2>
       {hint && <p className="text-sm font-medium text-brand">→ {hint}</p>}
-      {message && <Notice tone={message.tone}>{message.text}</Notice>}
+      {error && <Notice tone="error">{error}</Notice>}
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {actions.includes('start') && (
           <button className="btn-primary" disabled={busy} onClick={() => quick('start', 'Work started.')}>Start work</button>

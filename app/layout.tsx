@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { headers } from 'next/headers'
 import { Inter } from 'next/font/google'
 import './globals.css'
+import { Toaster } from '@/components/layout/toaster'
 
 // Applies the saved Appearance (System/Light/Dark) before first paint so the
 // page never flashes the wrong theme. Mirrors lib/client/theme.ts.
@@ -44,6 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           Skip to content
         </a>
         {children}
+        <Toaster />
       </body>
     </html>
   )

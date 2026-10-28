@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
+import { toast } from '@/lib/client/toast'
 import { Notice } from '@/components/ui/states'
 import { IconCheck, IconCheckDouble, IconMore, IconPencil, IconSend, IconTag, IconTrash, IconUndo } from '@/components/ui/icons'
 import { Linkify } from '@/components/ui/linkify'
@@ -45,7 +46,7 @@ export function AskHelpForm({ people, task }: { people: { id: string; name: stri
         setBusy(false)
         if (!r.ok) return setMsg({ tone: 'error', text: r.details?.[0]?.message ?? r.message })
         form.reset()
-        setMsg({ tone: 'success', text: 'Sent. They’ve been notified.' })
+        toast('Help request sent')
         router.refresh()
       }}
     >
@@ -85,12 +86,13 @@ export function HelpThread({ id, solved, about, me, unread, canMarkRead, otherRe
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  async function call(path: string, method: 'POST' | 'PATCH' | 'DELETE', body: Record<string, unknown> = {}) {
+  async function call(path: string, method: 'POST' | 'PATCH' | 'DELETE', body: Record<string, unknown> = {}, success?: string) {
     setBusy(true)
     setError(null)
     const r = await api(path, method, body)
     setBusy(false)
     if (!r.ok) { setError(r.details?.[0]?.message ?? r.message); return false }
+    if (success) toast(success)
     router.refresh()
     return true
   }
@@ -115,7 +117,7 @@ export function HelpThread({ id, solved, about, me, unread, canMarkRead, otherRe
         <span className="flex min-w-0 items-center gap-1.5 text-xs text-ink-soft">
           {about && <><IconTag className="size-3.5 shrink-0" /><span className="truncate">{about}</span></>}
         </span>
-        <button type="button" disabled={busy} onClick={() => call(`/api/help/${id}/status`, 'POST', { solved: !solved })} className="btn-secondary btn-sm shrink-0">
+        <button type="button" disabled={busy} onClick={() => call(`/api/help/${id}/status`, 'POST', { solved: !solved }, solved ? 'Reopened' : 'Marked as solved')} className="btn-secondary btn-sm shrink-0">
           {solved ? <><IconUndo className="size-3.5" />Reopen</> : <><IconCheck className="size-3.5" />Mark as solved</>}
         </button>
       </div>
@@ -124,7 +126,7 @@ export function HelpThread({ id, solved, about, me, unread, canMarkRead, otherRe
         {all.map((m, i) => (
           <Bubble key={m.id} m={m} mine={m.author === me} busy={busy}
             onEdit={(text) => call(i === 0 ? `/api/help/${id}` : `/api/help/replies/${m.id}`, 'PATCH', { message: text })}
-            onDelete={i === 0 ? undefined : () => call(`/api/help/replies/${m.id}`, 'DELETE')}
+            onDelete={i === 0 ? undefined : () => call(`/api/help/replies/${m.id}`, 'DELETE', {}, 'Message deleted')}
             receipt={m === lastMine ? (seen ? 'seen' : 'sent') : null} />
         ))}
       </ul>
@@ -138,7 +140,7 @@ export function HelpThread({ id, solved, about, me, unread, canMarkRead, otherRe
             {canDelete && (confirmDelete ? (
               <span className="flex shrink-0 gap-1">
                 <button type="button" className="btn-ghost btn-sm" onClick={() => setConfirmDelete(false)}>Cancel</button>
-                <button type="button" className="btn-danger btn-sm" disabled={busy} onClick={() => call(`/api/help/${id}`, 'DELETE')}>Delete</button>
+                <button type="button" className="btn-danger btn-sm" disabled={busy} onClick={() => call(`/api/help/${id}`, 'DELETE', {}, 'Conversation deleted')}>Delete</button>
               </span>
             ) : (
               <button type="button" className="btn-ghost btn-sm shrink-0 text-danger hover:text-danger" onClick={() => setConfirmDelete(true)}>
@@ -168,7 +170,7 @@ export function HelpThread({ id, solved, about, me, unread, canMarkRead, otherRe
                   <span className="flex items-center gap-3 text-xs">
                     <span className="text-ink-soft">Delete this request for everyone?</span>
                     <button type="button" className="text-ink-soft hover:text-ink" onClick={() => setConfirmDelete(false)}>Cancel</button>
-                    <button type="button" className="font-medium text-danger" disabled={busy} onClick={() => call(`/api/help/${id}`, 'DELETE')}>Delete</button>
+                    <button type="button" className="font-medium text-danger" disabled={busy} onClick={() => call(`/api/help/${id}`, 'DELETE', {}, 'Conversation deleted')}>Delete</button>
                   </span>
                 ) : (
                   <button type="button" className="text-xs text-ink-soft hover:text-danger" onClick={() => setConfirmDelete(true)}>Delete request</button>

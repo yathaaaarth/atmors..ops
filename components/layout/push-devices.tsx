@@ -4,6 +4,7 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/lib/client/api'
+import { toast } from '@/lib/client/toast'
 import { currentEndpoint, deviceLabel, forgetPush, pushSupported, syncPush } from '@/lib/client/push'
 import { IconAlert, IconMonitor } from '@/components/ui/icons'
 
@@ -43,7 +44,7 @@ export function PushDevices({ vapidKey }: { vapidKey: string | null }) {
       {!registered && canRegister && (
         <div className="tone-warn flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-sm">
           <span className="flex items-center gap-2"><IconAlert className="size-4 shrink-0" />This {computer ? 'computer' : 'device'} isn’t receiving alerts yet.</span>
-          <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={async () => { setBusy(true); await syncPush(vapidKey); await load(); setBusy(false) }}>
+          <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={async () => { setBusy(true); await syncPush(vapidKey); await load(); setBusy(false); toast(`${deviceLabel()} will now get alerts`) }}>
             Register {deviceLabel()}
           </button>
         </div>
@@ -75,6 +76,7 @@ export function PushDevices({ vapidKey }: { vapidKey: string | null }) {
                     else await api('/api/push/subscriptions', 'DELETE', { endpoint: d.endpoint })
                     await load()
                     setBusy(false)
+                    toast(`${d.device ?? 'Device'} removed`)
                   }}
                 >
                   Remove

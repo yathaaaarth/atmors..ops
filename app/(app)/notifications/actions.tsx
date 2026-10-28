@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
+import { toast } from '@/lib/client/toast'
 import { IconTrash } from '@/components/ui/icons'
 import { Swipeable } from '@/components/ui/swipe'
 
@@ -25,7 +26,7 @@ export function OpenNotification({ id, href, unread }: { id: string; href: strin
 export function MarkAllRead() {
   const router = useRouter()
   return (
-    <button className="btn-secondary" onClick={async () => { await api('/api/notifications/read-all'); router.refresh() }}>
+    <button className="btn-secondary" onClick={async () => { const r = await api('/api/notifications/read-all'); toast(r.ok ? 'All marked as read' : r.message, r.ok ? 'success' : 'error'); router.refresh() }}>
       Mark all as read
     </button>
   )
@@ -75,7 +76,7 @@ export function NotificationRow({ id, unread, highlight = false, children }: { i
 export function DeleteAllRead() {
   const router = useRouter()
   return (
-    <button className="btn-ghost text-danger" onClick={async () => { await api('/api/notifications/delete-read'); router.refresh() }}>
+    <button className="btn-ghost text-danger" onClick={async () => { const r = await api('/api/notifications/delete-read'); toast(r.ok ? 'Read notifications deleted' : r.message, r.ok ? 'success' : 'error'); router.refresh() }}>
       Delete all read
     </button>
   )

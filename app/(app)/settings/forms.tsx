@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
+import { toast } from '@/lib/client/toast'
 import { Notice } from '@/components/ui/states'
 
 function useSave() {
@@ -13,8 +14,8 @@ function useSave() {
     setBusy(true)
     const r = await api(path, 'PATCH', body)
     setBusy(false)
-    setMsg(r.ok ? { tone: 'success', text: 'Saved.' } : { tone: 'error', text: r.details?.[0]?.message ?? r.message })
-    if (r.ok) router.refresh()
+    setMsg(r.ok ? null : { tone: 'error', text: r.details?.[0]?.message ?? r.message })
+    if (r.ok) { toast('Settings saved'); router.refresh() }
   }
   return { msg, busy, save }
 }

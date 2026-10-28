@@ -3,6 +3,7 @@
 'use client'
 import { ActionDialog } from '@/components/ui/action-dialog'
 import { api } from '@/lib/client/api'
+import { toast } from '@/lib/client/toast'
 
 export function RemindButton({ taskId, title, owner }: { taskId: string; title: string; owner: string }) {
   return (
@@ -15,7 +16,9 @@ export function RemindButton({ taskId, title, owner }: { taskId: string; title: 
       fields={[{ name: 'note', label: 'Note (optional)', type: 'textarea', placeholder: 'e.g. Please finish this before 5 pm' }]}
       onConfirm={async (v) => {
         const r = await api(`/api/tasks/${taskId}/remind`, 'POST', { note: v.note ?? '' })
-        return r.ok ? null : r.message
+        if (!r.ok) return r.message
+        toast(`Reminder sent to ${owner}`)
+        return null
       }}
     />
   )

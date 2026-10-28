@@ -2,6 +2,7 @@
 'use client'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
+import { toast } from '@/lib/client/toast'
 
 export function OrgSwitcher({ current, options }: { current: string; options: { id: string; name: string }[] }) {
   const router = useRouter()
@@ -14,7 +15,9 @@ export function OrgSwitcher({ current, options }: { current: string; options: { 
         defaultValue={current}
         onChange={async (e) => {
           const r = await api('/api/org/select', 'POST', { organization_id: e.target.value })
-          if (r.ok) router.refresh()
+          if (!r.ok) return toast(r.message, 'error')
+          toast(`Switched to ${options.find((o) => o.id === e.target.value)?.name ?? 'organization'}`)
+          router.refresh()
         }}
       >
         {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}

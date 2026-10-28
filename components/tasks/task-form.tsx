@@ -8,6 +8,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { api } from '@/lib/client/api'
+import { toast } from '@/lib/client/toast'
 import { zonedLocalToUtc, utcToZonedLocal } from '@/lib/dates'
 import { PRIORITIES, type Task } from '@/lib/types'
 import { PRIORITY_LABEL } from '@/lib/tasks/labels'
@@ -83,6 +84,7 @@ export function TaskForm({
         return
       }
     }
+    toast(mode === 'create' ? 'Task created' : 'Task saved')
     router.push(`/tasks/${res.data.id}`)
     router.refresh()
   }

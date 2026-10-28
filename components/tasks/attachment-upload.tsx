@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getBrowserClient } from '@/lib/supabase/browser'
 import { api } from '@/lib/client/api'
+import { toast } from '@/lib/client/toast'
 import { ALLOWED_ATTACHMENT_TYPES, MAX_ATTACHMENT_BYTES, safeFilename } from '@/lib/validation/schemas'
 
 export function AttachmentUpload({ taskId, organizationId }: { taskId: string; organizationId: string }) {
@@ -31,6 +32,7 @@ export function AttachmentUpload({ taskId, organizationId }: { taskId: string; o
     const res = await api(`/api/tasks/${taskId}/attachments`, 'POST', { storage_path: path, filename: name, content_type: file.type, size_bytes: file.size })
     setBusy(false)
     if (!res.ok) return setError(res.message)
+    toast(`Attached ${name}`)
     router.refresh()
   }
 

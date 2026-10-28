@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
+import { toast } from '@/lib/client/toast'
 
 export function CommentForm({ taskId }: { taskId: string }) {
   const router = useRouter()
@@ -24,6 +25,7 @@ export function CommentForm({ taskId }: { taskId: string }) {
     setBusy(false)
     if (!res.ok) return setError(res.details?.[0]?.message ?? res.message)
     form.reset()
+    toast(kind === 'deliverable_link' ? 'Deliverable link added' : kind === 'progress' ? 'Progress note added' : 'Comment posted')
     router.refresh()
   }
 
