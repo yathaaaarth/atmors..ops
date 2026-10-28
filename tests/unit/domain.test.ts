@@ -22,10 +22,13 @@ describe('state machine (PRD §7.2)', () => {
     expect(canTransition('cancelled', 'start')).toBe(false)
   })
 
-  it('never offers approval of your own work', () => {
+  it('offers approval of your own work to admins only', () => {
     const own = { status: 'submitted' as const, assignee_id: R }
     expect(availableActions(own, { userId: R, role: 'reviewer' })).not.toContain('approve')
     expect(availableActions(own, { userId: A, role: 'admin' })).toContain('approve')
+    const adminOwn = { status: 'submitted' as const, assignee_id: A }
+    expect(availableActions(adminOwn, { userId: A, role: 'admin' })).toEqual(expect.arrayContaining(['approve', 'request_changes']))
+    expect(nextActionHint(adminOwn, { userId: A, role: 'admin' })).toMatch(/approve/)
   })
 
   it('reviewers review and reopen, but cannot assign, edit or cancel', () => {

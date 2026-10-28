@@ -42,8 +42,8 @@ export function availableActions(task: TaskLike, actor: Actor): TaskAction[] {
     if (canTransition(task.status, 'resume')) out.push('resume')
     if (canTransition(task.status, 'submit')) out.push('submit')
   }
-  // Admins and reviewers review, never their own work (PRD §3.2).
-  if (isReviewer && !isAssignee) {
+  // Admins review any work, their own included; reviewers never their own (PRD §3.2).
+  if (isReviewer && (isAdmin || !isAssignee)) {
     if (canTransition(task.status, 'approve')) out.push('approve')
     if (canTransition(task.status, 'request_changes')) out.push('request_changes')
   }
@@ -67,7 +67,7 @@ export function nextActionHint(task: TaskLike, actor: Actor): string | null {
     case 'in_progress': return isAssignee ? 'Submit your deliverable for review' : 'In progress'
     case 'changes_requested': return isAssignee ? 'Address feedback, then resume' : 'Waiting for changes'
     case 'submitted':
-      return actor.role !== 'member' && !isAssignee ? 'Review: approve or request changes' : 'Waiting for review'
+      return actor.role === 'admin' || (actor.role === 'reviewer' && !isAssignee) ? 'Review: approve or request changes' : 'Waiting for review'
     case 'approved': return null
     case 'cancelled': return null
   }

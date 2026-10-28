@@ -1,5 +1,6 @@
 // Approval queue: submitted work, evidence, submission time, review actions.
-// Excludes the reviewer's own submissions (they can't approve them).
+// Admins see every submission, their own and overdue ones included; reviewers
+// don't see their own (they can't approve them).
 // Tags: FR-007 AC-05 (PRD §8 Approval queue)
 import Link from 'next/link'
 import type { Metadata } from 'next'
@@ -19,12 +20,13 @@ export const metadata: Metadata = { title: 'Approvals' }
 export default async function ApprovalsPage() {
   const ctx = await requireContext(['admin', 'reviewer'])
   const supabase = await createClient()
-  const { data: tasks } = await supabase
+  let query = supabase
     .from('tasks')
     .select('*')
     .eq('organization_id', ctx.organization.id)
     .eq('status', 'submitted')
-    .neq('assignee_id', ctx.userId)
+  if (ctx.role !== 'admin') query = query.neq('assignee_id', ctx.userId)
+  const { data: tasks } = await query
     .order('submitted_at')
     .limit(50)
     .returns<Task[]>()

@@ -134,11 +134,25 @@ describe('authorization boundaries (AC-03, AC-07, AC-12, §3.2)', () => {
     await expectCode(call(s.member, 'approve_task', '$1', [t.id]), 'OT403')
   })
 
-  it('an admin cannot approve work assigned to themselves', async () => {
+  it('an admin can review work assigned to themselves', async () => {
     const t = await newTask(s.admin.id)
     await call(s.admin, 'submit_task', '$1', [t.id])
-    await expectCode(call(s.admin, 'approve_task', '$1', [t.id]), 'OT403')
-    await expectCode(call(s.admin, 'request_changes', `$1, 'x'`, [t.id]), 'OT403')
+    const back = await call(s.admin, 'request_changes', `$1, 'tighten it up'`, [t.id])
+    expect(back.status).toBe('changes_requested')
+    await call(s.admin, 'start_task', '$1', [t.id])
+    await call(s.admin, 'submit_task', '$1', [t.id])
+    const ok = await call(s.admin, 'approve_task', '$1', [t.id])
+    expect(ok.status).toBe('approved')
+    expect(ok.approved_by).toBe(s.admin.id)
+  })
+
+  it('overdue work is approved with the time it was actually approved', async () => {
+    const t = await newTask(s.admin.id)
+    await db.sql(`update public.tasks set due_at = now() - interval '1 day' where id = $1`, [t.id])
+    await call(s.admin, 'submit_task', '$1', [t.id])
+    const ok = await call(s.admin, 'approve_task', '$1', [t.id])
+    expect(ok.status).toBe('approved')
+    expect(Date.now() - new Date(ok.approved_at!).getTime()).toBeLessThan(60_000)
   })
 
   it('reviewers review others but not their own work, and see every task', async () => {
