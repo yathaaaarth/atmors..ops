@@ -26,11 +26,18 @@ export function StatusPill({ status }: { status: IdStatus }) {
   )
 }
 
+/** Empty at 0; fills and turns a deeper green as it nears 100. */
 export function Bar({ value, className = '' }: { value: number; className?: string }) {
-  const pct = Math.max(0, Math.min(100, value))
+  const pct = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0
+  const tint = Math.round(35 + pct * 0.65)
   return (
-    <div className={`h-1.5 overflow-hidden rounded-full bg-line ${className}`} role="presentation">
-      <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+    <div className={`relative h-1.5 overflow-hidden rounded-full bg-line ${className}`} role="presentation">
+      {pct > 0 && (
+        <div
+          className="absolute inset-y-0 left-0 rounded-full transition-[width,background-color] duration-500"
+          style={{ width: `${pct}%`, backgroundColor: `color-mix(in oklab, var(--color-success) ${tint}%, var(--color-line))` }}
+        />
+      )}
     </div>
   )
 }
