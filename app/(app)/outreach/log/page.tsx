@@ -1,4 +1,4 @@
-// Daily log: every live ID for the day, log or edit its numbers.  Tags: OUTREACH
+// Daily log: every live ID for the day, log, edit or undo its numbers.  Tags: OUTREACH
 import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
 import { getMembers, nameMap } from '@/lib/data/members'
@@ -56,6 +56,8 @@ export default async function OutreachLogPage({ searchParams }: { searchParams: 
         previous={previous}
         names={Object.fromEntries(nameMap(members))}
         openId={sp.open}
+        me={ctx.userId}
+        isAdmin={ctx.role === 'admin'}
       />
     </>
   )

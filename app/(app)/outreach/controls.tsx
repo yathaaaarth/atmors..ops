@@ -10,18 +10,29 @@ import { MARKETS, METRICS, NICHES, NOTE_TAGS, STATUS_META, fmtDay, type IdStatus
 
 export function DateJump({ base, date, today, params }: { base: string; date: string; today: string; params: Record<string, string> }) {
   const router = useRouter()
+  const input = useRef<HTMLInputElement>(null)
+  // A hidden date input only opens its calendar from its own icon, so open it
+  // ourselves. The input stays in place so the calendar anchors to the button.
+  function pick() {
+    const el = input.current
+    if (!el) return
+    try { el.showPicker() } catch { el.focus(); el.click() }
+  }
   return (
-    <label className="btn-secondary btn-sm relative cursor-pointer">
-      Pick date
+    <span className="relative inline-flex">
+      <button type="button" className="btn-secondary btn-sm" onClick={pick}>Pick date</button>
       <input
+        ref={input}
         type="date"
         max={today}
         value={date}
-        aria-label="Pick a date"
-        className="absolute inset-0 cursor-pointer opacity-0"
-        onChange={(e) => e.target.value && router.push(`${base}?${new URLSearchParams({ ...params, date: e.target.value })}`)}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-0"
+        onChange={(e) => /^\d{4}-\d{2}-\d{2}$/.test(e.target.value) && e.target.value <= today
+          && router.push(`${base}?${new URLSearchParams({ ...params, date: e.target.value })}`)}
       />
-    </label>
+    </span>
   )
 }
 
@@ -31,7 +42,7 @@ const zero = (): Totals => ({ sent: 0, accepted: 0, messages: 0, replies: 0, pos
  * The day's logging list plus the log sheet. `order` is every row for the day
  * (so "Save & next" walks the whole list); `rows` is what the filter shows.
  */
-export function LogBoard({ date, rows, order, logs, previous, names, openId }: {
+export function LogBoard({ date, rows, order, logs, previous, names, openId, me, isAdmin }: {
   date: string
   rows: OutreachId[]
   order: OutreachId[]
@@ -39,6 +50,8 @@ export function LogBoard({ date, rows, order, logs, previous, names, openId }: {
   previous: Record<string, OutreachLog>
   names: Record<string, string>
   openId?: string
+  me: string
+  isAdmin: boolean
 }) {
   const router = useRouter()
   const ref = useRef<HTMLDialogElement>(null)
@@ -49,13 +62,16 @@ export function LogBoard({ date, rows, order, logs, previous, names, openId }: {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [savedNow, setSavedNow] = useState<Set<string>>(new Set())
+  const [removedNow, setRemovedNow] = useState<Set<string>>(new Set())
+  const [confirmRemove, setConfirmRemove] = useState(false)
 
   function open(i: OutreachId) {
-    const l = logs[i.id]
+    const l = removedNow.has(i.id) ? undefined : logs[i.id]
     setCurrent(i)
     setValues(l ? Object.fromEntries(METRICS.map((m) => [m.k, l[m.k]])) as Totals : zero())
     setNotes(l?.notes ?? '')
     setError(null)
+    setConfirmRemove(false)
     ref.current?.showModal()
   }
 
@@ -65,6 +81,9 @@ export function LogBoard({ date, rows, order, logs, previous, names, openId }: {
     // Open once for ?open=, not on every refresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openId])
+
+  // Fresh logs from the server already reflect any removals.
+  useEffect(() => setRemovedNow(new Set()), [logs])
 
   const set = (k: MetricKey, v: number) => setValues((x) => ({ ...x, [k]: Math.max(0, Math.min(1000, Math.floor(Number(v) || 0))) }))
   const invalid = values.positive > values.replies ? "Positive replies can't be more than replies received." : null
@@ -83,6 +102,7 @@ export function LogBoard({ date, rows, order, logs, previous, names, openId }: {
     if (!r.ok) return setError(r.details?.[0]?.message ?? r.message)
     const done = new Set(savedNow).add(current.id)
     setSavedNow(done)
+    setRemovedNow((x) => { const n = new Set(x); n.delete(current.id); return n })
     router.refresh()
     const start = order.findIndex((x) => x.id === current.id)
     const nextId = next ? [...order.slice(start + 1), ...order.slice(0, start)].find((x) => !logs[x.id] && !done.has(x.id)) : undefined
@@ -92,14 +112,31 @@ export function LogBoard({ date, rows, order, logs, previous, names, openId }: {
     if (next && order.every((x) => logs[x.id] || done.has(x.id))) toast(`All IDs logged for ${fmtDay(date).split(' ')[0]} 🎉`)
   }
 
+  // Undo a log saved by mistake: tap twice, like the ID status buttons.
+  async function remove() {
+    if (!current || busy) return
+    if (!confirmRemove) return setConfirmRemove(true)
+    setBusy(true)
+    setError(null)
+    const r = await api(`/api/outreach/logs?${new URLSearchParams({ outreach_id: current.id, date })}`, 'DELETE')
+    setBusy(false)
+    if (!r.ok) return setError(r.message)
+    setRemovedNow((x) => new Set(x).add(current.id))
+    setSavedNow((x) => { const n = new Set(x); n.delete(current.id); return n })
+    ref.current?.close()
+    toast(`Removed ${current.person}'s log`)
+    router.refresh()
+  }
+
   const prev = current ? previous[current.id] : undefined
-  const existing = current ? logs[current.id] : undefined
+  const existing = current && !removedNow.has(current.id) ? logs[current.id] : undefined
+  const canRemove = !!existing && (existing.logged_by === me || isAdmin)
   return (
     <>
       {!rows.length ? null : (
         <ul className="card divide-y divide-line p-0">
           {rows.map((i) => {
-            const l = logs[i.id]
+            const l = removedNow.has(i.id) ? undefined : logs[i.id]
             return (
               <li key={i.id}>
                 <button type="button" onClick={() => open(i)} className="flex w-full items-center gap-3 p-3.5 text-left hover:bg-canvas sm:px-4">
@@ -174,6 +211,11 @@ export function LogBoard({ date, rows, order, logs, previous, names, openId }: {
             </div>
             {existing && <p className="hint">Last saved by {names[existing.logged_by] ?? 'a teammate'} at {new Date(existing.updated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>}
             {error && <p role="alert" className="field-error text-sm">{error}</p>}
+            {canRemove && (
+              <button type="button" className="btn-secondary w-full justify-start text-danger" disabled={busy} onClick={remove}>
+                {confirmRemove ? 'Tap again to remove this log' : 'Logged by mistake? Remove this log'}
+              </button>
+            )}
             <div className="sheet-actions">
               <button type="button" className="btn-ghost" onClick={() => ref.current?.close()}>Cancel</button>
               <button type="submit" className="btn-secondary" disabled={busy || !!invalid}>Save</button>

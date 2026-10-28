@@ -104,6 +104,24 @@ describe('outreach logs', () => {
     await expectCode(saveLog(s.member, a.id, today(), { sent: 1001 }), 'OT422')
   })
 
+  it('whoever saved a log, or an admin, can remove it', async () => {
+    const a = await saveId(s.admin, 'Mahnoor')
+    const del = (who: Parameters<Db['as']>[0]) => db.as(who, `select public.delete_outreach_log($1, $2)`, [a.id, today()])
+    const count = async () => (await db.as(s.admin, `select id from public.outreach_logs where outreach_id = $1`, [a.id])).length
+    await saveLog(s.member, a.id, today())
+    await expectCode(del(s.member2), 'OT403')
+    await del(s.member)
+    expect(await count()).toBe(0)
+    await expectCode(del(s.member), 'OT404')
+    await saveLog(s.member2, a.id, today())
+    await del(s.admin)
+    expect(await count()).toBe(0)
+    const other = await db.seedOrg('Elsewhere 2', 'UTC')
+    await saveLog(s.member, a.id, today())
+    await expectCode(db.as(other.admin, `select public.delete_outreach_log($1, $2)`, [a.id, today()]), 'OT404')
+    await expect(db.as('anon', `select public.delete_outreach_log($1, $2)`, [a.id, today()])).rejects.toThrow()
+  })
+
   it('anonymous users cannot read or log', async () => {
     await expect(db.as('anon', `select * from public.outreach_logs`)).rejects.toThrow()
     const [a] = await db.as<OutreachId>(s.admin, `select * from public.outreach_ids limit 1`)
