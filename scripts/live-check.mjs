@@ -61,7 +61,7 @@ await check('nonce is unique per request', async () => {
 })
 
 // ---- authentication gate (every protected page + API) --------------------
-for (const page of ['/', '/dashboard', '/my-work', '/tasks', '/tasks/new', '/approvals', '/reports', '/team', '/docs', '/settings', '/notifications', '/onboarding']) {
+for (const page of ['/', '/dashboard', '/my-work', '/tasks', '/tasks/new', '/approvals', '/reports', '/team', '/docs', '/settings', '/notifications', '/onboarding', '/outreach', '/outreach/log', '/outreach/analysis', '/outreach/ids']) {
   await check(`anonymous ${page} → /login`, async () => {
     const r = await get(page)
     assert([302, 303, 307, 308].includes(r.status), `status ${r.status}`)
@@ -75,6 +75,7 @@ for (const [method, path] of [
   ['GET', '/api/reports/2026-01-01'], ['GET', '/api/reports/2026-01-01/export'],
   ['POST', '/api/tasks'], ['POST', `/api/tasks/${UUID}/approve`], ['POST', `/api/tasks/${UUID}/submit`],
   ['POST', '/api/reports/2026-01-01/close'], ['POST', '/api/team/invitations'], ['PATCH', `/api/team/members/${UUID}`], ['GET', `/api/docs/${UUID}`], ['POST', '/api/docs'],
+  ['POST', '/api/outreach/ids'], ['POST', `/api/outreach/ids/${UUID}/status`], ['POST', '/api/outreach/logs'],
 ]) {
   await check(`anonymous ${method} ${path} → 401`, async () => {
     const r = await get(path, { method, headers: { 'Content-Type': 'application/json' }, body: method === 'GET' ? undefined : '{}' })

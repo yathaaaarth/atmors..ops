@@ -202,3 +202,24 @@ export const scheduleMeetingSchema = z.object({
 })
 // Devices reporting which notifications they actually displayed.  Tags: FR-008
 export const shownSchema = z.object({ ids: z.array(uuid).min(1).max(50) })
+// Outreach tracker: LinkedIn IDs (admins) and daily numbers (everyone).  Tags: OUTREACH
+const count = z.number().int('Whole numbers only').min(0).max(1000, 'Max 1000')
+export const outreachIdSchema = z.object({
+  id: uuid.nullable().default(null),
+  person: z.string().trim().min(1, 'Add whose LinkedIn profile this is').max(120),
+  profile_url: z.union([z.literal(''), httpsUrl]).default(''),
+  login_email: text(320).default(''),
+  password_location: text(200).default(''),
+  market: z.string().trim().min(1).max(60),
+  niche: z.string().trim().min(1).max(60),
+  saved_search: text(200).default(''),
+  daily_target: z.coerce.number().int('Whole numbers only').min(0).max(1000, 'Max 1000'),
+  notes: text(2000).default(''),
+})
+export const outreachStatusSchema = z.object({ status: z.enum(['active', 'restricted', 'banned', 'retired']) })
+export const outreachLogSchema = z.object({
+  outreach_id: uuid,
+  date: isoDate,
+  sent: count, accepted: count, messages: count, replies: count, positive: count, followups: count, comments: count,
+  notes: text(500).default(''),
+}).refine((v) => v.positive <= v.replies, { path: ['positive'], message: "Positive replies can't be more than replies received" })

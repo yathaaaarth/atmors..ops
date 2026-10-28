@@ -15,6 +15,7 @@ const ICON: Record<string, string> = {
   '/dashboard': 'M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10',
   '/my-work': 'M9 11l3 3 8-8M20 12v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1h11',
   '/tasks': 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
+  '/outreach': 'M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z',
   '/approvals': 'M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3zM9 12l2 2 4-4',
   '/help': 'M12 21a9 9 0 100-18 9 9 0 000 18zM9.1 9a3 3 0 015.8 1c0 2-3 3-3 3M12 17h.01',
   '/reports': 'M4 20V10M10 20V4M16 20v-7M22 20H2',
@@ -82,7 +83,7 @@ export function MobileNav({ role, pendingReviews, account }: { role: Role; pendi
             return (
               <Link key={i.href} href={i.href} aria-current={active ? 'page' : undefined} className={`${tab} ${active ? 'font-semibold text-brand' : 'text-ink-soft'}`}>
                 <span className={pill(active)}><Icon d={ICON[i.href]} /></span>
-                {i.label}
+                {i.short ?? i.label}
                 {i.href === '/approvals' && <Count n={pendingReviews} tone="bg-warn-soft text-warn ring-1 ring-warn-line" label="pending" />}
               </Link>
             )
