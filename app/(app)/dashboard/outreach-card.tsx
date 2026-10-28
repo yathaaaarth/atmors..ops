@@ -34,9 +34,9 @@ export async function OutreachCard({ orgId, today }: { orgId: string; today: str
             <p className="muted mt-1.5">{sentPct}% of daily target</p>
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">IDs logged</p>
-            <p className="my-1.5 text-2xl font-semibold tabular-nums">{d.logged}<span className="text-base font-medium text-ink-soft"> / {d.live.length}</span></p>
-            <Bar value={d.live.length ? (d.logged / d.live.length) * 100 : 0} />
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">IDs sending</p>
+            <p className="my-1.5 text-2xl font-semibold tabular-nums">{d.sending}<span className="text-base font-medium text-ink-soft"> / {d.live.length}</span></p>
+            <Bar value={d.live.length ? (d.sending / d.live.length) * 100 : 0} />
             {remaining > 0
               ? <Link href={`/outreach/log?date=${today}`} className="link mt-1.5 inline-block text-sm">{remaining} still to log →</Link>
               : <p className="muted mt-1.5">Everyone is in</p>}

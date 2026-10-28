@@ -69,6 +69,8 @@ export function dayData(ids: OutreachId[], logs: OutreachLog[], date: string) {
     target: live.reduce((a, i) => a + i.daily_target, 0),
     tot: sumLogs([...by.values()]),
     logged: live.filter((i) => by.has(i.id)).length,
+    // Logged with at least one request sent; a zero log doesn't count as progress.
+    sending: live.filter((i) => (by.get(i.id)?.sent ?? 0) > 0).length,
   }
 }
 

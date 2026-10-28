@@ -54,9 +54,9 @@ export default async function OutreachHome({ searchParams }: { searchParams: Pro
           <p className="muted mt-2">{sentPct}% of daily target</p>
         </section>
         <section className="card">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">IDs logged</h2>
-          <p className="my-3 text-4xl font-semibold tabular-nums">{d.logged}<span className="text-lg font-medium text-ink-soft"> / {d.live.length}</span></p>
-          <Bar value={d.live.length ? (d.logged / d.live.length) * 100 : 0} />
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">IDs sending</h2>
+          <p className="my-3 text-4xl font-semibold tabular-nums">{d.sending}<span className="text-lg font-medium text-ink-soft"> / {d.live.length}</span></p>
+          <Bar value={d.live.length ? (d.sending / d.live.length) * 100 : 0} />
           {allIn
             ? <p className="muted mt-2">Everyone is in</p>
             : <Link href={`/outreach/log?date=${date}`} className="link mt-2 inline-block text-sm">Log {d.live.length - d.logged} remaining →</Link>}
