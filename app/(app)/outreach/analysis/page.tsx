@@ -11,6 +11,7 @@ import {
   type Period, type Score,
 } from '@/lib/outreach/metrics'
 import { EmptyState } from '@/components/ui/states'
+import { IdSheetHost, OpenIdButton } from '../controls'
 
 export const metadata: Metadata = { title: 'Analysis · Outreach tracker' }
 
@@ -156,9 +157,10 @@ export default async function OutreachAnalysisPage({ searchParams }: { searchPar
         <h2 className="h2">ID ranking</h2>
         <span className="hint">by potential score</span>
       </div>
+      <IdSheetHost ids={ids} isAdmin={ctx.role === 'admin'}>
       <div className="card divide-y divide-line p-0">
         {rated.map((x, k) => (
-          <div key={x.i.id} className="grid grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_3rem] items-center gap-2.5 p-3 sm:px-4">
+          <OpenIdButton key={x.i.id} outreachId={x.i.id} className="grid w-full grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_3rem] items-center gap-2.5 p-3 text-left hover:bg-canvas sm:px-4">
             <span className="font-mono text-xs text-ink-soft">{k + 1}</span>
             <div className="min-w-0">
               <p className="truncate font-medium">{x.i.code} · {x.i.person}</p>
@@ -175,11 +177,12 @@ export default async function OutreachAnalysisPage({ searchParams }: { searchPar
               <span className="flex flex-1 items-center justify-center font-mono text-sm font-semibold">{x.s.score}</span>
               <i className={`block h-1 ${x.s.score < 45 ? 'bg-warn' : 'bg-brand'}`} style={{ width: `${x.s.score}%` }} />
             </div>
-          </div>
+          </OpenIdButton>
         ))}
         {!rated.length && <p className="p-6 text-center text-ink-soft">Not enough data yet. IDs get ranked once they have {MIN_SENT[p]}+ requests in the period.</p>}
         {unrated.length > 0 && <p className="p-3 text-xs text-ink-soft sm:px-4">Too little data to rate: {unrated.map((x) => x.i.code).join(', ')}</p>}
       </div>
+      </IdSheetHost>
 
       <div className="mt-6 mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="h2">Breakdown</h2>

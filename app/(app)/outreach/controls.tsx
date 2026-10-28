@@ -2,7 +2,7 @@
 // Outreach tracker interactions: jump to a date, log an ID's numbers for a day,
 // add/edit IDs and change their status. The database re-checks every rule.
 // Tags: OUTREACH UX-CONFIRM
-import { useEffect, useId, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
 import { MARKETS, METRICS, NICHES, NOTE_TAGS, STATUS_META, fmtDay, type IdStatus, type MetricKey, type OutreachId, type OutreachLog, type Totals } from '@/lib/outreach/metrics'
@@ -186,6 +186,45 @@ export function LogBoard({ date, rows, order, logs, previous, names, openId }: {
 
 /** ID list rows + the add/edit sheet. Non-admins see the details read-only. */
 export function IdManager({ ids, isAdmin, showAdd }: { ids: OutreachId[]; isAdmin: boolean; showAdd: boolean }) {
+  return (
+    <IdSheetHost ids={ids} isAdmin={isAdmin}>
+      {showAdd && isAdmin && (
+        <div className="mb-3 flex justify-end">
+          <OpenIdButton outreachId={null} className="btn-primary">+ Add ID</OpenIdButton>
+        </div>
+      )}
+      {ids.length > 0 && (
+        <ul className="card divide-y divide-line p-0">
+          {ids.map((i) => (
+            <li key={i.id}>
+              <OpenIdButton outreachId={i.id} className="flex w-full items-center gap-3 p-3.5 text-left hover:bg-canvas sm:px-4">
+                <span className="w-14 shrink-0 font-mono text-xs text-ink-soft">{i.code}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{i.person}</span>
+                  <span className="block truncate text-xs text-ink-soft">{i.market} · {i.niche} · target {i.daily_target}</span>
+                </span>
+                <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium ${STATUS_META[i.status].tone}`}>
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />{STATUS_META[i.status].label}
+                </span>
+              </OpenIdButton>
+            </li>
+          ))}
+        </ul>
+      )}
+    </IdSheetHost>
+  )
+}
+
+// Opens the ID sheet from anywhere inside an IdSheetHost (null = add a new ID).
+const OpenIdSheet = createContext<(outreachId: string | null) => void>(() => {})
+
+export function OpenIdButton({ outreachId, className, children }: { outreachId: string | null; className?: string; children: React.ReactNode }) {
+  const open = useContext(OpenIdSheet)
+  return <button type="button" className={className} onClick={() => open(outreachId)}>{children}</button>
+}
+
+/** The add/edit/details sheet for an ID, shared by the IDs list and the Analysis ranking. */
+export function IdSheetHost({ ids, isAdmin, children }: { ids: OutreachId[]; isAdmin: boolean; children: React.ReactNode }) {
   const router = useRouter()
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
@@ -194,8 +233,8 @@ export function IdManager({ ids, isAdmin, showAdd }: { ids: OutreachId[]; isAdmi
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState<IdStatus | null>(null)
 
-  function open(i: OutreachId | null) {
-    setCurrent(i)
+  function open(outreachId: string | null) {
+    setCurrent(outreachId ? ids.find((i) => i.id === outreachId) ?? null : null)
     setError(null)
     setConfirm(null)
     ref.current?.showModal()
@@ -235,30 +274,8 @@ export function IdManager({ ids, isAdmin, showAdd }: { ids: OutreachId[]; isAdmi
   )
 
   return (
-    <>
-      {showAdd && isAdmin && (
-        <div className="mb-3 flex justify-end">
-          <button type="button" className="btn-primary" onClick={() => open(null)}>+ Add ID</button>
-        </div>
-      )}
-      {ids.length > 0 && (
-        <ul className="card divide-y divide-line p-0">
-          {ids.map((i) => (
-            <li key={i.id}>
-              <button type="button" onClick={() => open(i)} className="flex w-full items-center gap-3 p-3.5 text-left hover:bg-canvas sm:px-4">
-                <span className="w-14 shrink-0 font-mono text-xs text-ink-soft">{i.code}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{i.person}</span>
-                  <span className="block truncate text-xs text-ink-soft">{i.market} · {i.niche} · target {i.daily_target}</span>
-                </span>
-                <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium ${STATUS_META[i.status].tone}`}>
-                  <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />{STATUS_META[i.status].label}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+    <OpenIdSheet.Provider value={open}>
+      {children}
 
       <dialog ref={ref} aria-labelledby={`${id}-t`} className="sheet">
         <form key={current?.id ?? 'new'} onSubmit={submit} className="space-y-4 p-5">
@@ -337,6 +354,6 @@ export function IdManager({ ids, isAdmin, showAdd }: { ids: OutreachId[]; isAdmi
           </div>
         </form>
       </dialog>
-    </>
+    </OpenIdSheet.Provider>
   )
 }
