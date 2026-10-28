@@ -6,14 +6,14 @@ import type { Task } from '@/lib/types'
 
 type Row = Pick<Task, 'id' | 'title' | 'status' | 'priority' | 'planned_date' | 'due_at' | 'assignee_id'>
 
-export function TaskTable({ tasks, names, timeZone, hint, action }: { tasks: Row[]; names: Map<string, string>; timeZone: string; hint?: (t: Row) => string | null; action?: (t: Row) => React.ReactNode }) {
+export function TaskTable({ tasks, names, timeZone, hint, action, href = (t) => `/tasks/${t.id}` }: { tasks: Row[]; names: Map<string, string>; timeZone: string; hint?: (t: Row) => string | null; action?: (t: Row) => React.ReactNode; href?: (t: Row) => string }) {
   const now = new Date()
   return (
     <>
       <ul className="space-y-2 md:hidden">
         {tasks.map((t) => (
           <li key={t.id} className="card p-3">
-            <Link href={`/tasks/${t.id}`} className="link block text-base">{t.title}</Link>
+            <Link href={href(t)} className="link block text-base">{t.title}</Link>
             <div className="mt-2 flex flex-wrap gap-1.5">
               <StatusBadge status={t.status} />
               <PriorityBadge priority={t.priority} />
@@ -44,7 +44,7 @@ export function TaskTable({ tasks, names, timeZone, hint, action }: { tasks: Row
             {tasks.map((t) => (
               <tr key={t.id}>
                 <td>
-                  <Link href={`/tasks/${t.id}`} className="link">{t.title}</Link>
+                  <Link href={href(t)} className="link">{t.title}</Link>
                   {hint?.(t) && <div className="text-xs font-medium text-brand">→ {hint(t)}</div>}
                 </td>
                 <td>

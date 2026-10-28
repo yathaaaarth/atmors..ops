@@ -22,8 +22,9 @@ import { Linkify } from '@/components/ui/linkify'
 
 export const metadata: Metadata = { title: 'Task' }
 
-export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function TaskPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ view?: string }> }) {
   const { id } = await params
+  const { view } = await searchParams
   if (!uuid.safeParse(id).success) notFound()
   const ctx = await requireContext()
   const supabase = await createClient()
@@ -39,7 +40,10 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   ])
   const names = nameMap(members)
   const tz = ctx.organization.timezone
-  const actor = { userId: ctx.userId, role: ctx.role }
+  // Opened from My Work: everyone gets the team member's view of their own task;
+  // admins and reviewers manage it from Tasks.
+  const myWork = view === 'my-work' && task.assignee_id === ctx.userId
+  const actor = { userId: ctx.userId, role: myWork ? 'member' as const : ctx.role }
   const actions = availableActions(task, actor)
   const who = (uid: string | null | undefined) => (uid ? names.get(uid) ?? 'Former member' : '—')
   const latestFeedback = [...(events ?? [])].reverse().find((e) => e.event_type === 'changes_requested')
@@ -49,9 +53,10 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       <div className="space-y-5">
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {ctx.role !== 'member'
+            {ctx.role !== 'member' && !myWork
               ? <Link href="/tasks" className="link text-sm">← Tasks</Link>
               : <Link href="/my-work" className="link text-sm">← My work</Link>}
+            {myWork && ctx.role !== 'member' && <Link href={`/tasks/${task.id}`} className="link text-sm">Manage in Tasks →</Link>}
             {task.assignee_id === ctx.userId && <Link href={`/help?task=${task.id}`} className="link inline-flex items-center gap-1.5 text-sm"><IconHelp className="size-4" />Ask a teammate for help</Link>}
           </div>
           <h1 className="h1 mt-1 break-words">{task.title}</h1>

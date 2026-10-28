@@ -1,4 +1,6 @@
-// Member's own work grouped by what they need to do next.
+// Member's own work grouped by what they need to do next. Identical for every
+// role: admins see and act on their own work here exactly as a member does, and
+// manage tasks (edit, reassign, review…) from Tasks instead.
 // Tags: FR-005 UX-NEXT-ACTION (PRD §8 My Work)
 import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
@@ -45,7 +47,8 @@ export default async function MyWorkPage() {
       .returns<Task[]>(),
   ])
   const names = nameMap(members)
-  const actor = { userId: ctx.userId, role: ctx.role }
+  const actor = { userId: ctx.userId, role: 'member' as const }
+  const href = (t: { id: string }) => `/tasks/${t.id}?view=my-work`
   const rank = { urgent: 0, high: 1, medium: 2, low: 3 }
 
   return (
@@ -61,7 +64,7 @@ export default async function MyWorkPage() {
             return (
               <section key={g.title} aria-labelledby={`g-${g.title}`}>
                 <h2 id={`g-${g.title}`} className="h2 mb-2">{g.title} <span className="muted">({list.length})</span></h2>
-                <TaskTable tasks={list} names={names} timeZone={ctx.organization.timezone} hint={(t) => nextActionHint(t, actor)} />
+                <TaskTable tasks={list} names={names} timeZone={ctx.organization.timezone} hint={(t) => nextActionHint(t, actor)} href={href} />
               </section>
             )
           })}
@@ -70,7 +73,7 @@ export default async function MyWorkPage() {
       {!!done?.length && (
         <details className="mt-8">
           <summary className="h2 flex min-h-11 cursor-pointer items-center">Done recently <span className="muted ml-1">({done.length}, last 30 days)</span></summary>
-          <div className="mt-2"><TaskTable tasks={done} names={names} timeZone={ctx.organization.timezone} /></div>
+          <div className="mt-2"><TaskTable tasks={done} names={names} timeZone={ctx.organization.timezone} href={href} /></div>
         </details>
       )}
     </>
