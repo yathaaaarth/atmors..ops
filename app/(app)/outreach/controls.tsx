@@ -213,7 +213,7 @@ export function LogBoard({ date, rows, order, logs, previous, names, openId, me,
             {error && <p role="alert" className="field-error text-sm">{error}</p>}
             {canRemove && (
               <button type="button" className="btn-secondary w-full justify-start text-danger" disabled={busy} onClick={remove}>
-                {confirmRemove ? 'Tap again to remove this log' : 'Logged by mistake? Remove this log'}
+                {confirmRemove ? 'Tap again to remove this log' : 'Remove this log'}
               </button>
             )}
             <div className="sheet-actions">
