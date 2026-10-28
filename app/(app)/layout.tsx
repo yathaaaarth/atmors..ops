@@ -9,6 +9,7 @@ import { RealtimeRefresh } from '@/components/layout/realtime-refresh'
 import { NotificationPopups, SignOutButton } from '@/components/layout/notification-popups'
 import { serverEnv } from '@/lib/server-env'
 import { ThemeSync } from '@/components/layout/theme'
+import { EnterToSubmit } from '@/components/layout/enter-to-submit'
 import { OrgSwitcher } from '@/components/layout/org-switcher'
 import { MobileBell, MobileNav } from '@/components/layout/mobile-nav'
 import { LogoMark } from '@/components/ui/icons'
@@ -18,11 +19,14 @@ export const dynamic = 'force-dynamic'
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireContext()
   const supabase = await createClient()
+  // Pending-review badge matches the approval queue: admins count their own work too.
+  const pendingQuery = () => {
+    const q = supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('organization_id', ctx.organization.id).eq('status', 'submitted')
+    return ctx.role === 'admin' ? q : q.neq('assignee_id', ctx.userId)
+  }
   const [unread, pending] = await Promise.all([
     supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('recipient_id', ctx.userId).is('read_at', null),
-    canReview(ctx.role)
-      ? supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('organization_id', ctx.organization.id).eq('status', 'submitted').neq('assignee_id', ctx.userId)
-      : Promise.resolve({ count: 0 }),
+    canReview(ctx.role) ? pendingQuery() : Promise.resolve({ count: 0 }),
   ])
 
   const name = ctx.profile.full_name || ctx.email
@@ -54,6 +58,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <MobileNav role={ctx.role} pendingReviews={pending.count ?? 0} account={{ name, role: ctx.role }} />
       <RealtimeRefresh organizationId={ctx.organization.id} userId={ctx.userId} />
       <ThemeSync />
+      <EnterToSubmit />
       <NotificationPopups userId={ctx.userId} vapidKey={serverEnv().VAPID_PUBLIC_KEY ?? null} />
     </div>
   )
