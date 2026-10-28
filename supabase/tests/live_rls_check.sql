@@ -34,6 +34,8 @@ begin
   select (public.bootstrap_organization('zz-livecheck-other-'||sfx, 'UTC', other_id)).id into other_org;
   insert into public.memberships (organization_id, user_id, role) values
     (org, rev_id, 'reviewer'), (org, mem_id, 'member'), (org, mem2_id, 'member');
+  -- only the team owner manages people; make the check's admin the owner (rolled back)
+  update app.team_owner set email = 'lc-admin-'||sfx||'@livecheck.invalid';
 
   -- act as admin (claims only; RPCs are SECURITY DEFINER)
   perform set_config('request.jwt.claim.sub', admin_id::text, true);
