@@ -1,6 +1,6 @@
 // Founder dashboard: today's metrics (same definitions as reports), pending
-// reviews, overdue items, team workload, quick-create.
-// Tags: FR-009 FR-011 AC-08 AC-09 (PRD §8 Founder dashboard)
+// reviews, overdue items, today's outreach, team workload, quick-create.
+// Tags: FR-009 FR-011 AC-08 AC-09 OUTREACH (PRD §8 Founder dashboard)
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
@@ -12,6 +12,7 @@ import type { ReportMetrics, Task } from '@/lib/types'
 import { MetricsGrid } from '@/components/reports/metrics-grid'
 import { TaskTable } from '@/components/tasks/task-table'
 import { EmptyState, PageHeader } from '@/components/ui/states'
+import { OutreachCard } from './outreach-card'
 
 export const metadata: Metadata = { title: 'Dashboard' }
 
@@ -61,6 +62,8 @@ export default async function DashboardPage() {
           {overdue?.length ? <TaskTable tasks={overdue} names={names} timeZone={tz} /> : <EmptyState title="No overdue work." />}
         </section>
       </div>
+
+      <OutreachCard orgId={ctx.organization.id} today={today} />
 
       <section aria-labelledby="load-h" className="mt-6">
         <h2 id="load-h" className="h2 mb-2">Team workload</h2>
