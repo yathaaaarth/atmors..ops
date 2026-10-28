@@ -100,7 +100,6 @@ export function LogBoard({ date, rows, order, logs, previous, names, openId }: {
             return (
               <li key={i.id}>
                 <button type="button" onClick={() => open(i)} className="flex w-full items-center gap-3 p-3.5 text-left hover:bg-canvas sm:px-4">
-                  <span className="w-14 shrink-0 font-mono text-xs text-ink-soft">{i.code}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{i.person}</span>
                     <span className="block truncate text-xs text-ink-soft">{i.market} · {i.niche} · target {i.daily_target}</span>
@@ -119,7 +118,7 @@ export function LogBoard({ date, rows, order, logs, previous, names, openId }: {
         {current && (
           <form onSubmit={(e) => { e.preventDefault(); save(false) }} className="space-y-3 p-5">
             <div>
-              <p className="font-mono text-xs text-brand">{current.code} · {fmtDay(date)}</p>
+              <p className="text-xs font-medium text-brand">{fmtDay(date)}</p>
               <h2 id={`${id}-t`} className="h2">{current.person}</h2>
               <p className="muted">{current.market} · {current.niche} · target {current.daily_target}</p>
             </div>
@@ -198,7 +197,6 @@ export function IdManager({ ids, isAdmin, showAdd }: { ids: OutreachId[]; isAdmi
           {ids.map((i) => (
             <li key={i.id}>
               <OpenIdButton outreachId={i.id} className="flex w-full items-center gap-3 p-3.5 text-left hover:bg-canvas sm:px-4">
-                <span className="w-14 shrink-0 font-mono text-xs text-ink-soft">{i.code}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{i.person}</span>
                   <span className="block truncate text-xs text-ink-soft">{i.market} · {i.niche} · target {i.daily_target}</span>
@@ -280,7 +278,7 @@ export function IdSheetHost({ ids, isAdmin, children }: { ids: OutreachId[]; isA
       <dialog ref={ref} aria-labelledby={`${id}-t`} className="sheet">
         <form key={current?.id ?? 'new'} onSubmit={submit} className="space-y-4 p-5">
           <div>
-            <p className="font-mono text-xs text-brand">{current ? current.code : 'New ID'}</p>
+            <p className="text-xs font-medium text-brand">{current ? 'LinkedIn ID' : 'New ID'}</p>
             <h2 id={`${id}-t`} className="h2">{current ? current.person : 'Add a LinkedIn ID'}</h2>
             {current && <p className="muted">{STATUS_META[current.status].label} since {fmtDay(current.status_since)}</p>}
           </div>
@@ -302,7 +300,7 @@ export function IdSheetHost({ ids, isAdmin, children }: { ids: OutreachId[]; isA
             </div>
             <div>
               <label htmlFor={`${id}-pw`} className="label">Password kept in</label>
-              <input id={`${id}-pw`} name="password_location" maxLength={200} defaultValue={v.password_location} placeholder="Bitwarden – ATM-xx" className="input" disabled={dis} />
+              <input id={`${id}-pw`} name="password_location" maxLength={200} defaultValue={v.password_location} placeholder="e.g. Bitwarden" className="input" disabled={dis} />
             </div>
           </div>
           {isAdmin && <p className="hint -mt-2">Never type the password here. Note which password manager has it.</p>}

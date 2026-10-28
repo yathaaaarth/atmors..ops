@@ -76,7 +76,7 @@ export default async function OutreachAnalysisPage({ searchParams }: { searchPar
   const insight = (label: string, x: (typeof rated)[number] | undefined, detail: React.ReactNode) => (
     <div className="flex items-start gap-3 p-3.5 sm:px-4">
       <span className="w-28 shrink-0 pt-0.5 text-xs font-semibold uppercase tracking-wide text-ink-soft">{label}</span>
-      {x ? <div className="min-w-0"><p className="truncate font-medium">{x.i.code} · {x.i.person}</p><p className="text-xs text-ink-soft">{detail}</p></div>
+      {x ? <div className="min-w-0"><p className="truncate font-medium">{x.i.person}</p><p className="text-xs text-ink-soft">{detail}</p></div>
         : <div><p className="text-ink-soft">—</p><p className="text-xs text-ink-soft">Not enough data yet</p></div>}
     </div>
   )
@@ -163,7 +163,7 @@ export default async function OutreachAnalysisPage({ searchParams }: { searchPar
           <OpenIdButton key={x.i.id} outreachId={x.i.id} className="grid w-full grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_3rem] items-center gap-2.5 p-3 text-left hover:bg-canvas sm:px-4">
             <span className="font-mono text-xs text-ink-soft">{k + 1}</span>
             <div className="min-w-0">
-              <p className="truncate font-medium">{x.i.code} · {x.i.person}</p>
+              <p className="truncate font-medium">{x.i.person}</p>
               <p className="mt-1 flex min-w-0 items-center gap-1.5">
                 <span className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${TAG_TONE[x.s.tag[1]]}`}>{x.s.tag[0]}</span>
                 <span className="truncate text-xs text-ink-soft">{x.c!.sent} sent · {x.c!.positive} positive</span>
@@ -180,7 +180,7 @@ export default async function OutreachAnalysisPage({ searchParams }: { searchPar
           </OpenIdButton>
         ))}
         {!rated.length && <p className="p-6 text-center text-ink-soft">Not enough data yet. IDs get ranked once they have {MIN_SENT[p]}+ requests in the period.</p>}
-        {unrated.length > 0 && <p className="p-3 text-xs text-ink-soft sm:px-4">Too little data to rate: {unrated.map((x) => x.i.code).join(', ')}</p>}
+        {unrated.length > 0 && <p className="p-3 text-xs text-ink-soft sm:px-4">Too little data to rate: {unrated.map((x) => x.i.person).join(', ')}</p>}
       </div>
       </IdSheetHost>
 

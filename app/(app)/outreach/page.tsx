@@ -87,7 +87,7 @@ export default async function OutreachHome({ searchParams }: { searchParams: Pro
           <ul className="space-y-1.5">
             {alerts.map((a, k) => (
               <li key={k} className={`rounded-lg border-l-4 bg-surface px-3 py-2.5 text-sm ${a.tone === 'danger' ? 'border-danger' : 'border-warn'}`}>
-                <b>{a.code} · {a.person}</b> {a.text}
+                <b>{a.person}</b> {a.text}
               </li>
             ))}
           </ul>
@@ -110,7 +110,7 @@ export default async function OutreachHome({ searchParams }: { searchParams: Pro
                 <tr key={i.id}>
                   <td className="min-w-40">
                     <Link href={logHref(i.id)} className="link">{i.person}</Link>
-                    <span className="block text-xs text-ink-soft"><span className="font-mono">{i.code}</span>{l ? (l.notes ? ` · ${l.notes}` : '') : <span className="text-warn"> · not logged</span>}</span>
+                    {l ? l.notes && <span className="block text-xs text-ink-soft">{l.notes}</span> : <span className="block text-xs text-warn">not logged</span>}
                   </td>
                   {l ? (
                     <>
