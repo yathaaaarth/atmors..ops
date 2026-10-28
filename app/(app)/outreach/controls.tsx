@@ -324,6 +324,7 @@ export function IdManager({ ids, isAdmin, showAdd }: { ids: OutreachId[]; isAdmi
               {current.status === 'active' ? (
                 <>
                   {statusButton('restricted', 'LinkedIn restricted it: pause this ID', 'text-warn')}
+                  {statusButton('logged_out', 'ID not logged in: pause until someone logs back in', 'text-warn')}
                   {statusButton('banned', 'Banned: mark it and replace', 'text-danger')}
                   {statusButton('retired', 'Person left: retire it', 'text-ink-soft')}
                 </>

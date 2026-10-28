@@ -216,7 +216,7 @@ export const outreachIdSchema = z.object({
   daily_target: z.coerce.number().int('Whole numbers only').min(0).max(1000, 'Max 1000'),
   notes: text(2000).default(''),
 })
-export const outreachStatusSchema = z.object({ status: z.enum(['active', 'restricted', 'banned', 'retired']) })
+export const outreachStatusSchema = z.object({ status: z.enum(['active', 'restricted', 'logged_out', 'banned', 'retired']) })
 export const outreachLogSchema = z.object({
   outreach_id: uuid,
   date: isoDate,

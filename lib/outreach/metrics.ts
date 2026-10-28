@@ -18,11 +18,12 @@ export type Totals = Record<MetricKey, number>
 export const MARKETS = ['US East', 'US West & Central', 'Canada', 'UK', 'Europe', 'Australia & NZ', 'Other']
 export const NICHES = ['AI', 'Fintech', 'Consultants', 'Mixed', 'Other']
 export const NOTE_TAGS = ['LinkedIn warning', 'Weekly limit hit', 'Low acceptance']
-export const ID_STATUSES = ['active', 'restricted', 'banned', 'retired'] as const
+export const ID_STATUSES = ['active', 'restricted', 'logged_out', 'banned', 'retired'] as const
 export type IdStatus = (typeof ID_STATUSES)[number]
 export const STATUS_META: Record<IdStatus, { label: string; tone: string }> = {
   active: { label: 'Active', tone: 'tone-success' },
   restricted: { label: 'Restricted', tone: 'tone-warn' },
+  logged_out: { label: 'Not logged in', tone: 'tone-warn' },
   banned: { label: 'Banned', tone: 'tone-danger' },
   retired: { label: 'Retired', tone: 'tone-neutral' },
 }
@@ -89,6 +90,9 @@ export function buildAlerts(ids: OutreachId[], logs: OutreachLog[], date: string
   }
   for (const i of ids.filter((x) => x.status === 'restricted')) {
     out.push({ tone: 'warn', code: i.code, person: i.person, text: `paused since ${i.status_since}` })
+  }
+  for (const i of ids.filter((x) => x.status === 'logged_out')) {
+    out.push({ tone: 'warn', code: i.code, person: i.person, text: `not logged in since ${i.status_since}. Log back in, then reactivate it.` })
   }
   return out
 }

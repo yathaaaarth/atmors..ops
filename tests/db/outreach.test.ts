@@ -42,6 +42,9 @@ describe('outreach IDs', () => {
     await expectCode(db.as(s.member, `select public.set_outreach_status($1, 'banned')`, [a.id]), 'OT403')
     const [r] = await db.as<OutreachId>(s.admin, `select * from public.set_outreach_status($1, 'restricted')`, [a.id])
     expect(r.status).toBe('restricted')
+    const [out] = await db.as<OutreachId>(s.admin, `select * from public.set_outreach_status($1, 'logged_out')`, [a.id])
+    expect(out.status).toBe('logged_out')
+    await expectCode(db.as(s.admin, `select public.set_outreach_status($1, 'deleted')`, [a.id]), 'OT422')
   })
 
   it('admins edit an ID in place', async () => {

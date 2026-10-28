@@ -31,11 +31,13 @@ describe('outreach metrics', () => {
   })
 
   it('flags quiet IDs, LinkedIn warnings and paused IDs', () => {
-    const ids = [id(1), id(2), id(3, { status: 'restricted' })]
+    const ids = [id(1), id(2), id(3, { status: 'restricted' }), id(4, { status: 'logged_out' })]
     const logs = [log('id2', '2026-10-28', { notes: 'LinkedIn warning' })]
     const last = new Map([['id1', '2026-10-23']]) // Fri; Mon + Tue missed by Wed 28th
     const alerts = buildAlerts(ids, logs, '2026-10-28', last)
-    expect(alerts.map((a) => [a.code, a.tone])).toEqual([['ATM-01', 'danger'], ['ATM-02', 'warn'], ['ATM-03', 'warn']])
+    expect(alerts.map((a) => [a.code, a.tone])).toEqual([['ATM-01', 'danger'], ['ATM-02', 'warn'], ['ATM-03', 'warn'], ['ATM-04', 'warn']])
+    expect(alerts[3]?.text).toMatch(/not logged in/)
+    expect(dayData(ids, logs, '2026-10-28').live).toHaveLength(2) // paused IDs drop out of the target
   })
 
   it('works out periods and steps between them', () => {

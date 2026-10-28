@@ -9,7 +9,7 @@ import { IdManager } from '../controls'
 
 export const metadata: Metadata = { title: 'IDs · Outreach tracker' }
 
-const GROUPS = { live: 'Live', restricted: 'Restricted', gone: 'Banned & retired', all: 'All' } as const
+const GROUPS = { live: 'Live', restricted: 'Restricted', logged_out: 'Not logged in', gone: 'Banned & retired', all: 'All' } as const
 type Group = keyof typeof GROUPS
 
 export default async function OutreachIdsPage({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
@@ -21,6 +21,7 @@ export default async function OutreachIdsPage({ searchParams }: { searchParams: 
   const groups: Record<Group, typeof ids> = {
     live: ids.filter((i) => i.status === 'active'),
     restricted: ids.filter((i) => i.status === 'restricted'),
+    logged_out: ids.filter((i) => i.status === 'logged_out'),
     gone: ids.filter((i) => i.status === 'banned' || i.status === 'retired'),
     all: ids,
   }
