@@ -59,7 +59,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <RealtimeRefresh organizationId={ctx.organization.id} userId={ctx.userId} />
       <ThemeSync />
       <EnterToSubmit />
-      <NotificationPopups userId={ctx.userId} vapidKey={serverEnv().VAPID_PUBLIC_KEY ?? null} />
+      <NotificationPopups vapidKey={serverEnv().VAPID_PUBLIC_KEY ?? null} />
     </div>
   )
 }

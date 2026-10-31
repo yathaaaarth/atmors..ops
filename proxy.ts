@@ -6,7 +6,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 
-const PUBLIC_PATHS = ['/login', '/auth/callback', '/auth/confirm', '/auth/finish','/api/cron/', '/api/auth/link', '/api/notifications/deliver']
+const PUBLIC_PATHS = ['/login', '/auth/callback', '/auth/confirm', '/auth/finish','/api/cron/', '/api/auth/link', '/api/notifications/deliver', '/api/push/shown']
 
 function buildCsp(nonce: string) {
   const isDev = process.env.NODE_ENV === 'development'

@@ -11,8 +11,9 @@ self.addEventListener('push', (event) => {
   try { data = event.data ? event.data.json() : {} } catch { data = {} }
   const title = typeof data.title === 'string' && data.title ? data.title : 'Atmors Ops'
   const tag = typeof data.tag === 'string' ? data.tag : undefined
+  const receipt = typeof data.receipt === 'string' ? data.receipt : undefined
   event.waitUntil(
-    showAndAck(title, tag, {
+    showAndAck(title, tag, receipt, {
       body: typeof data.body === 'string' ? data.body : '',
       // Same tag as the in-app/system pop-up for this notification → shown once.
       tag,
@@ -25,17 +26,28 @@ self.addEventListener('push', (event) => {
 })
 
 // Tell the server this device displayed the alert, so no email fallback is sent.
-// Best effort: if it fails (e.g. signed out), the fallback email simply goes out.
-async function showAndAck(title, tag, options) {
+// The signed receipt works without the sign-in cookie (which may have expired
+// on a phone that hasn't opened the app in a while). Best effort: if it fails,
+// the fallback email simply goes out.
+async function showAndAck(title, tag, receipt, options) {
   await self.registration.showNotification(title, options)
   if (!tag || !/^[0-9a-f-]{36}$/i.test(tag)) return
   try {
-    await fetch('/api/push/ack', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids: [tag] }),
-    })
+    if (receipt) {
+      await fetch('/api/push/shown', {
+        method: 'POST',
+        credentials: 'omit',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: tag, receipt }),
+      })
+    } else {
+      await fetch('/api/push/ack', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: [tag] }),
+      })
+    }
   } catch {
     // offline — fine
   }

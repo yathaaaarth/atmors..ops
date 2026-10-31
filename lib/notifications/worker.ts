@@ -45,53 +45,93 @@ export function configuredChannels(env: Env) {
   return channels
 }
 
+// Send everything that is due, in parallel batches, until the queue is empty
+// (or time runs out — the scheduler picks up the rest within a minute).
+const BATCH = 25
+const CONCURRENCY = 8
+const MAX_RUN_MS = 25_000
+
 export async function deliverPending(admin: Admin = createAdminClient()) {
   const env = serverEnv()
   const channels = configuredChannels(env)
   if (channels.length === 0) return { delivered: 0, failed: 0, skipped: 'no provider configured' }
   if (channels.includes('push')) webpush.setVapidDetails(env.VAPID_SUBJECT!, env.VAPID_PUBLIC_KEY!, env.VAPID_PRIVATE_KEY!)
 
-  const claimed = await admin.rpc('claim_notification_deliveries', { p_limit: 25, p_channels: channels })
-  if (claimed.error) throw new Error(`claim_notification_deliveries failed: ${claimed.error.code}`)
-
+  const started = Date.now()
   let delivered = 0
   let failed = 0
-  for (const d of (claimed.data ?? []) as Claimed[]) {
-    let error: string | null
-    try {
-      error = d.channel === 'push' ? await sendPush(admin, d) : await sendEmail(env, d)
-    } catch (e) {
-      error = (e as Error).name === 'TimeoutError' ? 'timeout' : 'network error'
-    }
-    await admin.rpc('complete_notification_delivery', { p_delivery_id: d.delivery_id, p_ok: error === null, p_error: error })
-    if (error === null) delivered++
-    else failed++
+  while (Date.now() - started < MAX_RUN_MS) {
+    const claimed = await admin.rpc('claim_notification_deliveries', { p_limit: BATCH, p_channels: channels })
+    if (claimed.error) throw new Error(`claim_notification_deliveries failed: ${claimed.error.code}`)
+    const batch = (claimed.data ?? []) as Claimed[]
+    if (batch.length === 0) break
+
+    const results = await mapLimit(batch, CONCURRENCY, async (d) => {
+      let error: string | null
+      try {
+        error = d.channel === 'push' ? await sendPush(admin, env, d) : await sendEmail(env, d)
+      } catch (e) {
+        error = (e as Error).name === 'TimeoutError' ? 'timeout' : 'network error'
+      }
+      await admin.rpc('complete_notification_delivery', { p_delivery_id: d.delivery_id, p_ok: error === null, p_error: error })
+      return error === null
+    })
+    for (const ok of results) ok ? delivered++ : failed++
+    if (batch.length < BATCH) break
   }
   return { delivered, failed }
 }
 
-/** Push to every device of the recipient. Returns null on success, else an error string. */
-async function sendPush(admin: Admin, d: Claimed): Promise<string | null> {
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length)
+  let next = 0
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const i = next++
+      out[i] = await fn(items[i]!)
+    }
+  })
+  await Promise.all(workers)
+  return out
+}
+
+/** Per-alert token the service worker sends back when it shows the alert. */
+export function receiptToken(env: Env, notificationId: string) {
+  return createHmac('sha256', `push-receipt:${env.VAPID_PRIVATE_KEY ?? ''}`).update(notificationId).digest('base64url')
+}
+
+/** Push to every device of the recipient (in parallel). Returns null on success, else an error string. */
+async function sendPush(admin: Admin, env: Env, d: Claimed): Promise<string | null> {
   const targets = await admin.rpc('push_targets', { p_user: d.recipient_id })
   if (targets.error) return `push_targets ${targets.error.code}`
   const view = describeNotification({ type: d.notification_type, task_id: d.task_id, payload: d.payload })
   // Encrypted end-to-end to the device (RFC 8291); the push service can't read it.
-  const body = JSON.stringify({ title: view.highlight ? `📅 ${view.title}` : view.title, body: view.detail ?? '', url: view.href, tag: d.notification_id, sticky: view.highlight })
-  let sent = 0
-  let lastError: string | null = null
-  for (const t of (targets.data ?? []) as { endpoint: string; p256dh: string; auth: string }[]) {
+  const body = JSON.stringify({
+    title: view.highlight ? `📅 ${view.title}` : view.title,
+    body: view.detail ?? '',
+    url: view.href,
+    tag: d.notification_id,
+    sticky: view.highlight,
+    receipt: receiptToken(env, d.notification_id),
+  })
+  const results = await Promise.all(((targets.data ?? []) as { endpoint: string; p256dh: string; auth: string }[]).map(async (t) => {
     try {
+      // Urgency high: phones in battery-saving mode get it right away instead of in a later batch.
       await webpush.sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } }, body, { TTL: 24 * 3600, urgency: 'high', timeout: 10_000 })
-      sent++
+      return 'sent' as const
     } catch (e) {
       const status = (e as { statusCode?: number }).statusCode
       // 404/410: the browser unsubscribed or the app was removed — forget the device.
-      if (status === 404 || status === 410) await admin.rpc('remove_push_endpoint', { p_endpoint: t.endpoint })
-      else lastError = status ? `push HTTP ${status}` : 'push network error'
+      if (status === 404 || status === 410) {
+        await admin.rpc('remove_push_endpoint', { p_endpoint: t.endpoint })
+        return 'gone' as const
+      }
+      return status ? `push HTTP ${status}` : 'push network error'
     }
-  }
+  }))
   // Delivered if any device got it, or if there was nothing left to retry.
-  return sent > 0 || lastError === null ? null : lastError
+  const errors = results.filter((r) => r !== 'sent' && r !== 'gone')
+  return results.includes('sent') || errors.length === 0 ? null : errors[0]!
 }
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)

@@ -11,7 +11,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { getBrowserClient } from '@/lib/supabase/browser'
+import { NOTIFICATION_EVENT, type NotificationRow } from './realtime-refresh'
 import { api } from '@/lib/client/api'
 import { describeNotification } from '@/lib/notifications/format'
 import { forgetPush, pushSupported, syncPush } from '@/lib/client/push'
@@ -19,10 +19,11 @@ import { isIOS, isInstalled } from './install-app'
 import { IconBell, IconCalendar, IconCheck, IconClose } from '@/components/ui/icons'
 import { Swipeable } from '@/components/ui/swipe'
 
-type Row = { id: string; type: string; task_id: string | null; payload: Record<string, unknown>; created_at: string }
+type Row = NotificationRow
 type Toast = { id: string; title: string; detail: string | null; href: string; highlight?: boolean }
 
 const DISMISS_KEY = 'ot:desktop-prompt-dismissed'
+const PROMPT_SNOOZE_MS = 3 * 24 * 3600 * 1000
 const MAX_TOASTS = 4
 const TOAST_MS = 9000
 
@@ -48,7 +49,7 @@ async function showDesktop(t: Toast) {
   }
 }
 
-export function NotificationPopups({ userId, vapidKey }: { userId: string; vapidKey: string | null }) {
+export function NotificationPopups({ vapidKey }: { vapidKey: string | null }) {
   const router = useRouter()
   const [toasts, setToasts] = useState<Toast[]>([])
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('unsupported')
@@ -60,39 +61,38 @@ export function NotificationPopups({ userId, vapidKey }: { userId: string; vapid
   useEffect(() => {
     if (!desktopSupported()) return
     setPermission(Notification.permission)
-    try { setPromptHidden(localStorage.getItem(DISMISS_KEY) === '1') } catch { setPromptHidden(false) }
+    // "Not now" hides the prompt for a few days, not forever: without it this
+    // person only gets alerts while the app is open.
+    try { setPromptHidden(Date.now() - Number(localStorage.getItem(DISMISS_KEY) ?? 0) < PROMPT_SNOOZE_MS) } catch { setPromptHidden(false) }
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {})
     // Keep this device registered for push (new sign-in, rotated keys, pruned device).
     void syncPush(vapidKey)
   }, [vapidKey])
 
+  // New notifications arrive through the app's one realtime channel
+  // (RealtimeRefresh), including ones fetched after a dropped connection.
   useEffect(() => {
-    const supabase = getBrowserClient()
-    const channel = supabase
-      .channel(`popups-${userId}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${userId}` }, (msg: { new: unknown }) => {
-        const row = msg.new as Row
-        if (!row?.id || seen.current.has(row.id)) return
-        seen.current.add(row.id)
-        const t = toToast(row)
-        setToasts((ts) => [t, ...ts].slice(0, MAX_TOASTS))
-        if (!t.highlight) setTimeout(() => dismiss(t.id), TOAST_MS) // meetings stay until dismissed
-        // Seen here if the app is on screen, or a system pop-up can show it (no email fallback then).
-        if (document.visibilityState === 'visible' || (desktopSupported() && Notification.permission === 'granted')) {
-          void api('/api/push/ack', 'POST', { ids: [row.id] })
-        }
-        if (document.visibilityState === 'hidden') void showDesktop(t)
-        router.refresh() // unread badge + lists
-      })
-      .subscribe()
-    return () => { void supabase.removeChannel(channel) }
-  }, [userId, router, dismiss])
+    const onNotification = (e: Event) => {
+      const row = (e as CustomEvent<Row>).detail
+      if (!row?.id || seen.current.has(row.id)) return
+      seen.current.add(row.id)
+      const t = toToast(row)
+      setToasts((ts) => [t, ...ts.filter((x) => x.id !== t.id)].slice(0, MAX_TOASTS))
+      if (!t.highlight) setTimeout(() => dismiss(t.id), TOAST_MS) // meetings stay until dismissed
+      // Seen here if the app is on screen, or a system pop-up can show it (no email fallback then).
+      if (document.visibilityState === 'visible' || (desktopSupported() && Notification.permission === 'granted')) {
+        void api('/api/push/ack', 'POST', { ids: [row.id] })
+      }
+      if (document.visibilityState === 'hidden') void showDesktop(t)
+    }
+    window.addEventListener(NOTIFICATION_EVENT, onNotification)
+    return () => window.removeEventListener(NOTIFICATION_EVENT, onNotification)
+  }, [dismiss])
 
   async function open(t: Toast) {
     dismiss(t.id)
     await api(`/api/notifications/${t.id}/read`)
-    router.push(t.href)
-    router.refresh()
+    router.push(t.href) // loads the page fresh (and the unread badge with it)
   }
 
   async function enableDesktop() {
@@ -107,7 +107,7 @@ export function NotificationPopups({ userId, vapidKey }: { userId: string; vapid
 
   function hidePrompt() {
     setPromptHidden(true)
-    try { localStorage.setItem(DISMISS_KEY, '1') } catch {}
+    try { localStorage.setItem(DISMISS_KEY, String(Date.now())) } catch {}
   }
 
   return (
