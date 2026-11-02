@@ -16,11 +16,13 @@ import { useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { getBrowserClient } from '@/lib/supabase/browser'
+import { lastOwnChange } from '@/lib/client/api'
 
 export type NotificationRow = { id: string; type: string; task_id: string | null; payload: Record<string, unknown>; created_at: string; read_at?: string | null }
 export const NOTIFICATION_EVENT = 'ops:notification'
 
 const MIN_GAP_MS = 2000 // a catch-up refresh right after another one is wasted work
+const ECHO_MS = 1500 // events right after this tab's own change are its echo; the action already refreshed
 
 export function RealtimeRefresh({ organizationId, userId }: { organizationId: string; userId: string }) {
   const router = useRouter()
@@ -41,6 +43,7 @@ export function RealtimeRefresh({ organizationId, userId }: { organizationId: st
     const at = (n: NotificationRow) => Date.parse(n.created_at) || 0
 
     const refresh = (force = true) => {
+      if (force && Date.now() - lastOwnChange() < ECHO_MS) return
       if (document.visibilityState !== 'visible') { stale = true; return }
       if (!force && Date.now() - lastRefresh < MIN_GAP_MS) return
       if (timer.current) clearTimeout(timer.current)

@@ -18,6 +18,11 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // No remote image optimization surface (see GHSA-2464-fhr4-w9xw class of issues).
   images: { unoptimized: true },
+  // Revisiting a page (tabs, back button) within 30s shows it instantly from
+  // the browser instead of waiting on the server. Live updates (RealtimeRefresh)
+  // and every action call router.refresh(), which drops these copies, so what
+  // you see never lags a real change.
+  experimental: { staleTimes: { dynamic: 30 } },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },

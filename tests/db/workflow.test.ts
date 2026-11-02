@@ -1016,3 +1016,71 @@ describe('closing a day archives all its tasks and locks the day', () => {
     expect(added.id).toBeTruthy()
   })
 })
+
+describe('review reminders and re-push', () => {
+  // A zone where it's midday right now, so quiet hours don't get in the way.
+  const middayZone = () => { const off = 12 - new Date().getUTCHours(); return off === 0 ? 'UTC' : `Etc/GMT${off > 0 ? '-' : '+'}${Math.abs(off)}` }
+  const nightZone = () => { const off = 3 - new Date().getUTCHours(); const o = off < -11 ? off + 24 : off; return o === 0 ? 'UTC' : `Etc/GMT${o > 0 ? '-' : '+'}${Math.abs(o)}` }
+  const setZone = (tz: string) => db.sql(`update public.organizations set timezone = $2 where id = $1`, [s.orgId, tz])
+  const waiting = (taskId: string) => db.sql<{ recipient_id: string }>(
+    `select recipient_id from public.notifications where task_id = $1 and type = 'review_waiting'`, [taskId])
+  const submitted = async (hoursAgo: number) => {
+    const t = await newTask(s.member.id)
+    await call(s.member, 'submit_task', '$1', [t.id])
+    await db.sql(`update public.tasks set submitted_at = now() - make_interval(mins => $2::int) where id = $1`, [t.id, Math.round(hoursAgo * 60)])
+    return t
+  }
+
+  it('reminds admins and reviewers after 1 hour, again after 4, never the submitter', async () => {
+    await setZone(middayZone())
+    const fresh = await submitted(0)
+    const t = await submitted(1.5)
+    await db.as('service_role', `select public.enqueue_review_reminders()`)
+    expect(await waiting(fresh.id)).toHaveLength(0)
+    expect((await waiting(t.id)).map((r) => r.recipient_id).sort()).toEqual([s.admin.id, s.reviewer.id].sort())
+    await db.as('service_role', `select public.enqueue_review_reminders()`)
+    expect(await waiting(t.id)).toHaveLength(2) // once per stage
+    await db.sql(`update public.tasks set submitted_at = now() - interval '5 hours' where id = $1`, [t.id])
+    await db.as('service_role', `select public.enqueue_review_reminders()`)
+    expect(await waiting(t.id)).toHaveLength(4)
+    await setZone('Asia/Kolkata')
+  })
+
+  it('stays quiet at night and once the work is reviewed', async () => {
+    await setZone(nightZone())
+    const t = await submitted(2)
+    await db.as('service_role', `select public.enqueue_review_reminders()`)
+    expect(await waiting(t.id)).toHaveLength(0)
+    await setZone(middayZone())
+    await call(s.admin, 'approve_task', '$1', [t.id])
+    await db.as('service_role', `select public.enqueue_review_reminders()`)
+    expect(await waiting(t.id)).toHaveLength(0)
+    await setZone('Asia/Kolkata')
+  })
+
+  it('pushes an unseen alert once more after 2 minutes, but not a seen one', async () => {
+    const make = async () => {
+      const t = await newTask(s.member2.id)
+      const [n] = await db.sql<{ id: string }>(`select id from public.notifications where task_id = $1 and recipient_id = $2`, [t.id, s.member2.id])
+      await db.sql(`delete from public.notification_deliveries where notification_id = $1`, [n.id])
+      await db.sql(`insert into public.notification_deliveries (notification_id, channel, status, attempt_count, delivered_at) values ($1, 'push', 'delivered', 1, now())`, [n.id])
+      await db.sql(`update public.notifications set created_at = now() - interval '3 minutes' where id = $1`, [n.id])
+      return n.id
+    }
+    const push = (id: string) => db.sql<{ status: string }>(`select status from public.notification_deliveries where notification_id = $1 and channel = 'push'`, [id]).then((r) => r[0]!.status)
+    const unseen = await make()
+    const seen = await make()
+    await db.as(s.member2, `select public.mark_notifications_shown($1)`, [[seen]])
+    await db.as('service_role', `select public.enqueue_unseen_fallbacks()`)
+    expect(await push(unseen)).toBe('pending')
+    expect(await push(seen)).toBe('delivered')
+    // Sent again (attempt 2) and still unseen: no third push.
+    await db.sql(`update public.notification_deliveries set status = 'delivered', attempt_count = 2 where notification_id = $1`, [unseen])
+    await db.as('service_role', `select public.enqueue_unseen_fallbacks()`)
+    expect(await push(unseen)).toBe('delivered')
+  })
+
+  it('users cannot run the review reminder job', async () => {
+    await expectCode(db.as(s.admin, `select public.enqueue_review_reminders()`), '42501')
+  })
+})

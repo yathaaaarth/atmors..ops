@@ -50,6 +50,7 @@ export function configuredChannels(env: Env) {
 const BATCH = 25
 const CONCURRENCY = 8
 const MAX_RUN_MS = 25_000
+const PUSH_TRIES = 3
 
 export async function deliverPending(admin: Admin = createAdminClient()) {
   const env = serverEnv()
@@ -114,20 +115,36 @@ async function sendPush(admin: Admin, env: Env, d: Claimed): Promise<string | nu
     sticky: view.highlight,
     receipt: receiptToken(env, d.notification_id),
   })
+  const options = {
+    TTL: 24 * 3600,
+    // Urgency high: phones in battery-saving mode get it right away instead of in a later batch.
+    urgency: 'high' as const,
+    // Same topic for every send of this alert: a re-push replaces a copy the
+    // push service is still holding for a sleeping phone, so it shows once.
+    topic: d.notification_id.replace(/-/g, ''),
+    timeout: 10_000,
+  }
   const results = await Promise.all(((targets.data ?? []) as { endpoint: string; p256dh: string; auth: string }[]).map(async (t) => {
-    try {
-      // Urgency high: phones in battery-saving mode get it right away instead of in a later batch.
-      await webpush.sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } }, body, { TTL: 24 * 3600, urgency: 'high', timeout: 10_000 })
-      return 'sent' as const
-    } catch (e) {
-      const status = (e as { statusCode?: number }).statusCode
-      // 404/410: the browser unsubscribed or the app was removed — forget the device.
-      if (status === 404 || status === 410) {
-        await admin.rpc('remove_push_endpoint', { p_endpoint: t.endpoint })
-        return 'gone' as const
+    let last = 'push network error'
+    // A hiccup at the push service (timeout, 429, 5xx) is retried right away
+    // for this device only, so one flaky device can't lose the alert.
+    for (let attempt = 0; attempt < PUSH_TRIES; attempt++) {
+      if (attempt) await new Promise((r) => setTimeout(r, 700 * attempt))
+      try {
+        await webpush.sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } }, body, options)
+        return 'sent' as const
+      } catch (e) {
+        const status = (e as { statusCode?: number }).statusCode
+        // 404/410: the browser unsubscribed or the app was removed — forget the device.
+        if (status === 404 || status === 410) {
+          await admin.rpc('remove_push_endpoint', { p_endpoint: t.endpoint })
+          return 'gone' as const
+        }
+        last = status ? `push HTTP ${status}` : 'push network error'
+        if (status && status < 500 && status !== 429) break // a request problem; retrying won't help
       }
-      return status ? `push HTTP ${status}` : 'push network error'
     }
+    return last
   }))
   // Delivered if any device got it, or if there was nothing left to retry.
   const errors = results.filter((r) => r !== 'sent' && r !== 'gone')

@@ -47,7 +47,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
     <>
       <PageHeader title="Help" description="Stuck? Ask any teammate. They get an alert and can reply here." />
       {/* Live updates are primary; this re-checks every 5s while a thread is open, 20s otherwise. */}
-      <AutoRefresh seconds={20} fastSeconds={5} fastWhen="details[data-thread][open]" />
+      <AutoRefresh seconds={60} fastSeconds={15} fastWhen="details[data-thread][open]" />
       <OpenFromHash />
       <PhoneCollapsible className="card mb-6" defaultOpen={!!task} summary={<span className="flex items-center gap-2 text-base"><IconPencil className="size-4 text-ink-soft" />Ask a teammate</span>}>
         <h2 className="h2 mb-3 hidden md:block">Ask a teammate</h2>
