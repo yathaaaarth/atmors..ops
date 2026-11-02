@@ -76,6 +76,18 @@ describe('execution → review loop (AC-04, AC-05, AC-06)', () => {
     expect(notified.map((n) => n.recipient_id).sort()).toEqual([s.admin.id, s.reviewer.id].sort())
   })
 
+  it('an admin submitting their own work is alerted too; a reviewer is not', async () => {
+    const recipients = async (assignee: typeof s.admin) => {
+      const t = await newTask(assignee.id)
+      await call(assignee, 'submit_task', '$1', [t.id])
+      const rows = await db.sql<{ recipient_id: string }>(
+        `select recipient_id from public.notifications where task_id = $1 and type = 'task_submitted'`, [t.id])
+      return rows.map((n) => n.recipient_id).sort()
+    }
+    expect(await recipients(s.admin)).toEqual([s.admin.id, s.reviewer.id].sort())
+    expect(await recipients(s.reviewer)).toEqual([s.admin.id])
+  })
+
   it('request changes requires feedback; member sees it and can resubmit', async () => {
     const t = await newTask(s.member.id)
     await call(s.member, 'submit_task', '$1', [t.id])
