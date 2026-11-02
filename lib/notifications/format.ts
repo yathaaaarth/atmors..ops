@@ -15,6 +15,8 @@ export function describeNotification(n: { type: string; task_id: string | null; 
   const help = n.payload.help_id
   const meeting = n.payload.meeting_id
   const href = n.type === 'security_alert' || n.type === 'sign_in_refused' ? '/settings#security'
+    : n.type === 'lead_drafts_waiting' ? '/leads/approvals'
+    : n.type === 'lead_reply_hot' ? '/leads/conversations'
     : n.task_id
     ? `/tasks/${n.task_id}`
     : typeof help === 'string' && /^[0-9a-f-]{36}$/i.test(help) ? `/help#h-${help}`

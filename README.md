@@ -19,7 +19,8 @@ approval workflows and end-of-day reporting. Built from **PRD v1.0** (`../DOC-20
 | CSP nonce + session refresh | `proxy.ts`, `next.config.ts` |
 | Notification outbox worker + reminders | `lib/notifications/worker.ts`, `app/api/cron/notifications` |
 | Tests | `tests/unit`, `tests/db` (real Postgres via PGlite), `tests/e2e` (Playwright) |
-| Docs | `docs/SECURITY.md`, `docs/OPERATIONS.md`, `docs/TRACEABILITY.md` |
+| Leads: Harvey mirror, approval queue, laptop sync script | `supabase/migrations/20261103000100_harvey_leads.sql`, `app/(app)/leads`, `scripts/harvey-sync.mjs` |
+| Docs | `docs/SECURITY.md`, `docs/OPERATIONS.md`, `docs/TRACEABILITY.md`, `docs/HARVEY_SYNC.md` |
 
 ## Architecture (PRD §10)
 

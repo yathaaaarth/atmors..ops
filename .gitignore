@@ -14,3 +14,6 @@ supabase/.temp/
 supabase/.branches/
 
 .vercel/
+
+# Harvey sync script row fingerprints (local only)
+.harvey-sync/

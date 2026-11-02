@@ -13,6 +13,7 @@ import { MetricsGrid } from '@/components/reports/metrics-grid'
 import { TaskTable } from '@/components/tasks/task-table'
 import { EmptyState, PageHeader } from '@/components/ui/states'
 import { OutreachCard } from './outreach-card'
+import { LeadsCard } from './leads-card'
 
 export const metadata: Metadata = { title: 'Dashboard' }
 
@@ -63,7 +64,10 @@ export default async function DashboardPage() {
         </section>
       </div>
 
-      <OutreachCard orgId={ctx.organization.id} today={today} />
+      <div className="grid gap-x-6 lg:grid-cols-[1.6fr_1fr] lg:items-start [&>*:only-child]:col-span-full">
+        <OutreachCard orgId={ctx.organization.id} today={today} />
+        <LeadsCard orgId={ctx.organization.id} timeZone={tz} />
+      </div>
 
       <section aria-labelledby="load-h" className="mt-6">
         <h2 id="load-h" className="h2 mb-2">Team workload</h2>

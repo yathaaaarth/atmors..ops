@@ -223,3 +223,16 @@ export const outreachLogSchema = z.object({
   sent: count, accepted: count, messages: count, replies: count, positive: count, followups: count, comments: count,
   notes: text(500).default(''),
 }).refine((v) => v.positive <= v.replies, { path: ['positive'], message: "Positive replies can't be more than replies received" })
+// Leads: admin decisions on Harvey's drafts. Harvey ids are its own TEXT ids.  Tags: LEADS
+const harveyId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'Invalid id')
+export const leadDecisionSchema = z.discriminatedUnion('action', [
+  // "Approve all for this prospect" sends that prospect's drafts (a handful), never everything.
+  z.object({ action: z.literal('approve'), ids: z.array(harveyId).min(1).max(10) }),
+  z.object({ action: z.literal('reject'), ids: z.array(harveyId).min(1).max(10) }),
+  z.object({
+    action: z.literal('edit'),
+    ids: z.array(harveyId).length(1),
+    subject: z.string().trim().max(300).default(''),
+    body: z.string().trim().min(1, 'The email needs a body').max(20000),
+  }),
+])

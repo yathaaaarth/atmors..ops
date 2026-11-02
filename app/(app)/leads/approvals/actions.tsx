@@ -1,0 +1,82 @@
+'use client'
+// Approve / edit / reject a Harvey draft. These only queue a decision; Harvey
+// applies it on its next sync. The database re-checks admin + pending state.
+// Tags: LEADS UX-CONFIRM
+import { useId, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { api } from '@/lib/client/api'
+import { toast } from '@/lib/client/toast'
+
+const QUEUED = 'Queued — Harvey applies it on next sync.'
+
+function useDecide() {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  async function decide(body: Record<string, unknown>) {
+    if (busy) return null
+    setBusy(true)
+    const res = await api('/api/leads/decisions', 'POST', body)
+    setBusy(false)
+    if (!res.ok) { toast(res.message, 'error'); return res.message }
+    toast(QUEUED)
+    router.refresh()
+    return null
+  }
+  return { busy, decide }
+}
+
+export function DraftActions({ id, kind, subject, body }: { id: string; kind: string; subject: string; body: string }) {
+  const { busy, decide } = useDecide()
+  const ref = useRef<HTMLDialogElement>(null)
+  const fid = useId()
+  const [error, setError] = useState<string | null>(null)
+  const isReply = kind === 'reply'
+
+  async function saveEdit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const f = new FormData(e.currentTarget)
+    setError(null)
+    const err = await decide({ action: 'edit', ids: [id], subject: isReply ? subject : String(f.get('subject') ?? ''), body: String(f.get('body') ?? '') })
+    if (err) setError(err)
+    else ref.current?.close()
+  }
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={() => decide({ action: 'approve', ids: [id] })}>Approve</button>
+      <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => { setError(null); ref.current?.showModal() }}>Edit</button>
+      <button type="button" className="btn-ghost btn-sm text-danger" disabled={busy} onClick={() => decide({ action: 'reject', ids: [id] })}>Reject</button>
+
+      <dialog ref={ref} aria-labelledby={`${fid}-h`} className="sheet sm:w-[min(44rem,calc(100vw-2rem))]">
+        <form onSubmit={saveEdit} className="space-y-3 p-4">
+          <h2 id={`${fid}-h`} className="h2">Edit {isReply ? 'reply' : 'email'}</h2>
+          <p className="muted">Harvey saves your text and keeps it waiting for approval. Approve it afterwards to send.</p>
+          <div>
+            <label htmlFor={`${fid}-s`} className="label">Subject{isReply && ' (kept so the reply stays in their thread)'}</label>
+            <input id={`${fid}-s`} name="subject" className="input" defaultValue={subject} maxLength={300} required={!isReply} readOnly={isReply} aria-readonly={isReply} />
+          </div>
+          <div>
+            <label htmlFor={`${fid}-b`} className="label">Body</label>
+            <textarea id={`${fid}-b`} name="body" className="input min-h-72 font-mono text-sm" defaultValue={body} maxLength={20000} required />
+          </div>
+          {error && <p role="alert" className="field-error">{error}</p>}
+          <div className="sheet-actions">
+            <button type="button" className="btn-ghost" onClick={() => ref.current?.close()}>Cancel</button>
+            <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Queue edit'}</button>
+          </div>
+        </form>
+      </dialog>
+    </div>
+  )
+}
+
+/** Approve every draft shown for one prospect (never everything at once). */
+export function ApproveAllForProspect({ ids }: { ids: string[] }) {
+  const { busy, decide } = useDecide()
+  if (ids.length < 2) return null
+  return (
+    <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => decide({ action: 'approve', ids: ids.slice(0, 10) })}>
+      Approve all {ids.length} for this prospect
+    </button>
+  )
+}

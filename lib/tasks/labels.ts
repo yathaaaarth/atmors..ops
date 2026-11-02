@@ -60,4 +60,6 @@ export const NOTIFICATION_LABEL: Record<string, string> = {
   meeting_reminder: 'Team meeting starts in 15 minutes',
   task_reminder: 'Reminder about your task',
   review_waiting: 'Work is still waiting for your review',
+  lead_drafts_waiting: 'Harvey drafted emails for you to approve',
+  lead_reply_hot: 'A prospect replied and needs a look',
 }

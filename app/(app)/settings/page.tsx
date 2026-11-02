@@ -13,6 +13,8 @@ import { serverEnv } from '@/lib/server-env'
 import { createClient } from '@/lib/supabase/server'
 import { formatDateTime } from '@/lib/dates'
 import { LINK_LIMITS } from '@/lib/auth/access'
+import { loadSyncKey } from '@/lib/leads/load'
+import { HarveySyncKey } from './harvey-key'
 
 export const metadata: Metadata = { title: 'Settings' }
 
@@ -25,6 +27,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const refused = ctx.role === 'admin'
     ? ((await (await createClient()).rpc('recent_refused_sign_ins', { p_limit: 15 })).data as { email: string | null; outcome: string; attempts: number; last_at: string }[] | null) ?? []
     : []
+  const syncKey = ctx.role === 'admin' ? await loadSyncKey(ctx.organization.id) : null
   return (
     <>
       <PageHeader title="Settings" />
@@ -57,6 +60,17 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <section className="card" aria-labelledby="org-h">
             <h2 id="org-h" className="h2 mb-3">Organization</h2>
             <OrgSettingsForm name={ctx.organization.name} timezone={ctx.organization.timezone} zones={zones} />
+          </section>
+        )}
+        {ctx.role === 'admin' && (
+          <section id="harvey" className="card scroll-mt-24" aria-labelledby="harvey-h">
+            <h2 id="harvey-h" className="h2 mb-1">Harvey</h2>
+            <p className="muted mb-3">Harvey, the cold-email agent, runs on the founder&apos;s laptop. A sync script there sends its leads to the Leads page and picks up your approvals. It signs in with this key.</p>
+            <HarveySyncKey active={syncKey ? {
+              hint: syncKey.key_hint,
+              created: formatDateTime(syncKey.created_at, ctx.organization.timezone),
+              lastUsed: syncKey.last_used_at ? formatDateTime(syncKey.last_used_at, ctx.organization.timezone) : null,
+            } : null} />
           </section>
         )}
         {ctx.role === 'admin' && (
