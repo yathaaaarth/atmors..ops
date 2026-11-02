@@ -138,13 +138,13 @@ describe('harvey-sync script', () => {
   it('pushes a snapshot read from Harvey (latest positive signals only)', async () => {
     const r = await run()
     expect(r.code, r.out).toBe(0)
-    const [p] = await db.as<{ email: string; harvey_updated_at: string }>(s.member, `select email, harvey_updated_at from public.lead_prospects`)
+    const [p] = await db.as<{ email: string; harvey_updated_at: string }>(s.reviewer, `select email, harvey_updated_at from public.lead_prospects`)
     expect(p.email).toBe('zelda@acme.test')
     expect(new Date(p.harvey_updated_at).toISOString()).toBe('2026-11-01T10:00:00.000Z')
-    const [c] = await db.as<{ signals: { code: string; value: string }[] }>(s.member, `select signals from public.lead_companies`)
+    const [c] = await db.as<{ signals: { code: string; value: string }[] }>(s.reviewer, `select signals from public.lead_companies`)
     expect(c.signals).toEqual([expect.objectContaining({ code: 'FUNDING_ROUND', value: 'Series A' })])
-    expect((await db.as(s.member, `select id from public.lead_outbox where status = 'pending_review'`)).length).toBe(2)
-    const [st] = await db.as<{ harvey_running: boolean; stats: Record<string, number> }>(s.member, `select harvey_running, stats from public.harvey_sync_state`)
+    expect((await db.as(s.reviewer, `select id from public.lead_outbox where status = 'pending_review'`)).length).toBe(2)
+    const [st] = await db.as<{ harvey_running: boolean; stats: Record<string, number> }>(s.reviewer, `select harvey_running, stats from public.harvey_sync_state`)
     expect(st.harvey_running).toBe(true)
     expect(st.stats).toMatchObject({ companies: 1, prospects: 1, verified: 1, replied: 1, interested: 1 })
     // Only the status read so far; nothing to apply.

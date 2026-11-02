@@ -107,6 +107,15 @@ The script logs counts only, for example:
 | A decision shows as stale | Harvey hasn't applied it for 24 h because the dashboard or the sync was off. Start both. |
 | Rows look out of date after an OPS reset | `npm run harvey:sync -- --once --full` |
 
+## Who sees what, and booked meetings
+
+* Leads (prospects' names, emails, threads) is visible to **admins and reviewers** only.
+  Plain members don't see the nav entry and the database refuses them.
+* Harvey can't see Calendly. When a booking email arrives, press **Mark meeting booked**
+  on the lead or its conversation (admins and reviewers). It shows as a pill in the Leads
+  table and conversations, counts in the funnel, and upcoming meetings appear on the
+  dashboard card. Filter the Leads table by **Meeting booked** to list them.
+
 ## Security summary
 
 * The sync key is org-scoped, shown once, stored as SHA-256 only, and revocable in

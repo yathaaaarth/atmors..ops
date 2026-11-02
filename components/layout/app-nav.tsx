@@ -12,7 +12,7 @@ export const NAV_ITEMS: { href: string; label: string; short?: string; roles: Ro
   { href: '/my-work', label: 'My work', roles: ['admin', 'reviewer', 'member'] },
   { href: '/outreach', label: 'Outreach tracker', short: 'Outreach', roles: ['admin', 'reviewer', 'member'] },
   { href: '/tasks', label: 'Tasks', roles: ['admin', 'reviewer'] },
-  { href: '/leads', label: 'Leads', roles: ['admin', 'reviewer', 'member'] },
+  { href: '/leads', label: 'Leads', roles: ['admin', 'reviewer'] },
   { href: '/approvals', label: 'Approvals', roles: ['admin', 'reviewer'] },
   { href: '/reports', label: 'Reports', roles: ['admin', 'reviewer'] },
   { href: '/help', label: 'Help', roles: ['admin', 'reviewer', 'member'] },

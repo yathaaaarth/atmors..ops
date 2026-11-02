@@ -29,6 +29,7 @@ point back here.
 | Harvey sync key stolen or guessed | 256-bit random key stored as SHA-256 only, org-scoped, revocable; the anon role can call only the three sync RPCs; 6 MB / row-count caps and a 15 s push floor | `tests/db/leads.test.ts` › sync key, push |
 | Harvey dashboard token or prospect PII leaking from the laptop | Sync script reads the token at runtime and sends it only to loopback (refuses a non-loopback `HARVEY_URL`); logs counts only | `tests/db/harvey-sync.test.ts` |
 | Malicious email / reply text (prospects, scraped websites) | Rendered as plain text only (`PlainText`): no HTML, markdown or auto-linking; only `http(s)` links stored for websites and evidence | `tests/db/leads.test.ts` › cleans unsafe links |
+| Members reading prospects' names, emails and email threads | Leads tables readable only by admins and reviewers (RLS via `app.my_org_roles()`); pages and nav limited to the same roles | `tests/db/leads.test.ts` › who can see leads |
 | Non-admin approves a Harvey draft, or one that already went out | `decide_lead_outbox`: `app.require_admin` + mirrored status must be `pending_review`; OPS only queues intent and Harvey re-checks | `tests/db/leads.test.ts` › decisions |
 | Leaked secrets in git | `.env*` ignored; gitleaks in CI | CI |
 

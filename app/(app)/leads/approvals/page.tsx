@@ -12,7 +12,7 @@ import { ApproveAllForProspect, DraftActions } from './actions'
 export const metadata: Metadata = { title: 'Lead approvals' }
 
 export default async function LeadApprovals() {
-  const ctx = await requireContext()
+  const ctx = await requireContext(['admin', 'reviewer'])
   const org = ctx.organization.id
   const isAdmin = ctx.role === 'admin'
   const [pending, prospects, companies] = await Promise.all([loadPendingOutbox(org), loadProspects(org), loadCompanies(org)])

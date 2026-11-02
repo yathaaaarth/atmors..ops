@@ -106,16 +106,16 @@ describe('push', () => {
     expect(first).toEqual({ companies: 2, prospects: 2, outbox: 4, conversations: 1 })
     const again = await push(snapshot(base))
     expect(again).toEqual(first)
-    const [p] = await db.as<{ email: string; score: string }>(s.member, `select email, score from public.lead_prospects where harvey_id = 'p1'`)
+    const [p] = await db.as<{ email: string; score: string }>(s.reviewer, `select email, score from public.lead_prospects where harvey_id = 'p1'`)
     expect(p.email).toBe('p1@x.test')
     expect(Number(p.score)).toBe(72)
-    const [c] = await db.as<{ signals: { code: string; evidence_url: string }[]; harvey_updated_at: string }>(s.member, `select signals, harvey_updated_at from public.lead_companies where harvey_id = 'c1'`)
+    const [c] = await db.as<{ signals: { code: string; evidence_url: string }[]; harvey_updated_at: string }>(s.reviewer, `select signals, harvey_updated_at from public.lead_companies where harvey_id = 'c1'`)
     expect(c.signals[0].code).toBe('FUNDING_ROUND')
     expect(c.harvey_updated_at).not.toBeNull()
-    const [v] = await db.as<{ prospect_messages: number; thread: unknown[] }>(s.member, `select prospect_messages, thread from public.lead_conversations where harvey_id = 'v1'`)
+    const [v] = await db.as<{ prospect_messages: number; thread: unknown[] }>(s.reviewer, `select prospect_messages, thread from public.lead_conversations where harvey_id = 'v1'`)
     expect(v.prospect_messages).toBe(1)
     expect(v.thread).toHaveLength(2)
-    const [st] = await db.as<{ harvey_running: boolean; push_count: number }>(s.member, `select harvey_running, push_count from public.harvey_sync_state`)
+    const [st] = await db.as<{ harvey_running: boolean; push_count: number }>(s.reviewer, `select harvey_running, push_count from public.harvey_sync_state`)
     expect(st.harvey_running).toBe(true)
   })
 
@@ -157,7 +157,7 @@ describe('decisions', () => {
     await expectCode(decide(s.reviewer, 'o1', 'approve'), 'OT403')
     const d = await decide(s.admin, 'o1', 'approve')
     expect(d.state).toBe('queued')
-    expect((await db.as<Decision>(s.member, `select * from public.lead_decisions where id = $1`, [d.id])).length).toBe(1)
+    expect((await db.as<Decision>(s.reviewer, `select * from public.lead_decisions where id = $1`, [d.id])).length).toBe(1)
   })
 
   it('a decision on an item that is not pending is refused', async () => {
@@ -241,5 +241,51 @@ describe('alerts', () => {
     expect(await count('lead_reply_hot')).toBe(before + 2)
     await push(snapshot(hot(2, 'escalate')))
     expect(await count('lead_reply_hot')).toBe(before + 3)
+  })
+})
+
+describe('who can see leads', () => {
+  it('admins and reviewers read prospect data; plain members see nothing', async () => {
+    for (const t of ['lead_companies', 'lead_prospects', 'lead_outbox', 'lead_conversations', 'lead_decisions', 'harvey_sync_state']) {
+      expect(await db.as(s.member, `select * from public.${t}`), t).toEqual([])
+      expect((await db.as(s.reviewer, `select * from public.${t}`)).length, t).toBeGreaterThan(0)
+    }
+  })
+})
+
+describe('meetings', () => {
+  type Meeting = { id: string; status: string; start_at: string; prospect_harvey_id: string }
+  const inDays = (d: number) => new Date(Date.now() + d * 86400_000).toISOString()
+  const book = (who: Parameters<Db['as']>[0], pid: string, at: string, org = s.orgId) =>
+    db.as<Meeting>(who, `select * from public.book_lead_meeting($1, $2, $3, 'via Calendly')`, [org, pid, at]).then((r) => r[0])
+
+  it('admins and reviewers record a booking; booking again moves it', async () => {
+    const a = await book(s.reviewer, 'p1', inDays(2))
+    expect(a.status).toBe('booked')
+    const b = await book(s.admin, 'p1', inDays(3))
+    expect(b.id).toBe(a.id)
+    expect(new Date(b.start_at).getTime()).toBeGreaterThan(new Date(a.start_at).getTime())
+    expect((await db.as(s.reviewer, `select id from public.lead_meetings where status = 'booked'`)).length).toBe(1)
+  })
+
+  it('members cannot record or see meetings; bad input is refused', async () => {
+    await expectCode(book(s.member, 'p2', inDays(1)), 'OT403')
+    expect(await db.as(s.member, `select id from public.lead_meetings`)).toEqual([])
+    await expectCode(book(s.admin, 'nobody', inDays(1)), 'OT404')
+    await expectCode(book(s.admin, 'p2', inDays(400)), 'OT422')
+    await expectCode(book(s.admin, 'p2', inDays(-40)), 'OT422')
+    await expect(db.as(s.admin, `insert into public.lead_meetings (organization_id, prospect_harvey_id, start_at) values ($1, 'p2', now())`, [s.orgId])).rejects.toThrow()
+  })
+
+  it('cancel frees the slot; other orgs cannot touch it', async () => {
+    const m = await book(s.admin, 'p2', inDays(5))
+    const other = await db.seedOrg('Meet elsewhere', 'UTC')
+    await expectCode(db.as(other.admin, `select public.cancel_lead_meeting($1)`, [m.id]), 'OT404')
+    await expectCode(book(other.admin, 'p2', inDays(1), s.orgId), 'OT403')
+    await expectCode(db.as(s.member, `select public.cancel_lead_meeting($1)`, [m.id]), 'OT404')
+    const [c] = await db.as<Meeting>(s.reviewer, `select * from public.cancel_lead_meeting($1)`, [m.id])
+    expect(c.status).toBe('cancelled')
+    const again = await book(s.admin, 'p2', inDays(6))
+    expect(again.id).not.toBe(m.id)
   })
 })

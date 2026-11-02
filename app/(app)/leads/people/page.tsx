@@ -4,34 +4,37 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
-import { loadCompanies, loadConversations, loadOutboxFor, loadProspects, loadStages } from '@/lib/leads/load'
+import { loadCompanies, loadConversations, loadMeetings, loadOutboxFor, loadProspects, loadStages } from '@/lib/leads/load'
 import {
   EMAIL_STATUS, FIT_FILTERS, emailStatus, isDate, fitReasons, hasSignal, intentMeta, outboxMeta, personName, scoreOf, stageLabel, stageTone,
-  type LeadCompany, type LeadProspect,
+  type LeadCompany, type LeadMeeting, type LeadProspect,
 } from '@/lib/leads/metrics'
-import { formatDateTime } from '@/lib/dates'
+import { formatDateTime, utcToZonedLocal } from '@/lib/dates'
 import { uuid } from '@/lib/validation/schemas'
 import { EmptyState } from '@/components/ui/states'
 import { Chip } from '../../outreach/ui'
 import { Drawer } from '../drawer'
+import { MeetingControl } from '../meeting'
 import { Pill, PlainText } from '../ui'
 
 export const metadata: Metadata = { title: 'Leads' }
 
 const SHOWN = 300
-type Row = { key: string; company: LeadCompany | undefined; prospect: LeadProspect | undefined; stage: string; intent: string }
+type Row = { key: string; company: LeadCompany | undefined; prospect: LeadProspect | undefined; stage: string; intent: string; meeting?: LeadMeeting }
 type Search = { stage?: string; email?: string; signal?: string; open?: string }
 
 const STAGE_FILTERS = [
   { v: 'new', label: 'Not contacted' },
   { v: 'contacted', label: 'Contacted' },
   { v: 'engaged', label: 'Replied' },
+  { v: 'meeting', label: 'Meeting booked' },
   { v: 'closing', label: 'Closing' },
   { v: 'closed', label: 'Closed' },
 ]
 function stageBucket(r: Row): string {
   const s = r.stage
   if (!r.prospect) return 'none'
+  if (r.meeting) return 'meeting'
   if (['closed_won', 'closed_lost', 'closed', 'lost', 'opted_out'].includes(s)) return 'closed'
   if (['negotiating', 'closing', 'meeting'].includes(s)) return 'closing'
   if (['engaged', 'qualifying', 'presenting', 'replied'].includes(s)) return 'engaged'
@@ -40,10 +43,10 @@ function stageBucket(r: Row): string {
 }
 
 export default async function LeadsList({ searchParams }: { searchParams: Promise<Search> }) {
-  const ctx = await requireContext()
+  const ctx = await requireContext(['admin', 'reviewer'])
   const org = ctx.organization.id
   const sp = await searchParams
-  const [companies, prospects, stages] = await Promise.all([loadCompanies(org), loadProspects(org), loadStages(org)])
+  const [companies, prospects, stages, meetings] = await Promise.all([loadCompanies(org), loadProspects(org), loadStages(org), loadMeetings(org)])
 
   if (!companies.length && !prospects.length) {
     return <EmptyState title="No leads yet.">Harvey adds companies and founders here as it finds them.</EmptyState>
@@ -54,7 +57,7 @@ export default async function LeadsList({ searchParams }: { searchParams: Promis
   const rows: Row[] = [
     ...prospects.map((p) => {
       const conv = stages.get(p.harvey_id)
-      return { key: p.id, company: byCompany.get(p.company_harvey_id), prospect: p, stage: conv?.stage || p.status, intent: conv?.intent ?? '' }
+      return { key: p.id, company: byCompany.get(p.company_harvey_id), prospect: p, stage: conv?.stage || p.status, intent: conv?.intent ?? '', meeting: meetings.get(p.harvey_id) }
     }),
     // Companies where Harvey hasn't found a founder yet still show.
     ...companies.filter((c) => !withPeople.has(c.harvey_id)).map((c) => ({ key: c.id, company: c, prospect: undefined, stage: '', intent: '' })),
@@ -119,7 +122,9 @@ export default async function LeadsList({ searchParams }: { searchParams: Promis
                       {r.prospect && <Pill tone={em.tone}>{em.label}</Pill>}
                     </td>
                     <td className="min-w-48 text-sm">{reasons.length ? reasons.join(' · ') : <span className="text-ink-soft">—</span>}</td>
-                    <td>{r.prospect ? <Pill tone={stageTone(r.stage)}>{stageLabel(r.stage)}</Pill> : <span className="text-ink-soft">—</span>}</td>
+                    <td>{r.meeting
+                      ? <Pill tone="success">Meeting {formatDateTime(r.meeting.start_at, ctx.organization.timezone)}</Pill>
+                      : r.prospect ? <Pill tone={stageTone(r.stage)}>{stageLabel(r.stage)}</Pill> : <span className="text-ink-soft">—</span>}</td>
                     <td className="text-right tabular-nums">{score ?? '—'}</td>
                   </tr>
                 )
@@ -163,6 +168,15 @@ async function LeadDrawer({ org, row, closeHref, timeZone }: { org: string; row:
         {p && <><dt className="text-ink-soft">Stage</dt><dd><Pill tone={stageTone(row.stage)}>{stageLabel(row.stage)}</Pill>{row.intent && <> <Pill tone={intentMeta(row.intent).tone}>{intentMeta(row.intent).label}</Pill></>}</dd></>}
       </dl>
       {c?.description && <PlainText className="mt-3 text-ink-soft" text={c.description} />}
+
+      {p && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-line p-3">
+          {row.meeting
+            ? <p className="text-sm"><Pill tone="success">Meeting booked</Pill> <b className="ml-1">{formatDateTime(row.meeting.start_at, timeZone)}</b>{row.meeting.note && <span className="text-ink-soft"> · {row.meeting.note}</span>}</p>
+            : <p className="muted">No meeting booked yet.</p>}
+          <MeetingControl prospectId={p.harvey_id} meeting={row.meeting ? { id: row.meeting.id, local: utcToZonedLocal(row.meeting.start_at, timeZone), label: formatDateTime(row.meeting.start_at, timeZone), note: row.meeting.note } : null} compact />
+        </div>
+      )}
 
       <h3 className="mt-5 mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-soft">Signals ({c?.signals.length ?? 0})</h3>
       {c?.signals.length ? (

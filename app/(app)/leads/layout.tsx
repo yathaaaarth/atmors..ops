@@ -7,7 +7,7 @@ import { LeadsTabs } from './tabs'
 import { SyncBanner } from './ui'
 
 export default async function LeadsLayout({ children }: { children: React.ReactNode }) {
-  const ctx = await requireContext()
+  const ctx = await requireContext(['admin', 'reviewer'])
   const state = await loadSyncState(ctx.organization.id)
   return (
     <>

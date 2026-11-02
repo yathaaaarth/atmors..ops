@@ -2,7 +2,7 @@
 import 'server-only'
 import { createClient } from '@/lib/supabase/server'
 import { dateInZone, zonedLocalToUtc } from '@/lib/dates'
-import type { LeadCompany, LeadConversation, LeadDecision, LeadOutbox, LeadProspect, SyncState } from '@/lib/leads/metrics'
+import type { LeadCompany, LeadConversation, LeadDecision, LeadMeeting, LeadOutbox, LeadProspect, SyncState } from '@/lib/leads/metrics'
 
 const PROSPECT_COLS = 'id, harvey_id, company_harvey_id, first_name, last_name, title, email, email_status, linkedin_url, status, score, personalization_notes, timezone'
 const COMPANY_COLS = 'id, harvey_id, name, domain, website, industry, location, company_size, description, signals'
@@ -91,4 +91,12 @@ export async function loadSyncKey(orgId: string) {
   const { data } = await supabase.from('harvey_sync_keys').select('key_hint, created_at, last_used_at').eq('organization_id', orgId)
     .is('revoked_at', null).maybeSingle<{ key_hint: string; created_at: string; last_used_at: string | null }>()
   return data
+}
+
+/** Live (not cancelled) booked meetings, by prospect. */
+export async function loadMeetings(orgId: string) {
+  const supabase = await createClient()
+  const { data } = await supabase.from('lead_meetings').select('id, prospect_harvey_id, start_at, note, status, source').eq('organization_id', orgId)
+    .eq('status', 'booked').order('start_at').limit(5000).returns<LeadMeeting[]>()
+  return new Map((data ?? []).map((m) => [m.prospect_harvey_id, m]))
 }

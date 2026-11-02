@@ -214,3 +214,5 @@ export function scoreOf(v: number | string | null): number | null {
 
 /** True for a parseable date string (Harvey's thread timestamps are free-form). */
 export const isDate = (s: string | null | undefined): s is string => !!s && !Number.isNaN(new Date(s).getTime())
+
+export type LeadMeeting = { id: string; prospect_harvey_id: string; start_at: string; note: string; status: 'booked' | 'cancelled'; source: string }
