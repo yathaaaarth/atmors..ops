@@ -6,6 +6,9 @@
 //   2. apply them through Harvey's local dashboard API, ack each one
 //   3. push a snapshot of Harvey's data (read-only from its SQLite file)
 //
+// Between syncs it checks OPS every 10 s (one cheap read) for a "Sync now" press
+// or new approvals, and syncs at once when there is one.
+//
 // Usage:  npm run harvey:sync              (loop, every HARVEY_SYNC_INTERVAL s, default 120)
 //         npm run harvey:sync -- --once    (one cycle, then exit)
 //         npm run harvey:sync -- --full    (resend every row, e.g. after an OPS reset)
@@ -29,6 +32,8 @@ const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/+$/
 const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
 const SYNC_KEY = process.env.HARVEY_SYNC_KEY || ''
 const INTERVAL_S = Math.max(30, Number(process.env.HARVEY_SYNC_INTERVAL) || 120)
+const POLL_S = 10 // "Sync now" / new approvals check
+const MIN_GAP_S = 16 // the database allows one push per 15 s
 
 const DB_PATH = join(HARVEY_DIR, 'data', 'harvey.db')
 const TOKEN_PATH = join(HARVEY_DIR, 'data', 'dashboard-token')
@@ -343,6 +348,8 @@ async function cycle() {
     complete = await push(snapshot, status, cache, !resent)
     resent = true
   }
+  // Decisions still waiting in OPS after this sync (unknown if Harvey's dashboard was down).
+  return decisions ? decisions.left : null
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -374,9 +381,10 @@ async function main() {
   }
   log(ONCE ? 'one sync' : `syncing every ${INTERVAL_S}s (Ctrl+C to stop)`)
   let lastError = ''
+  let left = null
   for (;;) {
     try {
-      await cycle()
+      left = await cycle()
       lastError = ''
     } catch (e) {
       const msg = explain(e)
@@ -385,8 +393,31 @@ async function main() {
       lastError = msg
     }
     if (ONCE) return
-    await sleep(INTERVAL_S * 1000)
+    const why = await waitForNextSync(left)
+    if (why) log(why)
   }
+}
+
+/** Wait for the next sync: the interval, or sooner when OPS asks (Sync now / new approvals). */
+async function waitForNextSync(left) {
+  const started = Date.now()
+  await sleep(MIN_GAP_S * 1000)
+  // Decisions still queued after the last sync (e.g. Harvey's dashboard is down)
+  // wait for the interval; only new ones trigger an early sync.
+  let seen = left
+  while (Date.now() - started < INTERVAL_S * 1000) {
+    try {
+      const r = await rpc('harvey_sync_poll', { p_key: SYNC_KEY })
+      if (r?.sync_requested) return 'Sync now pressed in OPS'
+      const n = Number(r?.decisions) || 0
+      if (seen !== null && n > seen) return 'new decision in OPS'
+      seen = seen === null ? n : Math.min(seen, n)
+    } catch {
+      // Offline, or an older OPS without the check: just wait for the interval.
+    }
+    await sleep(POLL_S * 1000)
+  }
+  return ''
 }
 
 main()

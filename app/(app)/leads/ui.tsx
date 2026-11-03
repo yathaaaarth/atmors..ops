@@ -43,7 +43,7 @@ export function SyncBanner({ state, now }: { state: SyncState | null; now: numbe
       )}
       {h.tone !== 'success' && (
         <span className="text-ink-soft">
-          {state ? 'Showing the last snapshot. Check the laptop: `harvey dashboard` and `npm run harvey:sync`.' : 'Set it up in Settings → Harvey.'}
+          {state ? 'Showing the last snapshot. The laptop is probably asleep or off; it catches up by itself when it’s back (or press Sync now).' : 'Set it up in Settings → Harvey.'}
         </span>
       )}
       {state?.last_error && <span className="basis-full text-ink-soft">{state.last_error}</span>}

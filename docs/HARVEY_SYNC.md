@@ -127,3 +127,13 @@ The script logs counts only, for example:
   no markdown, no auto-linking.
 * Admins get one alert per batch of new drafts and one per interested / escalated reply
   (deduplicated, no names or emails in the alert text).
+
+## Sync now
+
+**Leads → Sync now** (admins and reviewers) asks the laptop for a fresh snapshot.
+OPS can't reach the laptop, so it leaves a request; between its 2-minute syncs the
+script checks OPS every 10 seconds (`harvey_sync_poll`, a read-only call) and syncs
+at once when Sync now was pressed or a new approve / reject / edit is waiting. The
+page updates within about 15 seconds. If the laptop is asleep, off or offline, OPS
+says so after 45 seconds and keeps showing the last snapshot. The request only asks
+for a sync: it never starts, stops or changes Harvey.

@@ -253,3 +253,38 @@ describe('who can see leads', () => {
   })
 })
 
+
+describe('sync now', () => {
+  const poll = (k = key) => db.as<{ r: { sync_requested: boolean; decisions: number } }>('anon', `select public.harvey_sync_poll($1) as r`, [k]).then((x) => x[0].r)
+  const request = (who: Parameters<Db['as']>[0], org = s.orgId) =>
+    db.as<{ r: { requested_at: string } }>(who, `select public.request_harvey_sync($1) as r`, [org]).then((x) => x[0].r)
+
+  it('admins and reviewers ask; members, anon and other orgs cannot', async () => {
+    await push(snapshot(base))
+    expect((await poll()).sync_requested).toBe(false)
+    await request(s.reviewer)
+    expect((await poll()).sync_requested).toBe(true)
+    await expectCode(request(s.member), 'OT403')
+    await expect(db.as('anon', `select public.request_harvey_sync($1)`, [s.orgId])).rejects.toThrow()
+    const other = await db.seedOrg('No Harvey Co', 'UTC')
+    await expectCode(request(other.admin, other.orgId), 'OT404') // never synced
+    await expectCode(request(other.admin), 'OT403')
+  })
+
+  it('the next push answers the request; polling writes nothing', async () => {
+    const [before] = await db.sql<{ last_used_at: string }>(`select last_used_at from public.harvey_sync_keys where revoked_at is null`)
+    await poll()
+    const [after] = await db.sql<{ last_used_at: string }>(`select last_used_at from public.harvey_sync_keys where revoked_at is null`)
+    expect(after!.last_used_at).toEqual(before!.last_used_at)
+    await db.sql(`update public.harvey_sync_state set sync_requested_at = now() - interval '2 minutes'`) // asked before the push
+    await push(snapshot(base))
+    expect((await poll()).sync_requested).toBe(false)
+  })
+
+  it('reports queued decisions; a bad key is refused', async () => {
+    const n = (await poll()).decisions
+    await decide(s.admin, 'o1', 'approve')
+    expect((await poll()).decisions).toBe(n + 1)
+    await expectCode(poll('hsk_' + '0'.repeat(64)), 'OT401')
+  })
+})
