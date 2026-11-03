@@ -240,3 +240,23 @@ export const leadDecisionSchema = z.discriminatedUnion('action', [
 /** Sync now (manual) or, with if_stale, the quiet refresh when Meetings opens. */
 export const meetingSyncSchema = z.object({ if_stale: z.boolean().optional() }).strict()
 export const meetingOutcomeSchema = z.object({ outcome: z.enum(['held', 'no_show']).nullable() })
+// LinkedIn outreach (copy and paste).  Tags: LEADS
+export const linkedinLeadSchema = z.object({
+  id: uuid.nullable().default(null),
+  name: z.string().trim().min(1, 'Name is required').max(120),
+  profile_url: z.string().trim().min(1, 'Paste their LinkedIn profile link').max(500)
+    .refine((v) => /^(https?:\/\/)?([a-z0-9-]+\.)?linkedin\.com\/\S+$/i.test(v), 'Paste their LinkedIn profile link (linkedin.com/in/…)'),
+  company: text(200).default(''),
+  headline: text(300).default(''),
+  about: text(3000).default(''),
+  recent_posts: text(6000).default(''),
+  buying_signal: z.string().trim().min(1, 'Why are they a fit right now?').max(300),
+  outreach_id: uuid.nullable().default(null),
+  notes: text(1000).default(''),
+})
+export const linkedinMessageSchema = z.object({
+  message: z.string().trim().min(1, 'Write the message').max(300, 'LinkedIn notes fit 300 characters'),
+  approve: z.boolean().default(false),
+})
+export const linkedinStatusSchema = z.object({ status: z.enum(['approved', 'sent', 'replied', 'interested', 'skipped', 'restore']) })
+export const linkedinPitchSchema = z.object({ pitch: text(1000) })

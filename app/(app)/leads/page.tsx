@@ -4,6 +4,7 @@ import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
 import { loadConversations, loadPendingOutbox, loadSyncState, todayNumbers } from '@/lib/leads/load'
 import { meetingsByProspect } from '@/lib/meetings/load'
+import { linkedinWaiting } from '@/lib/linkedin/load'
 import { funnel, isHot } from '@/lib/leads/metrics'
 import { EmptyState } from '@/components/ui/states'
 
@@ -12,8 +13,9 @@ export const metadata: Metadata = { title: 'Leads' }
 export default async function LeadsOverview() {
   const ctx = await requireContext(['admin', 'reviewer'])
   const org = ctx.organization.id
-  const [state, pending, convos, today, meetings] = await Promise.all([
+  const [state, pending, convos, today, meetings, linkedin] = await Promise.all([
     loadSyncState(org), loadPendingOutbox(org), loadConversations(org, 200), todayNumbers(org, ctx.organization.timezone), meetingsByProspect(org),
+    linkedinWaiting(org),
   ])
 
   if (!state) {
@@ -45,7 +47,7 @@ export default async function LeadsOverview() {
       </div>
 
       <h2 className="h2 mt-6 mb-2">Waiting on you</h2>
-      {drafts + replyDrafts + hot === 0
+      {drafts + replyDrafts + hot + linkedin.toApprove + linkedin.toSend === 0
         ? <EmptyState title="Nothing waiting. Harvey is on it." />
         : (
           <ul className="space-y-1.5">
@@ -57,6 +59,16 @@ export default async function LeadsOverview() {
             {replyDrafts > 0 && (
               <li className="rounded-lg border-l-4 border-warn bg-surface px-3 py-2.5 text-sm">
                 <Link href="/leads/approvals" className="link font-medium">{replyDrafts} drafted {replyDrafts === 1 ? 'reply' : 'replies'} to approve →</Link>
+              </li>
+            )}
+            {linkedin.toApprove > 0 && (
+              <li className="rounded-lg border-l-4 border-warn bg-surface px-3 py-2.5 text-sm">
+                <Link href="/leads/linkedin?show=approve" className="link font-medium">{linkedin.toApprove} LinkedIn {linkedin.toApprove === 1 ? 'note' : 'notes'} to approve →</Link>
+              </li>
+            )}
+            {linkedin.toSend > 0 && (
+              <li className="rounded-lg border-l-4 border-info bg-surface px-3 py-2.5 text-sm">
+                <Link href="/leads/linkedin?show=send" className="link font-medium">{linkedin.toSend} LinkedIn {linkedin.toSend === 1 ? 'note' : 'notes'} ready to send by hand →</Link>
               </li>
             )}
             {hot > 0 && (

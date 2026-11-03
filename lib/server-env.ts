@@ -18,6 +18,8 @@ const schema = z.object({
   EMAIL_FROM: z.string().min(3).optional(),
   // Calendly personal access token (Integrations → API & Webhooks). Read-only use.
   CALENDLY_TOKEN: z.string().min(20).optional(),
+  // Anthropic API key (console.anthropic.com → API keys): Claude drafts LinkedIn notes.
+  ANTHROPIC_API_KEY: z.string().startsWith('sk-ant-').optional(),
 })
 
 // Trim whitespace/newlines and one pair of wrapping quotes — common copy-paste damage.
@@ -41,6 +43,7 @@ export function serverEnv() {
     RESEND_API_KEY: blankToUndefined(process.env.RESEND_API_KEY),
     EMAIL_FROM: blankToUndefined(process.env.EMAIL_FROM),
     CALENDLY_TOKEN: blankToUndefined(process.env.CALENDLY_TOKEN),
+    ANTHROPIC_API_KEY: blankToUndefined(process.env.ANTHROPIC_API_KEY),
   })
   return cached
 }

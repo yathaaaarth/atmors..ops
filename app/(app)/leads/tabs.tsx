@@ -8,6 +8,7 @@ const TABS = [
   { href: '/leads/people', label: 'Leads' },
   { href: '/leads/approvals', label: 'Approvals' },
   { href: '/leads/conversations', label: 'Conversations' },
+  { href: '/leads/linkedin', label: 'LinkedIn' },
 ]
 
 export function LeadsTabs() {
