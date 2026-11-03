@@ -24,7 +24,7 @@ Calendly plan, Free included** (only webhooks need a paid plan, and they aren't 
 
 | Trigger | When |
 |---|---|
-| Database scheduler (pg_cron → `/api/cron/calendly`) | **Every 2 minutes**, with OPS open or not. Its token lives only in Supabase Vault (`calendly_cron_token`) |
+| Database scheduler (pg_cron → `/api/cron/calendly`) | **Every 30 seconds**, with OPS open or not. Its token lives only in Supabase Vault (`calendly_cron_token`) |
 | Someone opens **Meetings** | If the last fetch is over 2 minutes old; the page shows at once and new bookings appear a moment later |
 | **Sync now** button | Immediately |
 | GitHub Actions (`.github/workflows/calendly-sync.yml`) | Every hour, once the `CRON_SECRET` repo secret is set (optional backup) |

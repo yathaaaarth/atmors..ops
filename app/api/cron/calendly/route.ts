@@ -1,4 +1,4 @@
-// GET /api/cron/calendly — scheduled Calendly fetch. Called every 2 minutes by
+// GET /api/cron/calendly — scheduled Calendly fetch. Called every 30 seconds by
 // the database scheduler (pg_cron, token kept in Supabase Vault), plus the
 // daily Vercel Cron and optional GitHub Actions schedule (Bearer CRON_SECRET,
 // compared in constant time). New bookings are alerted by push + email, so they
