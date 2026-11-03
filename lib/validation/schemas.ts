@@ -260,3 +260,15 @@ export const linkedinMessageSchema = z.object({
 })
 export const linkedinStatusSchema = z.object({ status: z.enum(['approved', 'sent', 'replied', 'interested', 'skipped', 'restore']) })
 export const linkedinPitchSchema = z.object({ pitch: text(1000) })
+// "Paste from Sales Navigator": the copied page, then the people picked from it.
+export const linkedinPasteReadSchema = z.object({ text: z.string().trim().min(200, 'That paste is too short to be a Sales Navigator page').max(50_000) })
+export const linkedinPasteAddSchema = z.object({
+  outreach_id: uuid.nullable().default(null),
+  leads: z.array(z.object({
+    name: z.string().trim().min(1).max(120),
+    profile_url: z.string().trim().min(1).max(500),
+    title: text(300).default(''),
+    company: text(200).default(''),
+    signal: text(300).default(''),
+  })).min(1, 'Pick at least one person').max(25),
+})

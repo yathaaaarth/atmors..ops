@@ -14,6 +14,7 @@ import { dateInZone } from '@/lib/dates'
 import { EmptyState, Notice } from '@/components/ui/states'
 import { Pill, PlainText } from '../ui'
 import { LeadActions, PitchForm, ProspectDialog } from './controls'
+import { PasteDialog, WriteAll } from './paste-dialog'
 
 export const metadata: Metadata = { title: 'Lincoln · LinkedIn' }
 
@@ -27,6 +28,7 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
   const isAdmin = ctx.role === 'admin'
   const [leads, pitch, ids, sp] = await Promise.all([loadLinkedinLeads(org), loadPitch(org), loadIds(org), searchParams])
   const claudeReady = claudeConfigured()
+  const canWrite = claudeReady && Boolean(pitch)
 
   const counts = countByView(leads)
   const view = pickView(sp.show, counts)
@@ -61,8 +63,12 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
           Lincoln drafts a LinkedIn note under {MAX_CHARS} characters for each prospect with a buying signal. Approve it,
           then copy it and send it yourself on LinkedIn. Nothing is sent automatically.
         </p>
-        <ProspectDialog senders={senders} trigger="Add prospect" />
+        <div className="flex flex-wrap gap-2">
+          <PasteDialog senders={senders} claudeReady={canWrite} />
+          <ProspectDialog senders={senders} trigger="Add prospect" autoWrite={canWrite} />
+        </div>
       </div>
+      {view === 'write' && canWrite && <div className="mb-3"><WriteAll ids={shown.map((l) => l.id)} /></div>}
 
       <div className="mb-4 space-y-2">
         {!pitch && <Notice tone="warn">Lincoln needs to know what you offer before it can write notes.{isAdmin ? ' Add it below.' : ' An admin adds it.'}</Notice>}
@@ -135,7 +141,7 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
                     </details>
                   )}
 
-                  <LeadActions lead={l} isAdmin={isAdmin} claudeReady={claudeReady && Boolean(pitch)} />
+                  <LeadActions lead={l} isAdmin={isAdmin} claudeReady={canWrite} />
                 </article>
               </li>
             ))}

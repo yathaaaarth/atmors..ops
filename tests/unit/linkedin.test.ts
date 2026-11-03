@@ -72,3 +72,50 @@ describe('input schemas', () => {
     expect(linkedinMessageSchema.safeParse({ message: 'x'.repeat(301) }).success).toBe(false)
   })
 })
+
+describe('paste from Sales Navigator', () => {
+  it('normalizes profile links like the database does', async () => {
+    const { normalizeProfileUrl } = await import('@/lib/linkedin/paste')
+    expect(normalizeProfileUrl('https://www.LinkedIn.com/in/Sam-Lee/?utm=x')).toBe('https://www.linkedin.com/in/sam-lee')
+    expect(normalizeProfileUrl('https://www.linkedin.com/sales/lead/ACwAAB12xYz,NAME_SEARCH,Ab9c?_ntb=1')).toBe('https://www.linkedin.com/sales/lead/ACwAAB12xYz,NAME_SEARCH,Ab9c')
+    expect(normalizeProfileUrl('linkedin.com/in/no-scheme')).toBe('https://linkedin.com/in/no-scheme')
+    for (const bad of ['https://evil.test/in/x', 'https://linkedin.com.evil.test/in/x', 'https://www.linkedin.com/company/acme', 'https://www.linkedin.com/sales/search/people', 'javascript:alert(1)', '']) {
+      expect(normalizeProfileUrl(bad)).toBeNull()
+    }
+  })
+
+  it('keeps real people once, trimmed, at most 25', async () => {
+    const { cleanPastedLeads } = await import('@/lib/linkedin/paste')
+    const many = Array.from({ length: 30 }, (_, i) => ({ name: `P ${i}`, profile_url: `https://www.linkedin.com/in/p-${i}`, title: 'CEO', company: 'Co', signal: '' }))
+    expect(cleanPastedLeads(many)).toHaveLength(25)
+    const out = cleanPastedLeads([
+      { name: '  Sam   Lee ', profile_url: 'https://www.linkedin.com/in/sam', title: 'Founder\nCEO', company: 'Acme', signal: 'Changed jobs' },
+      { name: 'Sam again', profile_url: 'https://www.linkedin.com/in/SAM/', title: '', company: '', signal: '' },
+      { name: '', profile_url: 'https://www.linkedin.com/in/nameless', title: '', company: '', signal: '' },
+      { name: 'No link', profile_url: 'https://acme.test', title: '', company: '', signal: '' },
+    ])
+    expect(out).toEqual([{ name: 'Sam Lee', profile_url: 'https://www.linkedin.com/in/sam', title: 'Founder CEO', company: 'Acme', signal: 'Changed jobs' }])
+  })
+
+  it('compacts the paste and caps its size', async () => {
+    const { compactPaste, PASTE_MAX_CHARS } = await import('@/lib/linkedin/paste')
+    expect(compactPaste('  a \t b\n\n\n  c  ')).toBe('a b\nc')
+    expect(compactPaste('x'.repeat(PASTE_MAX_CHARS + 10))).toHaveLength(PASTE_MAX_CHARS)
+  })
+
+  it('reads links out of copied HTML without running it', async () => {
+    const { pageTextWithLinks } = await import('@/lib/linkedin/paste')
+    // A tiny stand-in for a parsed document (no DOM in unit tests).
+    const t = (text: string) => ({ nodeType: 3, textContent: text, childNodes: [] })
+    const el = (tagName: string, childNodes: unknown[], href?: string) => ({ nodeType: 1, tagName, childNodes, getAttribute: () => href ?? null })
+    const root = el('BODY', [
+      el('SCRIPT', [t('alert(1)')]),
+      el('LI', [el('A', [t('Sam Lee')], '/sales/lead/ACwAAB12,NAME_SEARCH,x9?_ntb=1'), t(' Founder at Acme')]),
+      el('LI', [el('A', [t('Company page')], 'https://www.linkedin.com/company/acme'), t(' x')]),
+    ])
+    const out = pageTextWithLinks(root as unknown as Node)
+    expect(out).toContain('Sam Lee [link: https://www.linkedin.com/sales/lead/ACwAAB12,NAME_SEARCH,x9]')
+    expect(out).not.toContain('alert(1)')
+    expect(out).not.toContain('/company/acme')
+  })
+})

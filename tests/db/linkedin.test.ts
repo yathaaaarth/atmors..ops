@@ -86,6 +86,12 @@ describe('profile links', () => {
     expect((await add(s.admin, { url: 'linkedin.com/in/no-scheme' })).profile_url).toBe('https://linkedin.com/in/no-scheme')
   })
 
+  it('keeps the case of Sales Navigator links (their ids are case-sensitive)', async () => {
+    const a = await add(s.admin, { url: 'https://www.LinkedIn.com/sales/lead/ACwAAB12xYz,NAME_SEARCH,Ab9c?_ntb=x' })
+    expect(a.profile_url).toBe('https://www.linkedin.com/sales/lead/ACwAAB12xYz,NAME_SEARCH,Ab9c')
+    await expectCode(add(s.admin, { url: 'https://www.linkedin.com/sales/lead/ACwAAB12xYz,NAME_SEARCH,Ab9c/' }), 'OT409')
+  })
+
   it('accepts only LinkedIn links', async () => {
     for (const url of ['https://evil.test/in/x', 'https://linkedin.com.evil.test/in/x', 'javascript:alert(1)', 'https://linkedin.com/', '']) {
       await expectCode(add(s.admin, { url }), 'OT422')

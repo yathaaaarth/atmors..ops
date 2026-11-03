@@ -18,18 +18,42 @@ function useAction() {
   const [last, setLast] = useState<string | null>(null)
   const [refreshing, refresh] = useRefresh()
   const pending = working ?? (refreshing ? last : null)
-  async function run(key: string, path: string, method: 'POST' | 'DELETE', body: Record<string, unknown> = {}, done?: string, timeoutMs?: number) {
+  async function run(key: string, path: string, method: 'POST' | 'DELETE', body: Record<string, unknown> = {}, done?: string, timeoutMs?: number,
+    onOk?: (data: unknown, step: (key: string) => void) => Promise<void>) {
     if (pending) return 'busy'
     setWorking(key)
     setLast(key)
     const res = await api(path, method, body, { timeoutMs })
+    if (!res.ok) { setWorking(null); toast(res.message, 'error'); return res.message }
+    // Follow-up work (e.g. Lincoln writing the note) keeps the button busy.
+    if (onOk) await onOk(res.data, (k) => { setWorking(k); setLast(k) })
     setWorking(null)
-    if (!res.ok) { toast(res.message, 'error'); return res.message }
     if (done) toast(done)
     refresh()
     return null
   }
   return { pending, busy: pending !== null, run }
+}
+
+const DRAFT_TIMEOUT = 90_000
+export const countLinks = (s: string) => (s.match(/\[link: /g) ?? []).length
+
+/** Have Lincoln write notes, three at a time. */
+export async function draftMany(ids: string[], onProgress: (done: number) => void) {
+  let next = 0
+  let done = 0
+  let failed = 0
+  let lastError = ''
+  const worker = async () => {
+    while (next < ids.length) {
+      const id = ids[next++]
+      const res = await api(`/api/leads/linkedin/${id}/draft`, 'POST', {}, { timeoutMs: DRAFT_TIMEOUT })
+      if (!res.ok) { failed += 1; lastError = res.message }
+      onProgress(++done)
+    }
+  }
+  await Promise.all([worker(), worker(), worker()])
+  return { failed, lastError }
 }
 
 export function PitchForm({ pitch }: { pitch: string }) {
@@ -49,10 +73,10 @@ export function PitchForm({ pitch }: { pitch: string }) {
 }
 
 /** Add a prospect, or (with `lead`) edit their details. */
-export function ProspectDialog({ lead, senders, trigger, triggerClass = 'btn-primary' }: { lead?: LinkedinLead; senders: Sender[]; trigger: string; triggerClass?: string }) {
+export function ProspectDialog({ lead, senders, trigger, triggerClass = 'btn-primary', autoWrite = false }: { lead?: LinkedinLead; senders: Sender[]; trigger: string; triggerClass?: string; autoWrite?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   const fid = useId()
-  const { busy, run } = useAction()
+  const { busy, pending, run } = useAction()
   const [error, setError] = useState<string | null>(null)
   const sentAlready = lead ? ['sent', 'replied', 'interested'].includes(lead.status) : false
 
@@ -65,7 +89,13 @@ export function ProspectDialog({ lead, senders, trigger, triggerClass = 'btn-pri
     const err = await run('save', '/api/leads/linkedin', 'POST', {
       id: lead?.id ?? null, name: v('name'), profile_url: v('profile_url'), company: v('company'), headline: v('headline'),
       about: v('about'), recent_posts: v('recent_posts'), buying_signal: v('buying_signal'), outreach_id: v('outreach_id') || null, notes: v('notes'),
-    }, lead ? 'Saved' : 'Prospect added')
+    }, lead ? 'Saved' : autoWrite ? 'Prospect added — check Lincoln’s note under To approve' : 'Prospect added', undefined,
+    // A new prospect gets its note right away (when Lincoln is set up).
+    lead || !autoWrite ? undefined : async (data, step) => {
+      step('write')
+      const r = await draftMany([(data as { id: string }).id], () => {})
+      if (r.failed) toast(`Added, but Lincoln couldn’t write the note: ${r.lastError}`, 'error')
+    })
     if (err) setError(err)
     else { ref.current?.close(); if (!lead) form.reset() }
   }
@@ -126,7 +156,7 @@ export function ProspectDialog({ lead, senders, trigger, triggerClass = 'btn-pri
           {error && <p role="alert" className="field-error">{error}</p>}
           <div className="sheet-actions">
             <button type="button" className="btn-ghost" onClick={() => ref.current?.close()}>Cancel</button>
-            <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Saving…' : lead ? 'Save' : 'Add prospect'}</button>
+            <button type="submit" className="btn-primary" disabled={busy}>{pending === 'write' ? 'Lincoln is writing…' : busy ? 'Saving…' : lead ? 'Save' : 'Add prospect'}</button>
           </div>
         </form>
       </dialog>

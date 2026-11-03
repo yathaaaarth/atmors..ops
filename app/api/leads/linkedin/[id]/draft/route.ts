@@ -10,7 +10,7 @@ import type { LinkedinLead } from '@/lib/linkedin/message'
 
 export const maxDuration = 120
 
-export const POST = route<{ id: string }>({ limit: 20 }, async ({ params, supabase }) => {
+export const POST = route<{ id: string }>({ limit: 60 }, async ({ params, supabase }) => {
   const id = requireUuid(params.id)
   const { data: lead } = await supabase.from('linkedin_leads')
     .select('id, organization_id, name, headline, company, about, recent_posts, buying_signal, status')

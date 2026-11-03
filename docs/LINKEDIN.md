@@ -26,6 +26,25 @@ off. Saving the day by hand in Outreach still replaces the totals.
 Pace: the page warns at 20 sent from one ID in a day (the playbook's safe limit
 is 20–30).
 
+## Paste from Sales Navigator (up to 25 at once)
+
+1. In Sales Navigator open a search or lead list and scroll to the bottom so all
+   25 people load. Press Ctrl+A, then Ctrl+C.
+2. Lincoln → **Paste from Sales Navigator** → click the box → Ctrl+V. The copied
+   HTML is parsed into a detached document (never shown, nothing in it runs) only
+   to keep the profile links.
+3. **Find people**: Claude lists the people on the page (name, title, company,
+   profile link, signal badges). It only fills a fixed shape, and each person is
+   re-checked (LinkedIn link, lengths, at most 25). People already in Lincoln are
+   marked and left unticked.
+4. Pick the sending ID, untick anyone, **Add**. Lincoln then writes every note
+   (three at a time, with a progress count); keep the dialog open about a minute.
+   Anything left unwritten waits under To write, where **Write all** finishes it.
+
+Adding one prospect by hand also has Lincoln write the note straight away.
+Sales Navigator links (`/sales/lead/…`) keep their case (their ids are
+case-sensitive); `/in/` links are lower-cased so each person is matched once.
+
 ## Who can do what
 
 | | Admin | Reviewer | Member |
@@ -55,4 +74,4 @@ is 20–30).
 - Tables are read-only for signed-in users (RLS: admins and reviewers of the
   organization); every change goes through the `*_linkedin_*` database functions.
 
-Migration: `supabase/migrations/20261105000100_linkedin_outreach.sql`.
+Migrations: `20261105000100_linkedin_outreach.sql`, `20261105000200_linkedin_url_case.sql`.
