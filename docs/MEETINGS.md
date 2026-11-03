@@ -4,7 +4,10 @@ Every booking on the organization's Calendly appears in **Meetings** automatical
 Nobody adds meetings by hand. Admins and reviewers only: names, emails and answers
 are confidential.
 
-* **By day:** pick a date (org time zone) to see that day's meetings.
+* **Month** (opens first): the whole month as a calendar, every booking in its day
+  (green = booked by Harvey, grey = outside Harvey, struck through = cancelled). Use
+  ‹ › to change month; pick a day to open it in full.
+* **Day:** one date (org time zone) in full: join link, answers and outcome.
 * **Upcoming:** everything from now on, grouped by day.
 * **Past:** the last 90 days; mark each meeting **Held** or **No-show**, which gives a
   show-up rate for Harvey vs. outside Harvey.

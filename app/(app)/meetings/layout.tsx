@@ -2,11 +2,13 @@
 // automatically (every Calendly plan). Harvey's bookings are tagged.
 // Admins and reviewers only: names, emails and answers are confidential.
 // Tags: MEETINGS SEC-PII
+import { Suspense } from 'react'
 import Link from 'next/link'
 import { requireContext } from '@/lib/auth/context'
 import { loadCalendlyState } from '@/lib/meetings/load'
 import { ago } from '@/lib/leads/metrics'
 import { serverEnv } from '@/lib/server-env'
+import { dateInZone } from '@/lib/dates'
 import { Notice, PageHeader } from '@/components/ui/states'
 import { MeetingsTabs } from './tabs'
 import { AutoSync, SyncNowButton } from './controls'
@@ -35,7 +37,7 @@ export default async function MeetingsLayout({ children }: { children: React.Rea
       {/* The page shows at once; if the last sync is over 2 minutes old, new
           bookings are fetched in the background and appear when they arrive. */}
       {state && configured && <AutoSync />}
-      <MeetingsTabs />
+      <Suspense fallback={null}><MeetingsTabs today={dateInZone(ctx.organization.timezone)} /></Suspense>
       <div className="mt-5">{children}</div>
     </>
   )

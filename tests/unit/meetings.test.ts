@@ -1,6 +1,7 @@
 // Calendly → meeting rows mapping, change detection and the Harvey tag.  Tags: MEETINGS
 import { describe, expect, it } from 'vitest'
 import { bookedByHarvey, eventsToRefresh, toRows, type CalendlyEvent } from '@/lib/meetings/calendly'
+import { MONTH_RE, addMonths, monthGrid, monthTitle } from '@/lib/meetings/month'
 
 const event: CalendlyEvent = {
   uri: 'https://api.calendly.com/scheduled_events/E1', name: '20 Minute Meeting', status: 'active',
@@ -43,5 +44,27 @@ describe('booked by Harvey', () => {
     expect(bookedByHarvey({ utm_source: '', invitee_email: 'Pat@Acme.io' }, harvey)).toBe(true)
     expect(bookedByHarvey({ utm_source: 'linkedin', invitee_email: 'someone@else.io' }, harvey)).toBe(false)
     expect(bookedByHarvey({ utm_source: '', invitee_email: '' }, harvey)).toBe(false)
+  })
+})
+
+describe('month calendar', () => {
+  it('covers the month in whole Monday–Sunday weeks', () => {
+    const nov = monthGrid('2026-11') // 1 Nov 2026 is a Sunday
+    expect(nov[0]).toEqual(['2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29', '2026-10-30', '2026-10-31', '2026-11-01'])
+    expect(nov.at(-1)!.at(-1)).toBe('2026-12-06')
+    expect(nov.every((w) => w.length === 7)).toBe(true)
+    expect(nov.flat()).toContain('2026-11-30')
+    const feb = monthGrid('2027-02') // starts on a Monday, 28 days: exactly 4 weeks
+    expect(feb).toHaveLength(4)
+    expect(feb[0]![0]).toBe('2027-02-01')
+  })
+
+  it('moves between months across years', () => {
+    expect(addMonths('2026-12', 1)).toBe('2027-01')
+    expect(addMonths('2026-01', -1)).toBe('2025-12')
+    expect(addMonths('2026-11', -13)).toBe('2025-10')
+    expect(monthTitle('2026-11')).toBe('November 2026')
+    expect(MONTH_RE.test('2026-13')).toBe(false)
+    expect(MONTH_RE.test('2026-11')).toBe(true)
   })
 })
