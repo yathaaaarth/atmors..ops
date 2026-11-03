@@ -4,23 +4,23 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
-import { loadCompanies, loadConversations, loadMeetings, loadOutboxFor, loadProspects, loadStages } from '@/lib/leads/load'
+import { loadCompanies, loadConversations, loadOutboxFor, loadProspects, loadStages } from '@/lib/leads/load'
+import { meetingsByProspect, type Meeting } from '@/lib/meetings/load'
 import {
   EMAIL_STATUS, FIT_FILTERS, emailStatus, isDate, fitReasons, hasSignal, intentMeta, outboxMeta, personName, scoreOf, stageLabel, stageTone,
-  type LeadCompany, type LeadMeeting, type LeadProspect,
+  type LeadCompany, type LeadProspect,
 } from '@/lib/leads/metrics'
-import { formatDateTime, utcToZonedLocal } from '@/lib/dates'
+import { dateInZone, formatDateTime } from '@/lib/dates'
 import { uuid } from '@/lib/validation/schemas'
 import { EmptyState } from '@/components/ui/states'
 import { Chip } from '../../outreach/ui'
 import { Drawer } from '../drawer'
-import { MeetingControl } from '../meeting'
 import { Pill, PlainText } from '../ui'
 
 export const metadata: Metadata = { title: 'Leads' }
 
 const SHOWN = 300
-type Row = { key: string; company: LeadCompany | undefined; prospect: LeadProspect | undefined; stage: string; intent: string; meeting?: LeadMeeting }
+type Row = { key: string; company: LeadCompany | undefined; prospect: LeadProspect | undefined; stage: string; intent: string; meeting?: Meeting }
 type Search = { stage?: string; email?: string; signal?: string; open?: string }
 
 const STAGE_FILTERS = [
@@ -46,7 +46,7 @@ export default async function LeadsList({ searchParams }: { searchParams: Promis
   const ctx = await requireContext(['admin', 'reviewer'])
   const org = ctx.organization.id
   const sp = await searchParams
-  const [companies, prospects, stages, meetings] = await Promise.all([loadCompanies(org), loadProspects(org), loadStages(org), loadMeetings(org)])
+  const [companies, prospects, stages, meetings] = await Promise.all([loadCompanies(org), loadProspects(org), loadStages(org), meetingsByProspect(org)])
 
   if (!companies.length && !prospects.length) {
     return <EmptyState title="No leads yet.">Harvey adds companies and founders here as it finds them.</EmptyState>
@@ -172,9 +172,9 @@ async function LeadDrawer({ org, row, closeHref, timeZone }: { org: string; row:
       {p && (
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-line p-3">
           {row.meeting
-            ? <p className="text-sm"><Pill tone="success">Meeting booked</Pill> <b className="ml-1">{formatDateTime(row.meeting.start_at, timeZone)}</b>{row.meeting.note && <span className="text-ink-soft"> · {row.meeting.note}</span>}</p>
-            : <p className="muted">No meeting booked yet.</p>}
-          <MeetingControl prospectId={p.harvey_id} meeting={row.meeting ? { id: row.meeting.id, local: utcToZonedLocal(row.meeting.start_at, timeZone), label: formatDateTime(row.meeting.start_at, timeZone), note: row.meeting.note } : null} compact />
+            ? <p className="text-sm"><Pill tone="success">Booked by Harvey</Pill> <b className="ml-1">{formatDateTime(row.meeting.start_at, timeZone)}</b>{' '}
+                <Link className="link" href={'/meetings?date=' + dateInZone(timeZone, new Date(row.meeting.start_at))}>Open in Meetings →</Link></p>
+            : <p className="muted">No meeting booked yet. Calendly bookings appear here automatically.</p>}
         </div>
       )}
 

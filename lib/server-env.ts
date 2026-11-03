@@ -16,6 +16,8 @@ const schema = z.object({
   // Email via Resend (https://resend.com). EMAIL_FROM must be on a verified domain.
   RESEND_API_KEY: z.string().startsWith('re_').optional(),
   EMAIL_FROM: z.string().min(3).optional(),
+  // Calendly personal access token (Integrations → API & Webhooks). Read-only use.
+  CALENDLY_TOKEN: z.string().min(20).optional(),
 })
 
 // Trim whitespace/newlines and one pair of wrapping quotes — common copy-paste damage.
@@ -38,6 +40,7 @@ export function serverEnv() {
     VAPID_SUBJECT: blankToUndefined(process.env.VAPID_SUBJECT),
     RESEND_API_KEY: blankToUndefined(process.env.RESEND_API_KEY),
     EMAIL_FROM: blankToUndefined(process.env.EMAIL_FROM),
+    CALENDLY_TOKEN: blankToUndefined(process.env.CALENDLY_TOKEN),
   })
   return cached
 }

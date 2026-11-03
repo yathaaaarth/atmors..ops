@@ -253,39 +253,3 @@ describe('who can see leads', () => {
   })
 })
 
-describe('meetings', () => {
-  type Meeting = { id: string; status: string; start_at: string; prospect_harvey_id: string }
-  const inDays = (d: number) => new Date(Date.now() + d * 86400_000).toISOString()
-  const book = (who: Parameters<Db['as']>[0], pid: string, at: string, org = s.orgId) =>
-    db.as<Meeting>(who, `select * from public.book_lead_meeting($1, $2, $3, 'via Calendly')`, [org, pid, at]).then((r) => r[0])
-
-  it('admins and reviewers record a booking; booking again moves it', async () => {
-    const a = await book(s.reviewer, 'p1', inDays(2))
-    expect(a.status).toBe('booked')
-    const b = await book(s.admin, 'p1', inDays(3))
-    expect(b.id).toBe(a.id)
-    expect(new Date(b.start_at).getTime()).toBeGreaterThan(new Date(a.start_at).getTime())
-    expect((await db.as(s.reviewer, `select id from public.lead_meetings where status = 'booked'`)).length).toBe(1)
-  })
-
-  it('members cannot record or see meetings; bad input is refused', async () => {
-    await expectCode(book(s.member, 'p2', inDays(1)), 'OT403')
-    expect(await db.as(s.member, `select id from public.lead_meetings`)).toEqual([])
-    await expectCode(book(s.admin, 'nobody', inDays(1)), 'OT404')
-    await expectCode(book(s.admin, 'p2', inDays(400)), 'OT422')
-    await expectCode(book(s.admin, 'p2', inDays(-40)), 'OT422')
-    await expect(db.as(s.admin, `insert into public.lead_meetings (organization_id, prospect_harvey_id, start_at) values ($1, 'p2', now())`, [s.orgId])).rejects.toThrow()
-  })
-
-  it('cancel frees the slot; other orgs cannot touch it', async () => {
-    const m = await book(s.admin, 'p2', inDays(5))
-    const other = await db.seedOrg('Meet elsewhere', 'UTC')
-    await expectCode(db.as(other.admin, `select public.cancel_lead_meeting($1)`, [m.id]), 'OT404')
-    await expectCode(book(other.admin, 'p2', inDays(1), s.orgId), 'OT403')
-    await expectCode(db.as(s.member, `select public.cancel_lead_meeting($1)`, [m.id]), 'OT404')
-    const [c] = await db.as<Meeting>(s.reviewer, `select * from public.cancel_lead_meeting($1)`, [m.id])
-    expect(c.status).toBe('cancelled')
-    const again = await book(s.admin, 'p2', inDays(6))
-    expect(again.id).not.toBe(m.id)
-  })
-})

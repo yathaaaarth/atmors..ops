@@ -15,6 +15,8 @@ import { formatDateTime } from '@/lib/dates'
 import { LINK_LIMITS } from '@/lib/auth/access'
 import { loadSyncKey } from '@/lib/leads/load'
 import { HarveySyncKey } from './harvey-key'
+import { loadCalendlyState } from '@/lib/meetings/load'
+import { LinkCalendlyButton, SyncNowButton } from '../meetings/controls'
 
 export const metadata: Metadata = { title: 'Settings' }
 
@@ -28,6 +30,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     ? ((await (await createClient()).rpc('recent_refused_sign_ins', { p_limit: 15 })).data as { email: string | null; outcome: string; attempts: number; last_at: string }[] | null) ?? []
     : []
   const syncKey = ctx.role === 'admin' ? await loadSyncKey(ctx.organization.id) : null
+  const calendly = ctx.role === 'admin' ? await loadCalendlyState(ctx.organization.id) : null
+  const calendlyToken = Boolean(serverEnv().CALENDLY_TOKEN)
   return (
     <>
       <PageHeader title="Settings" />
@@ -60,6 +64,30 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <section className="card" aria-labelledby="org-h">
             <h2 id="org-h" className="h2 mb-3">Organization</h2>
             <OrgSettingsForm name={ctx.organization.name} timezone={ctx.organization.timezone} zones={zones} />
+          </section>
+        )}
+        {ctx.role === 'admin' && (
+          <section id="calendly" className="card scroll-mt-24" aria-labelledby="calendly-h">
+            <h2 id="calendly-h" className="h2 mb-1">Calendly</h2>
+            <p className="muted mb-3">Bookings on your Calendly appear in Meetings automatically (any Calendly plan). Harvey&apos;s are tagged “Booked by Harvey”.</p>
+            {!calendlyToken ? (
+              <ol className="list-decimal space-y-1.5 pl-5 text-sm text-ink-soft">
+                <li>In Calendly: <b>Integrations → API &amp; Webhooks → Personal access tokens → Generate new token</b>. Copy it.</li>
+                <li>In Vercel: this project → <b>Settings → Environment Variables</b> → add <code>CALENDLY_TOKEN</code> (Production) with the token, then redeploy.</li>
+                <li>Come back here and press <b>Use Calendly for this organization</b>.</li>
+              </ol>
+            ) : !calendly ? (
+              <LinkCalendlyButton />
+            ) : (
+              <div className="space-y-2 text-sm">
+                <p>
+                  Connected{calendly.account_name && <> to <b>{calendly.account_name}</b></>}.{' '}
+                  {calendly.last_synced_at ? `Last synced ${formatDateTime(calendly.last_synced_at, ctx.organization.timezone)}.` : 'Not synced yet.'}
+                </p>
+                {calendly.last_error && <p className="text-danger">Last sync failed: {calendly.last_error}</p>}
+                <SyncNowButton />
+              </div>
+            )}
           </section>
         )}
         {ctx.role === 'admin' && (

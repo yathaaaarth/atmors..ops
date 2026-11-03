@@ -236,9 +236,5 @@ export const leadDecisionSchema = z.discriminatedUnion('action', [
     body: z.string().trim().min(1, 'The email needs a body').max(20000),
   }),
 ])
-// Leads: a booked meeting (Harvey can't see Calendly). Local time in the org's zone.  Tags: LEADS
-export const leadMeetingSchema = z.object({
-  prospect_id: harveyId,
-  start_local: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'Pick a date and time'),
-  note: z.string().trim().max(500).default(''),
-})
+// Meetings (Calendly): how a past meeting went; null clears it.  Tags: MEETINGS
+export const meetingOutcomeSchema = z.object({ outcome: z.enum(['held', 'no_show']).nullable() })

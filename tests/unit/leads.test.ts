@@ -58,11 +58,3 @@ describe('decision input', () => {
   })
 })
 
-describe('meeting input', () => {
-  it('needs a lead id and a local date-time', async () => {
-    const { leadMeetingSchema } = await import('@/lib/validation/schemas')
-    expect(leadMeetingSchema.safeParse({ prospect_id: 'p1', start_local: '2026-11-20T15:30' }).success).toBe(true)
-    expect(leadMeetingSchema.safeParse({ prospect_id: 'p1', start_local: '20/11/2026' }).success).toBe(false)
-    expect(leadMeetingSchema.safeParse({ prospect_id: 'a b', start_local: '2026-11-20T15:30' }).success).toBe(false)
-  })
-})

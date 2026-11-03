@@ -111,10 +111,8 @@ The script logs counts only, for example:
 
 * Leads (prospects' names, emails, threads) is visible to **admins and reviewers** only.
   Plain members don't see the nav entry and the database refuses them.
-* Harvey can't see Calendly. When a booking email arrives, press **Mark meeting booked**
-  on the lead or its conversation (admins and reviewers). It shows as a pill in the Leads
-  table and conversations, counts in the funnel, and upcoming meetings appear on the
-  dashboard card. Filter the Leads table by **Meeting booked** to list them.
+* Booked meetings come from Calendly automatically (see `docs/MEETINGS.md`): Harvey's
+  are tagged **Booked by Harvey** and also show on the lead and its conversation.
 
 ## Security summary
 

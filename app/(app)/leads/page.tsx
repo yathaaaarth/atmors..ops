@@ -2,7 +2,8 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
-import { loadConversations, loadMeetings, loadPendingOutbox, loadSyncState, todayNumbers } from '@/lib/leads/load'
+import { loadConversations, loadPendingOutbox, loadSyncState, todayNumbers } from '@/lib/leads/load'
+import { meetingsByProspect } from '@/lib/meetings/load'
 import { funnel, isHot } from '@/lib/leads/metrics'
 import { EmptyState } from '@/components/ui/states'
 
@@ -12,7 +13,7 @@ export default async function LeadsOverview() {
   const ctx = await requireContext(['admin', 'reviewer'])
   const org = ctx.organization.id
   const [state, pending, convos, today, meetings] = await Promise.all([
-    loadSyncState(org), loadPendingOutbox(org), loadConversations(org, 200), todayNumbers(org, ctx.organization.timezone), loadMeetings(org),
+    loadSyncState(org), loadPendingOutbox(org), loadConversations(org, 200), todayNumbers(org, ctx.organization.timezone), meetingsByProspect(org),
   ])
 
   if (!state) {
@@ -25,7 +26,7 @@ export default async function LeadsOverview() {
     )
   }
 
-  const steps = [...funnel(state.stats), { k: 'meetings', label: 'Meetings booked', n: meetings.size }]
+  const steps = [...funnel(state.stats), { k: 'meetings', label: 'Meetings (Harvey)', n: meetings.size }]
   const max = Math.max(1, ...steps.map((s) => s.n))
   const drafts = pending.filter((o) => o.kind !== 'reply').length
   const replyDrafts = pending.filter((o) => o.kind === 'reply').length

@@ -4,12 +4,12 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
-import { loadCompanies, loadConversations, loadMeetings, loadPendingOutbox, loadProspects } from '@/lib/leads/load'
+import { loadCompanies, loadConversations, loadPendingOutbox, loadProspects } from '@/lib/leads/load'
+import { meetingsByProspect } from '@/lib/meetings/load'
 import { BOOKING_LINK, intentMeta, isDate, isHot, personName, stageLabel, stageTone } from '@/lib/leads/metrics'
-import { formatDateTime, utcToZonedLocal } from '@/lib/dates'
+import { dateInZone, formatDateTime } from '@/lib/dates'
 import { EmptyState, Notice } from '@/components/ui/states'
 import { Pill, PlainText } from '../ui'
-import { MeetingControl } from '../meeting'
 
 export const metadata: Metadata = { title: 'Lead conversations' }
 
@@ -17,7 +17,7 @@ export default async function LeadConversations() {
   const ctx = await requireContext(['admin', 'reviewer'])
   const org = ctx.organization.id
   const tz = ctx.organization.timezone
-  const [convos, prospects, companies, pending, meetings] = await Promise.all([loadConversations(org, 300), loadProspects(org), loadCompanies(org), loadPendingOutbox(org), loadMeetings(org)])
+  const [convos, prospects, companies, pending, meetings] = await Promise.all([loadConversations(org, 300), loadProspects(org), loadCompanies(org), loadPendingOutbox(org), meetingsByProspect(org)])
   const people = new Map(prospects.map((p) => [p.harvey_id, p]))
   const firms = new Map(companies.map((c) => [c.harvey_id, c]))
   const draftFor = new Set(pending.filter((o) => o.kind === 'reply').map((o) => o.conversation_harvey_id))
@@ -26,7 +26,7 @@ export default async function LeadConversations() {
   return (
     <>
       <Notice tone="info">
-        Harvey can&apos;t see Calendly bookings. When someone books via <span className="font-medium">{BOOKING_LINK}</span>, Calendly emails you: press <b>Mark meeting booked</b> on their conversation so the team sees it.
+        Bookings on <span className="font-medium">{BOOKING_LINK}</span> are fetched from Calendly automatically. Harvey&apos;s show here as <b>Booked by Harvey</b>; every booking is in <Link className="link" href="/meetings">Meetings</Link>.
       </Notice>
       {!ordered.length ? <div className="mt-4"><EmptyState title="No replies yet." /></div> : (
         <ul className="mt-4 space-y-3">
@@ -47,15 +47,10 @@ export default async function LeadConversations() {
                   <div className="flex flex-wrap gap-1.5">
                     <Pill tone={im.tone}>{im.label}</Pill>
                     {c.stage && <Pill tone={stageTone(c.stage)}>{stageLabel(c.stage)}</Pill>}
-                    {mt && <Pill tone="success">Meeting {formatDateTime(mt.start_at, tz)}</Pill>}
+                    {mt && <Pill tone="success">Booked by Harvey · {formatDateTime(mt.start_at, tz)}</Pill>}
                   </div>
                 </div>
-                {(hot || mt) && p && (
-                  <div className="mt-2">
-                    <MeetingControl compact prospectId={c.prospect_harvey_id}
-                      meeting={mt ? { id: mt.id, local: utcToZonedLocal(mt.start_at, tz), label: formatDateTime(mt.start_at, tz), note: mt.note } : null} />
-                  </div>
-                )}
+                {mt && <Link href={'/meetings?date=' + dateInZone(tz, new Date(mt.start_at))} className="link mt-2 inline-block text-sm">See the meeting →</Link>}
                 {draftFor.has(c.harvey_id) && <Link href="/leads/approvals" className="link mt-2 inline-block text-sm">Harvey drafted a reply — review it →</Link>}
                 {last && (
                   <details className="mt-3">

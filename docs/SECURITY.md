@@ -30,6 +30,7 @@ point back here.
 | Harvey dashboard token or prospect PII leaking from the laptop | Sync script reads the token at runtime and sends it only to loopback (refuses a non-loopback `HARVEY_URL`); logs counts only | `tests/db/harvey-sync.test.ts` |
 | Malicious email / reply text (prospects, scraped websites) | Rendered as plain text only (`PlainText`): no HTML, markdown or auto-linking; only `http(s)` links stored for websites and evidence | `tests/db/leads.test.ts` › cleans unsafe links |
 | Members reading prospects' names, emails and email threads | Leads tables readable only by admins and reviewers (RLS via `app.my_org_roles()`); pages and nav limited to the same roles | `tests/db/leads.test.ts` › who can see leads |
+| Calendly token leak / forged meetings | `CALENDLY_TOKEN` server-only, read-only GETs to `api.calendly.com` only; meetings written only by the service-role sync; users can only set a past meeting's outcome; meetings readable by admins/reviewers only | `tests/db/meetings.test.ts`, `tests/unit/meetings.test.ts` |
 | Non-admin approves a Harvey draft, or one that already went out | `decide_lead_outbox`: `app.require_admin` + mirrored status must be `pending_review`; OPS only queues intent and Harvey re-checks | `tests/db/leads.test.ts` › decisions |
 | Leaked secrets in git | `.env*` ignored; gitleaks in CI | CI |
 

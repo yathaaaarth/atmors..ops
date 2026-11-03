@@ -2,14 +2,18 @@
 // is waiting on a human, and how fresh the data is. Hidden until Harvey has
 // synced at least once.  Tags: LEADS
 import Link from 'next/link'
-import { loadMeetings, loadPendingOutbox, loadSyncState, todayNumbers } from '@/lib/leads/load'
+import { loadPendingOutbox, loadSyncState, todayNumbers } from '@/lib/leads/load'
+import { loadMeetingsBetween } from '@/lib/meetings/load'
 import { syncHealth } from '@/lib/leads/metrics'
 
 export async function LeadsCard({ orgId, timeZone }: { orgId: string; timeZone: string }) {
   const state = await loadSyncState(orgId)
   if (!state) return null
-  const [t, pending, meetings] = await Promise.all([todayNumbers(orgId, timeZone), loadPendingOutbox(orgId), loadMeetings(orgId)])
-  const upcoming = [...meetings.values()].filter((m) => new Date(m.start_at).getTime() > Date.now()).length
+  const [t, pending, meetings] = await Promise.all([
+    todayNumbers(orgId, timeZone), loadPendingOutbox(orgId),
+    loadMeetingsBetween(orgId, new Date().toISOString(), new Date(Date.now() + 366 * 86400_000).toISOString()),
+  ])
+  const upcoming = meetings.filter((m) => m.status === 'booked').length
   const h = syncHealth(state.last_push_at, Date.now())
   return (
     <section aria-labelledby="leads-h" className="mt-6">
@@ -30,7 +34,7 @@ export async function LeadsCard({ orgId, timeZone }: { orgId: string; timeZone: 
           {pending.length > 0
             ? <Link href="/leads/approvals" className="link">{pending.length} {pending.length === 1 ? 'draft' : 'drafts'} to approve →</Link>
             : <span className="text-ink-soft">No drafts waiting</span>}
-          {upcoming > 0 && <Link href="/leads/people?stage=meeting" className="link">{upcoming} upcoming {upcoming === 1 ? 'meeting' : 'meetings'} →</Link>}
+          {upcoming > 0 && <Link href="/meetings/upcoming" className="link">{upcoming} upcoming {upcoming === 1 ? 'meeting' : 'meetings'} →</Link>}
           <span className={h.tone === 'success' ? 'text-ink-soft' : h.tone === 'warn' ? 'text-warn' : 'text-danger'}>{h.label}</span>
         </p>
       </div>

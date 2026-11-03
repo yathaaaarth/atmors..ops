@@ -1,0 +1,32 @@
+# Fetches new Calendly bookings into OPS → Meetings every hour, so admins get
+# "new meeting booked" alerts even when nobody has the app open. (OPS also
+# fetches whenever someone opens Meetings, and Vercel Cron runs it daily.)
+# Opt-in: does nothing until the CRON_SECRET repository secret exists (the
+# same value as CRON_SECRET in Vercel).  Tags: MEETINGS
+name: Calendly sync
+on:
+  schedule:
+    - cron: '7 * * * *'   # hourly (UTC); GitHub may delay scheduled runs a little
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  APP_URL: https://atmorsops-seven.vercel.app
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Fetch Calendly bookings
+        if: env.CRON_SECRET != ''
+        run: |
+          code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/calendly")
+          echo "HTTP $code"
+          # Print only the counts / status, never the request.
+          head -c 300 /tmp/out.json; echo
+          test "$code" = "200"
