@@ -1,15 +1,16 @@
 // Progress notes, comments and deliverable links.  Tags: FR-005
 'use client'
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
+import { useRefresh } from '@/lib/client/use-refresh'
 
 export function CommentForm({ taskId }: { taskId: string }) {
-  const router = useRouter()
   const [kind, setKind] = useState<'comment' | 'progress' | 'deliverable_link'>('progress')
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [working, setBusy] = useState(false)
+  const [refreshing, refresh] = useRefresh()
+  const busy = working || refreshing
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -26,7 +27,7 @@ export function CommentForm({ taskId }: { taskId: string }) {
     if (!res.ok) return setError(res.details?.[0]?.message ?? res.message)
     form.reset()
     toast(kind === 'deliverable_link' ? 'Deliverable link added' : kind === 'progress' ? 'Progress note added' : 'Comment posted')
-    router.refresh()
+    refresh()
   }
 
   return (

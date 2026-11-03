@@ -10,6 +10,10 @@ export const lastOwnChange = () => ownChangeAt
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; message: string; details?: { path: string; message: string }[] }
 
+// A request that never answers (a dropped connection after the computer slept,
+// a stalled network) would otherwise leave its button "Working…" forever.
+const TIMEOUT_MS = 20_000
+
 export async function api<T = unknown>(
   path: string,
   method: 'POST' | 'PATCH' | 'DELETE' = 'POST',
@@ -23,12 +27,16 @@ export async function api<T = unknown>(
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     })
     const json = (await res.json().catch(() => ({}))) as { data?: T; error?: { message?: string; details?: { path: string; message: string }[] } }
     if (!res.ok) return { ok: false, status: res.status, message: json.error?.message ?? `Request failed (${res.status})`, details: json.error?.details }
     ownChangeAt = Date.now()
     return { ok: true, data: json.data as T }
-  } catch {
+  } catch (e) {
+    if ((e as Error)?.name === 'TimeoutError') {
+      return { ok: false, status: 0, message: 'The server took too long to answer. Reload to see whether it went through, then try again if needed.' }
+    }
     return { ok: false, status: 0, message: 'Network error — check your connection and try again.' }
   }
 }

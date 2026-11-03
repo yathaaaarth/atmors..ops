@@ -1,12 +1,13 @@
 'use client'
 // Tags: team help
 import { useEffect, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { Notice } from '@/components/ui/states'
 import { IconCheck, IconCheckDouble, IconMore, IconPencil, IconSend, IconTag, IconTrash, IconUndo } from '@/components/ui/icons'
 import { Linkify } from '@/components/ui/linkify'
+import { useRouter } from 'next/navigation'
+import { useRefresh } from '@/lib/client/use-refresh'
 
 /** Opens (and scrolls to) the request a notification linked to: /help#h-<id>. */
 export function OpenFromHash() {
@@ -23,8 +24,9 @@ export function OpenFromHash() {
 }
 
 export function AskHelpForm({ people, task }: { people: { id: string; name: string }[]; task?: { id: string; title: string } }) {
-  const router = useRouter()
-  const [busy, setBusy] = useState(false)
+  const [working, setBusy] = useState(false)
+  const [refreshing, refresh] = useRefresh()
+  const busy = working || refreshing
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
   if (people.length === 0) return <p className="muted">There’s no one else on the team yet.</p>
   return (
@@ -47,7 +49,7 @@ export function AskHelpForm({ people, task }: { people: { id: string; name: stri
         if (!r.ok) return setMsg({ tone: 'error', text: r.details?.[0]?.message ?? r.message })
         form.reset()
         toast('Help request sent')
-        router.refresh()
+        refresh()
       }}
     >
       <div>
@@ -80,9 +82,11 @@ export function HelpThread({ id, solved, about, me, unread, canMarkRead, otherRe
   id: string; solved: boolean; about: string | null; me: string; unread: boolean; canMarkRead: boolean
   otherReadAt: string | null; canDelete: boolean; first: Msg; replies: Msg[]
 }) {
-  const router = useRouter()
   const root = useRef<HTMLDivElement>(null)
-  const [busy, setBusy] = useState(false)
+  const router = useRouter()
+  const [working, setBusy] = useState(false)
+  const [refreshing, refresh] = useRefresh()
+  const busy = working || refreshing
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
@@ -93,7 +97,7 @@ export function HelpThread({ id, solved, about, me, unread, canMarkRead, otherRe
     setBusy(false)
     if (!r.ok) { setError(r.details?.[0]?.message ?? r.message); return false }
     if (success) toast(success)
-    router.refresh()
+    refresh()
     return true
   }
 

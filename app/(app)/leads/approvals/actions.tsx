@@ -3,30 +3,35 @@
 // applies it on its next sync. The database re-checks admin + pending state.
 // Tags: LEADS UX-CONFIRM
 import { useId, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
+import { useRefresh } from '@/lib/client/use-refresh'
 
 const QUEUED = 'Queued — Harvey applies it on next sync.'
 
+// `pending` is the action in flight, so its button says what it's doing; it
+// stays set until the refreshed page (with the decision) is on screen.
 function useDecide() {
-  const router = useRouter()
-  const [busy, setBusy] = useState(false)
-  async function decide(body: Record<string, unknown>) {
-    if (busy) return null
-    setBusy(true)
+  const [working, setWorking] = useState<string | null>(null)
+  const [refreshing, refresh] = useRefresh()
+  const [last, setLast] = useState<string | null>(null)
+  const pending = working ?? (refreshing ? last : null)
+  async function decide(body: { action: string } & Record<string, unknown>) {
+    if (pending) return null
+    setWorking(body.action)
+    setLast(body.action)
     const res = await api('/api/leads/decisions', 'POST', body)
-    setBusy(false)
+    setWorking(null)
     if (!res.ok) { toast(res.message, 'error'); return res.message }
     toast(QUEUED)
-    router.refresh()
+    refresh()
     return null
   }
-  return { busy, decide }
+  return { busy: pending !== null, pending, decide }
 }
 
 export function DraftActions({ id, kind, subject, body }: { id: string; kind: string; subject: string; body: string }) {
-  const { busy, decide } = useDecide()
+  const { busy, pending, decide } = useDecide()
   const ref = useRef<HTMLDialogElement>(null)
   const fid = useId()
   const [error, setError] = useState<string | null>(null)
@@ -43,9 +48,9 @@ export function DraftActions({ id, kind, subject, body }: { id: string; kind: st
 
   return (
     <div className="flex flex-wrap gap-2">
-      <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={() => decide({ action: 'approve', ids: [id] })}>Approve</button>
+      <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={() => decide({ action: 'approve', ids: [id] })}>{pending === 'approve' ? 'Approving…' : 'Approve'}</button>
       <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => { setError(null); ref.current?.showModal() }}>Edit</button>
-      <button type="button" className="btn-ghost btn-sm text-danger" disabled={busy} onClick={() => decide({ action: 'reject', ids: [id] })}>Reject</button>
+      <button type="button" className="btn-ghost btn-sm text-danger" disabled={busy} onClick={() => decide({ action: 'reject', ids: [id] })}>{pending === 'reject' ? 'Rejecting…' : 'Reject'}</button>
 
       <dialog ref={ref} aria-labelledby={`${fid}-h`} className="sheet sm:w-[min(44rem,calc(100vw-2rem))]">
         <form onSubmit={saveEdit} className="space-y-3 p-4">
@@ -76,7 +81,7 @@ export function ApproveAllForProspect({ ids }: { ids: string[] }) {
   if (ids.length < 2) return null
   return (
     <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => decide({ action: 'approve', ids: ids.slice(0, 10) })}>
-      Approve all {ids.length} for this prospect
+      {busy ? 'Approving…' : `Approve all ${ids.length} for this prospect`}
     </button>
   )
 }

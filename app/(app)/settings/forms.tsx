@@ -1,21 +1,22 @@
 'use client'
 // Tags: RPT-TZ §13 preferences
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { Notice } from '@/components/ui/states'
+import { useRefresh } from '@/lib/client/use-refresh'
 
 function useSave() {
-  const router = useRouter()
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [working, setBusy] = useState(false)
+  const [refreshing, refresh] = useRefresh()
+  const busy = working || refreshing
   const save = async (path: string, body: Record<string, unknown>) => {
     setBusy(true)
     const r = await api(path, 'PATCH', body)
     setBusy(false)
     setMsg(r.ok ? null : { tone: 'error', text: r.details?.[0]?.message ?? r.message })
-    if (r.ok) { toast('Settings saved'); router.refresh() }
+    if (r.ok) { toast('Settings saved'); refresh() }
   }
   return { msg, busy, save }
 }

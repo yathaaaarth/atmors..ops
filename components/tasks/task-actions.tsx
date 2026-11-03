@@ -11,6 +11,7 @@ import { toast } from '@/lib/client/toast'
 import type { TaskAction } from '@/lib/tasks/transitions'
 import { ActionDialog } from '@/components/ui/action-dialog'
 import { Notice } from '@/components/ui/states'
+import { useRefresh } from '@/lib/client/use-refresh'
 
 export function TaskActions({
   taskId,
@@ -26,14 +27,16 @@ export function TaskActions({
   nextDate: string
 }) {
   const router = useRouter()
-  const [busy, setBusy] = useState(false)
+  const [working, setBusy] = useState(false)
+  const [refreshing, refresh] = useRefresh()
+  const busy = working || refreshing
   const [error, setError] = useState<string | null>(null)
 
+  // Dialog actions: ActionDialog re-fetches the page itself once this succeeds.
   async function run(path: string, body: Record<string, unknown> = {}, success = 'Done.') {
     const res = await api(`/api/tasks/${taskId}/${path}`, 'POST', body, { idempotent: !['comments', 'carry-forward', 'archive'].includes(path) })
     if (!res.ok) return res.message
     toast(success)
-    router.refresh()
     return null
   }
 
@@ -42,8 +45,9 @@ export function TaskActions({
     setBusy(true)
     setError(null)
     const err = await run(path, {}, success)
-    if (err) setError(err)
     setBusy(false)
+    if (err) setError(err)
+    else refresh()
   }
 
   if (actions.length === 0 && !hint) return null
@@ -141,6 +145,7 @@ export function TaskActions({
             description="It disappears from every list. Past daily reports and its history keep it."
             confirmLabel="Delete"
             confirmClass="btn-danger"
+            refresh={false}
             onConfirm={async () => {
               const err = await run('archive', {}, 'Task deleted.')
               if (!err) router.push('/tasks')
