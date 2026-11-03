@@ -14,6 +14,13 @@ export type DraftResult = { ok: true; message: string } | { ok: false; status: n
 
 let client: Anthropic | undefined
 
+/** Status and the API's own reason (about the request, never the prospect data). */
+function apiReason(e: InstanceType<typeof Anthropic.APIError>) {
+  const body = e.error as { error?: { type?: string; message?: string } } | undefined
+  const msg = body?.error?.message ?? (e.status ? '' : e.message)
+  return [e.status ?? 'no response', body?.error?.type, msg?.slice(0, 200)].filter(Boolean).join(': ')
+}
+
 export function claudeConfigured() {
   return Boolean(serverEnv().ANTHROPIC_API_KEY)
 }
@@ -52,8 +59,9 @@ export async function draftNote(lead: DraftInput, pitch: string): Promise<DraftR
     }
     if (e instanceof Anthropic.RateLimitError) return { ok: false, status: 429, message: 'Claude is busy right now. Try again in a minute.' }
     if (e instanceof Anthropic.APIError) {
-      console.error('[linkedin] Claude API error', e.status)
-      return { ok: false, status: 502, message: 'Claude had a problem writing this one. Try again.' }
+      const why = apiReason(e)
+      console.error('[linkedin] Claude API error', why)
+      return { ok: false, status: 502, message: `Claude had a problem writing this one (${why}). Try again.` }
     }
     console.error('[linkedin] Claude request failed', (e as Error)?.name)
     return { ok: false, status: 502, message: 'Couldn’t reach Claude. Try again.' }

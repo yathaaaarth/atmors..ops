@@ -42,10 +42,17 @@ export type ExtractResult = { ok: true; leads: PastedLead[] } | { ok: false; sta
 
 let client: Anthropic | undefined
 
+/** Status and the API's own reason (about the request, never the prospect data). */
+function apiReason(e: InstanceType<typeof Anthropic.APIError>) {
+  const body = e.error as { error?: { type?: string; message?: string } } | undefined
+  const msg = body?.error?.message ?? (e.status ? '' : e.message)
+  return [e.status ?? 'no response', body?.error?.type, msg?.slice(0, 200)].filter(Boolean).join(': ')
+}
+
 export async function extractLeads(page: string): Promise<ExtractResult> {
   const apiKey = serverEnv().ANTHROPIC_API_KEY
   if (!apiKey) return { ok: false, status: 503, message: 'Claude isn’t set up yet: add ANTHROPIC_API_KEY in Vercel, then redeploy.' }
-  client ??= new Anthropic({ apiKey, timeout: 90_000, maxRetries: 1 })
+  client ??= new Anthropic({ apiKey, timeout: 100_000, maxRetries: 0 }) // one try fits the 120 s route limit
   try {
     const res = await client.beta.messages.parse({
       model: MODEL,
@@ -53,8 +60,6 @@ export async function extractLeads(page: string): Promise<ExtractResult> {
       system: SYSTEM,
       messages: [{ role: 'user', content: `<page>\n${page.replace(/<\/?\s*page\b[^>]*>/gi, '')}\n</page>` }],
       output_config: { effort: 'low', format: betaZodOutputFormat(Output) },
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
     })
     if (res.stop_reason === 'refusal') return { ok: false, status: 422, message: 'Claude declined to read this page.' }
     if (res.stop_reason === 'max_tokens' || !res.parsed_output) return { ok: false, status: 422, message: 'Couldn’t read the people on that page. Copy one page of results and try again.' }
@@ -66,8 +71,9 @@ export async function extractLeads(page: string): Promise<ExtractResult> {
     }
     if (e instanceof Anthropic.RateLimitError) return { ok: false, status: 429, message: 'Claude is busy right now. Try again in a minute.' }
     if (e instanceof Anthropic.APIError) {
-      console.error('[linkedin] Claude API error', e.status)
-      return { ok: false, status: 502, message: 'Claude had a problem reading the page. Try again.' }
+      const why = apiReason(e)
+      console.error('[linkedin] Claude API error', why)
+      return { ok: false, status: 502, message: `Claude had a problem reading the page (${why}). Try again.` }
     }
     console.error('[linkedin] Claude request failed', (e as Error)?.name)
     return { ok: false, status: 502, message: 'Couldn’t reach Claude. Try again.' }
