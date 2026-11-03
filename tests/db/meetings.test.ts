@@ -115,3 +115,14 @@ describe('access and outcomes', () => {
     expect(m).toEqual({ outcome: 'no_show', event_name: 'renamed' })
   })
 })
+
+describe('scheduler token', () => {
+  it('only the service role can check it; without Vault nothing matches', async () => {
+    const [r] = await db.as<{ ok: boolean }>('service_role', `select public.calendly_cron_token_ok($1) as ok`, ['x'.repeat(64)])
+    expect(r!.ok).toBe(false)
+    const [short] = await db.as<{ ok: boolean }>('service_role', `select public.calendly_cron_token_ok('abc') as ok`)
+    expect(short!.ok).toBe(false)
+    await expect(db.as(s.admin, `select public.calendly_cron_token_ok($1)`, ['x'.repeat(64)])).rejects.toThrow()
+    await expect(db.as('anon', `select public.calendly_cron_token_ok($1)`, ['x'.repeat(64)])).rejects.toThrow()
+  })
+})

@@ -24,9 +24,10 @@ Calendly plan, Free included** (only webhooks need a paid plan, and they aren't 
 
 | Trigger | When |
 |---|---|
+| Database scheduler (pg_cron → `/api/cron/calendly`) | **Every 2 minutes**, with OPS open or not. Its token lives only in Supabase Vault (`calendly_cron_token`) |
 | Someone opens **Meetings** | If the last fetch is over 2 minutes old; the page shows at once and new bookings appear a moment later |
 | **Sync now** button | Immediately |
-| GitHub Actions (`.github/workflows/calendly-sync.yml`) | Every hour, once the `CRON_SECRET` repo secret is set |
+| GitHub Actions (`.github/workflows/calendly-sync.yml`) | Every hour, once the `CRON_SECRET` repo secret is set (optional backup) |
 | Vercel Cron (`vercel.json`) | Daily, as a backstop |
 
 Each fetch covers bookings from 30 days ago to 180 days ahead and only re-reads events
@@ -41,7 +42,7 @@ Cancellations and reschedules update the meeting.
    (Production) = the token. Redeploy (Deployments → ⋯ → Redeploy).
 3. **OPS:** Settings → **Calendly** → **Use Calendly for this organization**. The first
    fetch runs at once. Existing bookings are imported without alerts.
-4. **Hourly alerts (optional but recommended):** GitHub → repo → **Settings → Secrets and
+4. **Extra hourly backup (optional):** GitHub → repo → **Settings → Secrets and
    variables → Actions → New repository secret** → name `CRON_SECRET`, value = the same
    `CRON_SECRET` as in Vercel.
 
