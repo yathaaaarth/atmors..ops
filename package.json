@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "@google/genai": "2.30.0",
-    "@hookform/resolvers": "5.9.1",
+    "@hookform/resolvers": "7.0.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.117.3",
     "next": "16.4.2",
