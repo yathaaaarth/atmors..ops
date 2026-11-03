@@ -20,6 +20,8 @@ const schema = z.object({
   CALENDLY_TOKEN: z.string().min(20).optional(),
   // Anthropic API key (console.anthropic.com → API keys): Claude drafts LinkedIn notes.
   ANTHROPIC_API_KEY: z.string().startsWith('sk-ant-').optional(),
+  // Google Gemini API key (aistudio.google.com → Get API key): Lincoln's notes and page reading.
+  GEMINI_API_KEY: z.string().min(20).optional(),
 })
 
 // Trim whitespace/newlines and one pair of wrapping quotes — common copy-paste damage.
@@ -44,6 +46,7 @@ export function serverEnv() {
     EMAIL_FROM: blankToUndefined(process.env.EMAIL_FROM),
     CALENDLY_TOKEN: blankToUndefined(process.env.CALENDLY_TOKEN),
     ANTHROPIC_API_KEY: blankToUndefined(process.env.ANTHROPIC_API_KEY),
+    GEMINI_API_KEY: blankToUndefined(process.env.GEMINI_API_KEY),
   })
   return cached
 }

@@ -118,12 +118,44 @@ ${fence(lead.recent_posts)}
 }
 
 // ------------------------------------------------------------- models -------
-/** Who writes the notes (and reads pasted pages). Costs are rough estimates. */
+// Who reads pasted pages and who writes the notes. Prices are Google's and
+// Anthropic's paid rates (Nov 2026); per-note costs are rough estimates.
+// "Free tier" = usable at $0 with a free Gemini key: daily request caps, and
+// Google may use what is sent to improve its products.
+export type ModelInfo = {
+  id: string; provider: 'google' | 'anthropic'; label: string; free: boolean
+  /** What it is and when to pick it. */
+  what: string
+  /** Rough cost per note on the paid tier. */
+  cost: string
+  status?: string
+}
 export const MODELS = [
-  { id: 'claude-haiku-5-5', label: 'Haiku 5.5', blurb: 'Cheapest (≈ $0.0005 a note). Plainer notes; edit more of them.' },
-  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', blurb: 'Middle (≈ $0.007 a note). Very good notes.' },
-  { id: 'claude-opus-5-5', label: 'Opus 5.5', blurb: 'Best (≈ $0.015 a note). Most personal, best with pasted posts.' },
-] as const
+  { id: 'gemini-3.5-flash-lite', provider: 'google', label: 'Gemini 3.5 Flash-Lite', free: true, cost: '≈ $0.0008 a note',
+    what: 'Google’s fast, low-cost model. Best for reading pasted Sales Navigator pages and simple notes from title, company and signal.' },
+  { id: 'gemini-3.6-flash', provider: 'google', label: 'Gemini 3.6 Flash', free: true, cost: '≈ $0.002 a note',
+    what: 'Google’s everyday model (the successor to 2.0 / 2.5 Flash). Writes natural, specific notes; the best free choice for writing.' },
+  { id: 'gemini-3.8-flash', provider: 'google', label: 'Gemini 3.8 Flash', free: true, cost: '≈ $0.002 a note',
+    what: 'Google’s newest Flash. A bit stronger than 3.6 at picking the detail worth mentioning; same price for now.', status: 'New' },
+  { id: 'gemini-3.1-flash-lite', provider: 'google', label: 'Gemini 3.1 Flash-Lite', free: true, cost: '≈ $0.0006 a note',
+    what: 'The cheapest Google model. Fine for reading pages; notes are plainer.', status: 'Google retires it on 7 May 2027' },
+  { id: 'gemini-3.1-pro-preview', provider: 'google', label: 'Gemini 3.1 Pro', free: false, cost: '≈ $0.01 a note',
+    what: 'Google’s strongest model. Most thoughtful notes when you paste their posts. Paid only (no free tier).', status: 'Preview' },
+  { id: 'gemini-2.5-pro', provider: 'google', label: 'Gemini 2.5 Pro', free: false, cost: '≈ $0.01 a note',
+    what: 'Older Pro model. Only works for Google accounts that already used it before.', status: 'Deprecated: becomes 3.8 Flash on 1 Dec 2026' },
+  { id: 'gemini-2.5-flash', provider: 'google', label: 'Gemini 2.5 Flash', free: true, cost: '≈ $0.001 a note',
+    what: 'Older Flash model. Works today; Google switches it to 3.5 Flash-Lite automatically.', status: 'Deprecated: becomes 3.5 Flash-Lite on 1 Dec 2026' },
+  { id: 'claude-haiku-5-5', provider: 'anthropic', label: 'Claude Haiku 5.5', free: false, cost: '≈ $0.0005 a note',
+    what: 'Anthropic’s fast, cheap model. Needs Anthropic credit.' },
+  { id: 'claude-sonnet-5-5', provider: 'anthropic', label: 'Claude Sonnet 5.5', free: false, cost: '≈ $0.007 a note',
+    what: 'Anthropic’s middle model. Very good notes. Needs Anthropic credit.' },
+  { id: 'claude-opus-5-5', provider: 'anthropic', label: 'Claude Opus 5.5', free: false, cost: '≈ $0.015 a note',
+    what: 'Anthropic’s strongest model. Most personal notes, best with pasted posts. Needs Anthropic credit.' },
+] as const satisfies readonly ModelInfo[]
 export type ModelId = (typeof MODELS)[number]['id']
-export const DEFAULT_MODEL: ModelId = 'claude-haiku-5-5'
-export const pickModel = (raw: string | null | undefined): ModelId => MODELS.find((m) => m.id === raw)?.id ?? DEFAULT_MODEL
+export const MODEL_IDS = MODELS.map((m) => m.id) as [ModelId, ...ModelId[]]
+export const DEFAULT_WRITE_MODEL: ModelId = 'gemini-3.6-flash'
+export const DEFAULT_READ_MODEL: ModelId = 'gemini-3.5-flash-lite'
+export const modelInfo = (id: ModelId): ModelInfo => MODELS.find((m) => m.id === id)!
+export const pickModel = (raw: string | null | undefined, fallback: ModelId = DEFAULT_WRITE_MODEL): ModelId =>
+  MODELS.find((m) => m.id === raw)?.id ?? fallback

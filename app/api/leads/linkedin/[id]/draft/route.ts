@@ -1,4 +1,4 @@
-// POST /api/leads/linkedin/:id/draft — Claude writes the connection note from
+// POST /api/leads/linkedin/:id/draft — the writing model (Gemini or Claude) writes the note from
 // what was copied off the prospect's profile, and it is saved as a draft for
 // approval. The prospect is read with the caller's own access (RLS), so only
 // admins and reviewers of its organization get here.  Tags: LEADS SEC-AUTHZ SEC-SECRETS

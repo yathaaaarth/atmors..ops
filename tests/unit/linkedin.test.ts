@@ -120,12 +120,20 @@ describe('paste from Sales Navigator', () => {
   })
 })
 
-describe('model setting', () => {
-  it('falls back to Haiku for anything unknown', async () => {
-    const { pickModel } = await import('@/lib/linkedin/message')
+describe('model settings', () => {
+  it('falls back to the default for anything unknown', async () => {
+    const { pickModel, DEFAULT_READ_MODEL } = await import('@/lib/linkedin/message')
     expect(pickModel('claude-opus-5-5')).toBe('claude-opus-5-5')
-    expect(pickModel('claude-sonnet-5-5')).toBe('claude-sonnet-5-5')
-    expect(pickModel('gpt-5')).toBe('claude-haiku-5-5')
-    expect(pickModel(null)).toBe('claude-haiku-5-5')
+    expect(pickModel('gemini-2.5-pro')).toBe('gemini-2.5-pro')
+    expect(pickModel('gemini-2.0-flash')).toBe('gemini-3.6-flash') // shut down by Google: not offered
+    expect(pickModel(null)).toBe('gemini-3.6-flash')
+    expect(pickModel(undefined, DEFAULT_READ_MODEL)).toBe('gemini-3.5-flash-lite')
+  })
+  it('every model fits the database shape and says what it does', async () => {
+    const { MODELS } = await import('@/lib/linkedin/message')
+    for (const m of MODELS) {
+      expect(m.id).toMatch(/^(gemini|claude)-[a-z0-9.-]{1,40}$/)
+      expect(m.what.length).toBeGreaterThan(20)
+    }
   })
 })

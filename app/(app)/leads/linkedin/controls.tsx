@@ -72,23 +72,33 @@ export function PitchForm({ pitch }: { pitch: string }) {
   )
 }
 
-/** Which Claude model reads pasted pages and writes the notes (admins). */
-export function ModelForm({ model }: { model: ModelId }) {
+/** The two models Lincoln uses (admins): one reads pasted pages, one writes notes. */
+export function ModelForm({ model, readModel }: { model: ModelId; readModel: ModelId }) {
   const { busy, run } = useAction()
-  const [value, setValue] = useState<ModelId>(model)
-  const name = useId()
+  const [write, setWrite] = useState<ModelId>(model)
+  const [read, setRead] = useState<ModelId>(readModel)
+  const fid = useId()
+  const label = (m: (typeof MODELS)[number]) => `${m.label}${m.free ? ' · free tier' : ' · paid'}${'status' in m ? ` · ${m.status}` : ''}`
   return (
-    <fieldset className="space-y-2" disabled={busy}>
-      <legend className="sr-only">Who writes the notes</legend>
-      {MODELS.map((m) => (
-        <label key={m.id} className={`flex cursor-pointer gap-3 rounded-lg border p-2.5 text-sm ${value === m.id ? 'border-brand bg-brand/5' : 'border-line'}`}>
-          <input type="radio" name={name} value={m.id} checked={value === m.id} onChange={() => setValue(m.id)} className="mt-0.5" />
-          <span><span className="font-medium">{m.label}</span><span className="block text-ink-soft">{m.blurb}</span></span>
-        </label>
-      ))}
-      <button type="button" className="btn-secondary btn-sm" disabled={busy || value === model}
-        onClick={() => void run('model', '/api/leads/linkedin/model', 'POST', { model: value }, `${MODELS.find((m) => m.id === value)?.label} writes the notes now`)}>
-        {busy ? 'Saving…' : 'Use this model'}
+    <fieldset className="space-y-3" disabled={busy}>
+      <legend className="sr-only">Models</legend>
+      <div>
+        <label htmlFor={`${fid}-w`} className="label">Writes the notes</label>
+        <select id={`${fid}-w`} className="input" value={write} onChange={(e) => setWrite(e.target.value as ModelId)}>
+          {MODELS.map((m) => <option key={m.id} value={m.id}>{label(m)}</option>)}
+        </select>
+        <p className="hint">{MODELS.find((m) => m.id === write)?.what}</p>
+      </div>
+      <div>
+        <label htmlFor={`${fid}-r`} className="label">Reads pasted Sales Navigator pages</label>
+        <select id={`${fid}-r`} className="input" value={read} onChange={(e) => setRead(e.target.value as ModelId)}>
+          {MODELS.map((m) => <option key={m.id} value={m.id}>{label(m)}</option>)}
+        </select>
+        <p className="hint">{MODELS.find((m) => m.id === read)?.what}</p>
+      </div>
+      <button type="button" className="btn-secondary btn-sm" disabled={busy || (write === model && read === readModel)}
+        onClick={() => void run('model', '/api/leads/linkedin/model', 'POST', { model: write, read_model: read }, 'Models saved')}>
+        {busy ? 'Saving…' : 'Save models'}
       </button>
     </fieldset>
   )

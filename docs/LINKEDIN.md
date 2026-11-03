@@ -9,10 +9,10 @@ risk to the LinkedIn account beyond normal use.
 1. **Add prospect**: name, profile link, company, headline, buying signal,
    their About text and 1–3 recent posts (copied from LinkedIn), and the
    sending ID (from Outreach → IDs).
-2. **Write with Lincoln**: Claude (the model picked in Lincoln settings, low effort) drafts a
+2. **Write with Lincoln**: the writing model picked in Lincoln settings drafts a
    connection note under 300 characters from the pitch and the prospect's
    details. If the note is too long, opens with "I noticed…" or has a link,
-   Claude is asked to fix it (at most twice). You can also write or edit it by hand.
+   the model is asked to fix it (at most twice). You can also write or edit it by hand.
 3. **Approve** (admins). Editing an approved note sends it back for approval,
    unless an admin uses "Save and approve".
 4. **Copy note and open LinkedIn**: copies the note and opens their profile.
@@ -45,12 +45,29 @@ Adding one prospect by hand also has Lincoln write the note straight away.
 Sales Navigator links (`/sales/lead/…`) keep their case (their ids are
 case-sensitive); `/in/` links are lower-cased so each person is matched once.
 
-## Model
+## Models
 
-Lincoln settings → **Who writes the notes**: Haiku 5.5 (default, cheapest),
-Sonnet 5.5 or Opus 5.5. The same model reads pasted Sales Navigator pages.
-Admins switch it; it applies to the next note. Every model needs Anthropic API
-credit (rough costs per note: Haiku ≈ $0.0005, Sonnet ≈ $0.007, Opus ≈ $0.015).
+Lincoln settings → **Models** has two pickers: **Writes the notes** (default
+Gemini 3.6 Flash) and **Reads pasted Sales Navigator pages** (default Gemini 3.5
+Flash-Lite). "What each model does" lists them all. Admins switch them; the
+change applies to the next note or paste.
+
+| Model | Free tier | Notes |
+|---|---|---|
+| Gemini 3.5 Flash-Lite | yes | fast, low cost; reading pages, simple notes |
+| Gemini 3.6 Flash | yes | everyday writer (successor to 2.0 / 2.5 Flash) |
+| Gemini 3.8 Flash | yes | newest Flash |
+| Gemini 3.1 Flash-Lite | yes | cheapest; Google retires it 7 May 2027 |
+| Gemini 3.1 Pro (preview) | no | strongest Google model |
+| Gemini 2.5 Pro | no | deprecated; only for keys that used it before; becomes 3.8 Flash on 1 Dec 2026 |
+| Gemini 2.5 Flash | yes | deprecated; becomes 3.5 Flash-Lite on 1 Dec 2026 |
+| Claude Haiku / Sonnet / Opus 5.5 | no | need Anthropic credit |
+
+Gemini 2.0 Flash is not offered: Google shut it down on 1 June 2026.
+
+Free tier: $0 with a free Gemini key, but with daily request limits (Lincoln
+shows "limit reached" and you continue later), and Google may use what is sent
+(prospects' names and posts) to improve its products. The paid tier doesn't.
 
 ## Who can do what
 
@@ -62,17 +79,18 @@ credit (rough costs per note: Haiku ≈ $0.0005, Sonnet ≈ $0.007, Opus ≈ $0.
 
 ## Setup
 
-- Vercel → Settings → Environment Variables: `ANTHROPIC_API_KEY` (from
-  console.anthropic.com → API keys), then redeploy. Without it the page works,
-  but notes are written by hand.
+- Vercel → Settings → Environment Variables: `GEMINI_API_KEY` (from
+  aistudio.google.com → Get API key) for Gemini models, and/or
+  `ANTHROPIC_API_KEY` (console.anthropic.com → API keys) for Claude models,
+  then redeploy. Without a key for the chosen model, notes are written by hand.
 - Leads → Lincoln: an admin fills in **What you offer** (the pitch).
 
 ## Safety
 
-- The API key lives only in Vercel; it is never stored in the database or sent
+- API keys live only in Vercel; it is never stored in the database or sent
   to the browser.
 - Profile text is copied from LinkedIn and treated as untrusted: it goes to
-  Claude inside a `<prospect>` block marked as data, and is shown back as plain
+  the model inside a `<prospect>` block marked as data, and is shown back as plain
   text only (no HTML, markdown or auto-linking). Prospect details are never
   logged.
 - Profile links must be `https://…linkedin.com/…` (checked in the browser and

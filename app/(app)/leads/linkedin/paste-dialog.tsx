@@ -2,7 +2,7 @@
 // "Paste from Sales Navigator" and "Write all". The person copies a Sales
 // Navigator page themselves (Ctrl+A, Ctrl+C); OPS never connects to LinkedIn.
 // The copied HTML goes into a detached document (never shown, nothing in it
-// runs) only to keep the profile links; Claude then lists the people, the
+// runs) only to keep the profile links; the reading model then lists the people, the
 // person ticks who to add, and Lincoln writes their notes.  Tags: LEADS SEC-XSS UX-STATES
 import { useId, useRef, useState } from 'react'
 import { api } from '@/lib/client/api'
@@ -34,7 +34,7 @@ export function WriteAll({ ids }: { ids: string[] }) {
   )
 }
 
-export function PasteDialog({ senders, claudeReady }: { senders: Sender[]; claudeReady: boolean }) {
+export function PasteDialog({ senders, claudeReady, canRead }: { senders: Sender[]; claudeReady: boolean; canRead: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   const fid = useId()
   const [text, setText] = useState('')
@@ -98,7 +98,8 @@ export function PasteDialog({ senders, claudeReady }: { senders: Sender[]; claud
   const progress = `Writing ${Math.min(written + 1, toWrite)} of ${toWrite}…`
   return (
     <>
-      <button type="button" className="btn-secondary" onClick={() => { reset(); ref.current?.showModal() }}>Paste from Sales Navigator</button>
+      <button type="button" className="btn-secondary" disabled={!canRead} title={canRead ? undefined : 'The reading model isn’t connected yet'}
+        onClick={() => { reset(); ref.current?.showModal() }}>Paste from Sales Navigator</button>
       <dialog ref={ref} aria-labelledby={`${fid}-h`} className="sheet sm:w-[min(48rem,calc(100vw-2rem))]" onCancel={(e) => { if (busy) e.preventDefault() }}>
         <div className="space-y-3 p-4">
           <h2 id={`${fid}-h`} className="h2">Paste from Sales Navigator</h2>
@@ -151,7 +152,7 @@ export function PasteDialog({ senders, claudeReady }: { senders: Sender[]; claud
                   </li>
                 ))}
               </ul>
-              {!claudeReady && <p className="hint">Lincoln isn’t set up to write yet, so they’ll wait under To write.</p>}
+              {!claudeReady && <p className="hint">The writing model isn’t connected yet, so they’ll wait under To write.</p>}
             </>
           )}
 

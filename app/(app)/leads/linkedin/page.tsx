@@ -8,7 +8,7 @@ import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
 import { loadLinkedinLeads, loadSettings } from '@/lib/linkedin/load'
 import { loadIds } from '@/lib/outreach/load'
-import { claudeConfigured } from '@/lib/linkedin/draft'
+import { providerReady } from '@/lib/linkedin/ai'
 import { countByView, DAILY_SOFT_CAP, MAX_CHARS, MODELS, pickView, STATUS_LABEL, VIEWS, type LinkedinLead } from '@/lib/linkedin/message'
 import { dateInZone } from '@/lib/dates'
 import { EmptyState, Notice } from '@/components/ui/states'
@@ -27,10 +27,13 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
   const org = ctx.organization.id
   const isAdmin = ctx.role === 'admin'
   const [leads, settings, ids, sp] = await Promise.all([loadLinkedinLeads(org), loadSettings(org), loadIds(org), searchParams])
-  const { pitch, model } = settings
-  const modelInfo = MODELS.find((m) => m.id === model)!
-  const claudeReady = claudeConfigured()
-  const canWrite = claudeReady && Boolean(pitch)
+  const { pitch, model, readModel } = settings
+  const writer = MODELS.find((m) => m.id === model)!
+  const reader = MODELS.find((m) => m.id === readModel)!
+  const keyFor = (m: (typeof MODELS)[number]) => (m.provider === 'google' ? 'GEMINI_API_KEY' : 'ANTHROPIC_API_KEY')
+  const writerReady = providerReady(model)
+  const readerReady = providerReady(readModel)
+  const canWrite = writerReady && Boolean(pitch)
 
   const counts = countByView(leads)
   const view = pickView(sp.show, counts)
@@ -66,7 +69,7 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
           then copy it and send it yourself on LinkedIn. Nothing is sent automatically.
         </p>
         <div className="flex flex-wrap gap-2">
-          <PasteDialog senders={senders} claudeReady={canWrite} />
+          <PasteDialog senders={senders} claudeReady={canWrite} canRead={readerReady} />
           <ProspectDialog senders={senders} trigger="Add prospect" autoWrite={canWrite} />
         </div>
       </div>
@@ -74,7 +77,8 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
 
       <div className="mb-4 space-y-2">
         {!pitch && <Notice tone="warn">Lincoln needs to know what you offer before it can write notes.{isAdmin ? ' Add it below.' : ' An admin adds it.'}</Notice>}
-        {!claudeReady && <Notice tone="info">Lincoln isn’t connected to Claude yet (ANTHROPIC_API_KEY in Vercel). Until then, write the notes yourself.</Notice>}
+        {!writerReady && <Notice tone="info">{writer.label} isn’t connected yet ({keyFor(writer)} in Vercel). Until then, write the notes yourself or pick another model in Lincoln settings.</Notice>}
+        {writerReady && !readerReady && <Notice tone="info">{reader.label} isn’t connected yet ({keyFor(reader)} in Vercel), so Paste from Sales Navigator won’t work until you add it or pick another reading model.</Notice>}
         {sentToday.size > 0 && (
           <ul className="flex flex-wrap gap-2 text-sm" aria-label="Sent today">
             {[...sentToday.entries()].map(([k, n]) => (
@@ -88,7 +92,7 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
         )}
         <details className="card" open={!pitch && isAdmin}>
           <summary className="cursor-pointer text-sm font-medium">
-            Lincoln settings <span className="font-normal text-ink-soft">· {modelInfo.label} writes the notes{pitch ? '' : ' · pitch missing'}</span>
+            Lincoln settings <span className="font-normal text-ink-soft">· {writer.label} writes, {reader.label} reads{pitch ? '' : ' · pitch missing'}</span>
           </summary>
           <div className="mt-3 grid gap-5 md:grid-cols-2">
             <div>
@@ -96,10 +100,32 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
               {isAdmin ? <PitchForm pitch={pitch} /> : <p className="text-sm">{pitch || 'Not set yet.'}</p>}
             </div>
             <div>
-              <h3 className="label">Who writes the notes</h3>
-              {isAdmin ? <ModelForm model={model} /> : <p className="text-sm">{modelInfo.label}: {modelInfo.blurb}</p>}
+              <h3 className="label">Models</h3>
+              {isAdmin
+                ? <ModelForm model={model} readModel={readModel} />
+                : <p className="text-sm">{writer.label} writes the notes; {reader.label} reads pasted pages.</p>}
             </div>
           </div>
+          <details className="mt-4 text-sm">
+            <summary className="cursor-pointer text-ink-soft">What each model does</summary>
+            <div className="mt-2 overflow-x-auto">
+              <table className="table">
+                <thead><tr><th>Model</th><th>Good for</th><th>Free tier</th><th>Paid, per note</th><th>Status</th></tr></thead>
+                <tbody>
+                  {MODELS.map((m) => (
+                    <tr key={m.id}>
+                      <td className="whitespace-nowrap font-medium">{m.label}</td>
+                      <td className="min-w-64">{m.what}</td>
+                      <td>{m.free ? 'Yes' : 'No'}</td>
+                      <td className="whitespace-nowrap">{m.cost}</td>
+                      <td>{'status' in m ? m.status : 'Stable'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="hint mt-2">Free tier: $0 with a free Gemini key, but with daily request limits, and Google may use what is sent (prospects’ names and posts) to improve its products. The paid tier doesn’t. Costs are rough estimates.</p>
+            </div>
+          </details>
         </details>
       </div>
 
