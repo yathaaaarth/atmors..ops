@@ -8,7 +8,7 @@ import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { useRefresh } from '@/lib/client/use-refresh'
 import { ActionDialog } from '@/components/ui/action-dialog'
-import { MAX_CHARS, SIGNAL_SUGGESTIONS, type LinkedinLead } from '@/lib/linkedin/message'
+import { MAX_CHARS, MODELS, SIGNAL_SUGGESTIONS, type LinkedinLead, type ModelId } from '@/lib/linkedin/message'
 
 type Sender = { id: string; code: string; person: string }
 
@@ -69,6 +69,28 @@ export function PitchForm({ pitch }: { pitch: string }) {
         placeholder="e.g. Done-for-you LinkedIn personal branding for founders: content, growth and profile optimization." />
       <button type="submit" className="btn-secondary btn-sm" disabled={busy}>{busy ? 'Saving…' : 'Save pitch'}</button>
     </form>
+  )
+}
+
+/** Which Claude model reads pasted pages and writes the notes (admins). */
+export function ModelForm({ model }: { model: ModelId }) {
+  const { busy, run } = useAction()
+  const [value, setValue] = useState<ModelId>(model)
+  const name = useId()
+  return (
+    <fieldset className="space-y-2" disabled={busy}>
+      <legend className="sr-only">Who writes the notes</legend>
+      {MODELS.map((m) => (
+        <label key={m.id} className={`flex cursor-pointer gap-3 rounded-lg border p-2.5 text-sm ${value === m.id ? 'border-brand bg-brand/5' : 'border-line'}`}>
+          <input type="radio" name={name} value={m.id} checked={value === m.id} onChange={() => setValue(m.id)} className="mt-0.5" />
+          <span><span className="font-medium">{m.label}</span><span className="block text-ink-soft">{m.blurb}</span></span>
+        </label>
+      ))}
+      <button type="button" className="btn-secondary btn-sm" disabled={busy || value === model}
+        onClick={() => void run('model', '/api/leads/linkedin/model', 'POST', { model: value }, `${MODELS.find((m) => m.id === value)?.label} writes the notes now`)}>
+        {busy ? 'Saving…' : 'Use this model'}
+      </button>
+    </fieldset>
   )
 }
 

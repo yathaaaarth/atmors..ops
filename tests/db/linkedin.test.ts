@@ -207,3 +207,16 @@ describe('status steps and tracker numbers', () => {
     expect(e.outreach_id).toBe(senderId)
   })
 })
+
+describe('model setting', () => {
+  it('starts on Haiku; only admins switch it, to a known model', async () => {
+    const org = await db.seedOrg('Model Co', 'UTC')
+    await db.as(org.admin, `select public.save_linkedin_pitch($1, 'x')`, [org.orgId])
+    const [a] = await db.as<{ model: string }>(org.reviewer, `select model from public.linkedin_settings where organization_id = $1`, [org.orgId])
+    expect(a.model).toBe('claude-haiku-5-5')
+    await expectCode(db.as(org.reviewer, `select public.save_linkedin_model($1, 'claude-opus-5-5')`, [org.orgId]), 'OT403')
+    await expectCode(db.as(org.admin, `select public.save_linkedin_model($1, 'gpt-5')`, [org.orgId]), 'OT422')
+    const [b] = await db.as<{ model: string; pitch: string }>(org.admin, `select * from public.save_linkedin_model($1, 'claude-sonnet-5-5')`, [org.orgId])
+    expect(b).toMatchObject({ model: 'claude-sonnet-5-5', pitch: 'x' })
+  })
+})

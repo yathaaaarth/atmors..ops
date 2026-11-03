@@ -119,3 +119,13 @@ describe('paste from Sales Navigator', () => {
     expect(out).not.toContain('/company/acme')
   })
 })
+
+describe('model setting', () => {
+  it('falls back to Haiku for anything unknown', async () => {
+    const { pickModel } = await import('@/lib/linkedin/message')
+    expect(pickModel('claude-opus-5-5')).toBe('claude-opus-5-5')
+    expect(pickModel('claude-sonnet-5-5')).toBe('claude-sonnet-5-5')
+    expect(pickModel('gpt-5')).toBe('claude-haiku-5-5')
+    expect(pickModel(null)).toBe('claude-haiku-5-5')
+  })
+})

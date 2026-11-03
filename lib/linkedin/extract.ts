@@ -9,8 +9,7 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import { z } from 'zod'
 import { serverEnv } from '@/lib/server-env'
 import { cleanPastedLeads, PASTE_MAX_LEADS, type PastedLead } from '@/lib/linkedin/paste'
-
-const MODEL = 'claude-opus-5-5'
+import type { ModelId } from '@/lib/linkedin/message'
 
 const Output = z.object({
   leads: z.array(z.object({
@@ -49,13 +48,13 @@ function apiReason(e: InstanceType<typeof Anthropic.APIError>) {
   return [e.status ?? 'no response', body?.error?.type, msg?.slice(0, 200)].filter(Boolean).join(': ')
 }
 
-export async function extractLeads(page: string): Promise<ExtractResult> {
+export async function extractLeads(page: string, model: ModelId): Promise<ExtractResult> {
   const apiKey = serverEnv().ANTHROPIC_API_KEY
   if (!apiKey) return { ok: false, status: 503, message: 'Claude isn’t set up yet: add ANTHROPIC_API_KEY in Vercel, then redeploy.' }
   client ??= new Anthropic({ apiKey, timeout: 100_000, maxRetries: 0 }) // one try fits the 120 s route limit
   try {
     const res = await client.beta.messages.parse({
-      model: MODEL,
+      model,
       max_tokens: 16000,
       system: SYSTEM,
       messages: [{ role: 'user', content: `<page>\n${page.replace(/<\/?\s*page\b[^>]*>/gi, '')}\n</page>` }],

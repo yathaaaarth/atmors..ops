@@ -272,3 +272,4 @@ export const linkedinPasteAddSchema = z.object({
     signal: text(300).default(''),
   })).min(1, 'Pick at least one person').max(25),
 })
+export const linkedinModelSchema = z.object({ model: z.enum(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']) })

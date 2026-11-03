@@ -9,7 +9,7 @@ risk to the LinkedIn account beyond normal use.
 1. **Add prospect**: name, profile link, company, headline, buying signal,
    their About text and 1–3 recent posts (copied from LinkedIn), and the
    sending ID (from Outreach → IDs).
-2. **Write with Lincoln**: Claude (`claude-opus-5-5`, low effort) drafts a
+2. **Write with Lincoln**: Claude (the model picked in Lincoln settings, low effort) drafts a
    connection note under 300 characters from the pitch and the prospect's
    details. If the note is too long, opens with "I noticed…" or has a link,
    Claude is asked to fix it (at most twice). You can also write or edit it by hand.
@@ -45,6 +45,13 @@ Adding one prospect by hand also has Lincoln write the note straight away.
 Sales Navigator links (`/sales/lead/…`) keep their case (their ids are
 case-sensitive); `/in/` links are lower-cased so each person is matched once.
 
+## Model
+
+Lincoln settings → **Who writes the notes**: Haiku 5.5 (default, cheapest),
+Sonnet 5.5 or Opus 5.5. The same model reads pasted Sales Navigator pages.
+Admins switch it; it applies to the next note. Every model needs Anthropic API
+credit (rough costs per note: Haiku ≈ $0.0005, Sonnet ≈ $0.007, Opus ≈ $0.015).
+
 ## Who can do what
 
 | | Admin | Reviewer | Member |
@@ -74,4 +81,4 @@ case-sensitive); `/in/` links are lower-cased so each person is matched once.
 - Tables are read-only for signed-in users (RLS: admins and reviewers of the
   organization); every change goes through the `*_linkedin_*` database functions.
 
-Migrations: `20261105000100_linkedin_outreach.sql`, `20261105000200_linkedin_url_case.sql`.
+Migrations: `20261105000100_linkedin_outreach.sql`, `20261105000200_linkedin_url_case.sql`, `20261105000300_linkedin_model.sql`.

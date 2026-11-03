@@ -116,3 +116,14 @@ Recent posts:
 ${fence(lead.recent_posts)}
 </prospect>`
 }
+
+// ------------------------------------------------------------- models -------
+/** Who writes the notes (and reads pasted pages). Costs are rough estimates. */
+export const MODELS = [
+  { id: 'claude-haiku-5-5', label: 'Haiku 5.5', blurb: 'Cheapest (≈ $0.0005 a note). Plainer notes; edit more of them.' },
+  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', blurb: 'Middle (≈ $0.007 a note). Very good notes.' },
+  { id: 'claude-opus-5-5', label: 'Opus 5.5', blurb: 'Best (≈ $0.015 a note). Most personal, best with pasted posts.' },
+] as const
+export type ModelId = (typeof MODELS)[number]['id']
+export const DEFAULT_MODEL: ModelId = 'claude-haiku-5-5'
+export const pickModel = (raw: string | null | undefined): ModelId => MODELS.find((m) => m.id === raw)?.id ?? DEFAULT_MODEL

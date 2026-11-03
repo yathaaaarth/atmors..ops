@@ -6,14 +6,14 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
-import { loadLinkedinLeads, loadPitch } from '@/lib/linkedin/load'
+import { loadLinkedinLeads, loadSettings } from '@/lib/linkedin/load'
 import { loadIds } from '@/lib/outreach/load'
 import { claudeConfigured } from '@/lib/linkedin/draft'
-import { countByView, DAILY_SOFT_CAP, MAX_CHARS, pickView, STATUS_LABEL, VIEWS, type LinkedinLead } from '@/lib/linkedin/message'
+import { countByView, DAILY_SOFT_CAP, MAX_CHARS, MODELS, pickView, STATUS_LABEL, VIEWS, type LinkedinLead } from '@/lib/linkedin/message'
 import { dateInZone } from '@/lib/dates'
 import { EmptyState, Notice } from '@/components/ui/states'
 import { Pill, PlainText } from '../ui'
-import { LeadActions, PitchForm, ProspectDialog } from './controls'
+import { LeadActions, ModelForm, PitchForm, ProspectDialog } from './controls'
 import { PasteDialog, WriteAll } from './paste-dialog'
 
 export const metadata: Metadata = { title: 'Lincoln · LinkedIn' }
@@ -26,7 +26,9 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
   const ctx = await requireContext(['admin', 'reviewer'])
   const org = ctx.organization.id
   const isAdmin = ctx.role === 'admin'
-  const [leads, pitch, ids, sp] = await Promise.all([loadLinkedinLeads(org), loadPitch(org), loadIds(org), searchParams])
+  const [leads, settings, ids, sp] = await Promise.all([loadLinkedinLeads(org), loadSettings(org), loadIds(org), searchParams])
+  const { pitch, model } = settings
+  const modelInfo = MODELS.find((m) => m.id === model)!
   const claudeReady = claudeConfigured()
   const canWrite = claudeReady && Boolean(pitch)
 
@@ -85,9 +87,18 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
           </ul>
         )}
         <details className="card" open={!pitch && isAdmin}>
-          <summary className="cursor-pointer text-sm font-medium">What you offer <span className="font-normal text-ink-soft">(Lincoln uses it in every note)</span></summary>
-          <div className="mt-3">
-            {isAdmin ? <PitchForm pitch={pitch} /> : <p className="text-sm">{pitch || 'Not set yet.'}</p>}
+          <summary className="cursor-pointer text-sm font-medium">
+            Lincoln settings <span className="font-normal text-ink-soft">· {modelInfo.label} writes the notes{pitch ? '' : ' · pitch missing'}</span>
+          </summary>
+          <div className="mt-3 grid gap-5 md:grid-cols-2">
+            <div>
+              <h3 className="label">What you offer <span className="font-normal text-ink-soft">(used in every note)</span></h3>
+              {isAdmin ? <PitchForm pitch={pitch} /> : <p className="text-sm">{pitch || 'Not set yet.'}</p>}
+            </div>
+            <div>
+              <h3 className="label">Who writes the notes</h3>
+              {isAdmin ? <ModelForm model={model} /> : <p className="text-sm">{modelInfo.label}: {modelInfo.blurb}</p>}
+            </div>
           </div>
         </details>
       </div>

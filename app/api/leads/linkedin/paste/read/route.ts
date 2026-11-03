@@ -6,12 +6,14 @@ import { apiContext } from '@/lib/api/context'
 import { ApiError } from '@/lib/api/errors'
 import { extractLeads } from '@/lib/linkedin/extract'
 import { linkedinPasteReadSchema } from '@/lib/validation/schemas'
+import { pickModel } from '@/lib/linkedin/message'
 
 export const maxDuration = 120
 
 export const POST = route({ body: linkedinPasteReadSchema, limit: 10 }, async ({ body, supabase }) => {
   const ctx = await apiContext(['admin', 'reviewer'])
-  const result = await extractLeads(body.text)
+  const { data: settings } = await supabase.from('linkedin_settings').select('model').eq('organization_id', ctx.organization.id).maybeSingle<{ model: string }>()
+  const result = await extractLeads(body.text, pickModel(settings?.model))
   if (!result.ok) throw new ApiError(result.status, result.status === 429 ? 'rate_limited' : result.status === 422 ? 'validation' : 'server_error', result.message)
   if (!result.leads.length) throw new ApiError(422, 'validation', 'No people with a profile link were found. Copy the page straight from Sales Navigator (Ctrl+A, Ctrl+C) and paste again.')
   const { data } = await supabase.from('linkedin_leads').select('profile_url').eq('organization_id', ctx.organization.id)
