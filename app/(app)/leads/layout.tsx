@@ -1,5 +1,5 @@
 // Leads: two channels. Harvey (the cold-email agent on the founder's laptop)
-// and Lincoln (LinkedIn notes Claude drafts and a person sends by hand). Each
+// and Lincoln (LinkedIn notes Gemini drafts and a person sends by hand). Each
 // button shows how much is waiting on you. Admins and reviewers only.  Tags: LEADS
 import { requireContext } from '@/lib/auth/context'
 import { harveyWaiting } from '@/lib/leads/load'

@@ -26,7 +26,6 @@
     "harvey:sync": "node --env-file=.env.local --disable-warning=ExperimentalWarning scripts/harvey-sync.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.0.0",
     "@google/genai": "2.30.0",
     "@hookform/resolvers": "5.9.1",
     "@supabase/ssr": "0.12.7",

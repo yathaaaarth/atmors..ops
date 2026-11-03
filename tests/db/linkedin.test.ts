@@ -208,16 +208,39 @@ describe('status steps and tracker numbers', () => {
   })
 })
 
-describe('model settings', () => {
-  it('start on Gemini; only admins switch them, to model-shaped names', async () => {
-    const org = await db.seedOrg('Model Co', 'UTC')
-    await db.as(org.admin, `select public.save_linkedin_pitch($1, 'x')`, [org.orgId])
-    const [a] = await db.as<{ model: string; read_model: string }>(org.reviewer, `select model, read_model from public.linkedin_settings where organization_id = $1`, [org.orgId])
-    expect(a).toEqual({ model: 'gemini-3.6-flash', read_model: 'gemini-3.5-flash-lite' })
-    await expectCode(db.as(org.reviewer, `select public.save_linkedin_models($1, 'claude-opus-5-5', 'gemini-3.5-flash-lite')`, [org.orgId]), 'OT403')
-    await expectCode(db.as(org.admin, `select public.save_linkedin_models($1, 'gpt-5', 'gemini-3.5-flash-lite')`, [org.orgId]), 'OT422')
-    await expectCode(db.as(org.admin, `select public.save_linkedin_models($1, 'gemini-3.6-flash', 'x; drop table')`, [org.orgId]), 'OT422')
-    const [b] = await db.as<{ model: string; read_model: string; pitch: string }>(org.admin, `select * from public.save_linkedin_models($1, 'gemini-2.5-pro', 'claude-haiku-5-5')`, [org.orgId])
-    expect(b).toMatchObject({ model: 'gemini-2.5-pro', read_model: 'claude-haiku-5-5', pitch: 'x' })
+describe('qualified replies', () => {
+  const save = (who: Who, id: string, verdict: string, reply = 'Sounds interesting, tell me more', draft = 'Happy to. Would a 20-minute call this week work?') =>
+    db.as<Lead & { their_reply: string; reply_verdict: string; reply_draft: string }>(who,
+      `select * from public.save_linkedin_reply($1, $2, $3, 'Asked for details', $4)`, [id, reply, verdict, draft]).then((r) => r[0])
+
+  it('only after the note is sent; qualified moves to Interested and counts in Outreach', async () => {
+    const before = await todayLog()
+    const a = await add(s.admin)
+    await message(s.admin, a.id, 'Hi', true)
+    await expectCode(save(s.admin, a.id, 'qualified'), 'OT409')
+    await status(s.admin, a.id, 'sent')
+    const r = await save(s.reviewer, a.id, 'qualified')
+    expect(r).toMatchObject({ status: 'interested', reply_verdict: 'qualified', their_reply: 'Sounds interesting, tell me more' })
+    expect(await todayLog()).toMatchObject({ sent: before.sent + 1, replies: before.replies + 1, positive: before.positive + 1 })
+    // A later "maybe" on the same thread steps back to Replied (positive taken off).
+    expect((await save(s.admin, a.id, 'maybe')).status).toBe('replied')
+    expect(await todayLog()).toMatchObject({ replies: before.replies + 1, positive: before.positive })
+  })
+
+  it('checks the verdict, the text and who may save', async () => {
+    const a = await add(s.admin)
+    await message(s.admin, a.id, 'Hi', true)
+    await status(s.admin, a.id, 'sent')
+    await expectCode(save(s.admin, a.id, 'hot'), 'OT422')
+    await expectCode(save(s.admin, a.id, 'maybe', '   '), 'OT422')
+    await expectCode(save(s.admin, a.id, 'maybe', 'ok', ''), 'OT422')
+    await expectCode(save(s.member, a.id, 'maybe'), 'OT404')
+    await expectCode(save(other.admin, a.id, 'maybe'), 'OT404')
+    expect((await save(s.admin, a.id, 'not_qualified', 'No thanks')).status).toBe('replied')
+  })
+
+  it('the model switch is gone', async () => {
+    const cols = await db.sql<{ column_name: string }>(`select column_name from information_schema.columns where table_name = 'linkedin_settings'`)
+    expect(cols.map((c) => c.column_name)).not.toContain('model')
   })
 })

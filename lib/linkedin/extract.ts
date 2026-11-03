@@ -1,4 +1,4 @@
-// "Paste from Sales Navigator": the model picked in Lincoln settings reads a
+// "Paste from Sales Navigator": Gemini 3.5 Flash-Lite (Lincoln's scraper) reads a
 // page the person copied themselves (Ctrl+A, Ctrl+C) and lists the people on
 // it. OPS never connects to LinkedIn. The page text is untrusted: the model
 // only fills a fixed JSON shape, and every person is checked again (LinkedIn
@@ -8,7 +8,7 @@ import 'server-only'
 import { z } from 'zod'
 import { ask } from '@/lib/linkedin/ai'
 import { cleanPastedLeads, PASTE_MAX_LEADS, type PastedLead } from '@/lib/linkedin/paste'
-import type { ModelId } from '@/lib/linkedin/message'
+import { LINCOLN_MODELS } from '@/lib/linkedin/message'
 
 const Output = z.object({
   leads: z.array(z.object({
@@ -37,8 +37,8 @@ Rules:
 
 export type ExtractResult = { ok: true; leads: PastedLead[] } | { ok: false; status: number; message: string }
 
-export async function extractLeads(page: string, model: ModelId): Promise<ExtractResult> {
-  const res = await ask(model, SYSTEM, [{ role: 'user', text: `<page>\n${page.replace(/<\/?\s*page\b[^>]*>/gi, '')}\n</page>` }],
+export async function extractLeads(page: string): Promise<ExtractResult> {
+  const res = await ask(LINCOLN_MODELS.scraper.id, SYSTEM, [{ role: 'user', text: `<page>\n${page.replace(/<\/?\s*page\b[^>]*>/gi, '')}\n</page>` }],
     { json: SCHEMA, maxTokens: 16000, timeoutMs: 100_000 })
   if (!res.ok) return res
   let parsed: unknown

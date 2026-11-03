@@ -3,7 +3,6 @@
 // Tags: SEC-INPUT FR-003 FR-005 FR-007 FR-011 FR-013 (PRD §15 Input safety)
 import { z } from 'zod'
 import { ASSIGNABLE_ROLES, PRIORITIES, TASK_STATUSES } from '@/lib/types'
-import { MODEL_IDS } from '@/lib/linkedin/message'
 
 export const uuid = z.uuid()
 export const isoDate = z
@@ -273,4 +272,4 @@ export const linkedinPasteAddSchema = z.object({
     signal: text(300).default(''),
   })).min(1, 'Pick at least one person').max(25),
 })
-export const linkedinModelSchema = z.object({ model: z.enum(MODEL_IDS), read_model: z.enum(MODEL_IDS) })
+export const linkedinReplySchema = z.object({ reply: z.string().trim().min(1, 'Paste their reply').max(4000) })

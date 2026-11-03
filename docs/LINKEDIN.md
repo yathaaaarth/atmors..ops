@@ -9,7 +9,7 @@ risk to the LinkedIn account beyond normal use.
 1. **Add prospect**: name, profile link, company, headline, buying signal,
    their About text and 1–3 recent posts (copied from LinkedIn), and the
    sending ID (from Outreach → IDs).
-2. **Write with Lincoln**: the writing model picked in Lincoln settings drafts a
+2. **Write with Lincoln**: Gemini 3.6 Flash drafts a
    connection note under 300 characters from the pitch and the prospect's
    details. If the note is too long, opens with "I noticed…" or has a link,
    the model is asked to fix it (at most twice). You can also write or edit it by hand.
@@ -47,27 +47,32 @@ case-sensitive); `/in/` links are lower-cased so each person is matched once.
 
 ## Models
 
-Lincoln settings → **Models** has two pickers: **Writes the notes** (default
-Gemini 3.6 Flash) and **Reads pasted Sales Navigator pages** (default Gemini 3.5
-Flash-Lite). "What each model does" lists them all. Admins switch them; the
-change applies to the next note or paste.
+Lincoln runs a fixed Google Gemini stack. One `GEMINI_API_KEY` covers all three:
 
-| Model | Free tier | Notes |
-|---|---|---|
-| Gemini 3.5 Flash-Lite | yes | fast, low cost; reading pages, simple notes |
-| Gemini 3.6 Flash | yes | everyday writer (successor to 2.0 / 2.5 Flash) |
-| Gemini 3.8 Flash | yes | newest Flash |
-| Gemini 3.1 Flash-Lite | yes | cheapest; Google retires it 7 May 2027 |
-| Gemini 3.1 Pro (preview) | no | strongest Google model |
-| Gemini 2.5 Pro | no | deprecated; only for keys that used it before; becomes 3.8 Flash on 1 Dec 2026 |
-| Gemini 2.5 Flash | yes | deprecated; becomes 3.5 Flash-Lite on 1 Dec 2026 |
-| Claude Haiku / Sonnet / Opus 5.5 | no | need Anthropic credit |
+| Job | Model |
+|---|---|
+| Scraper: reads pasted Sales Navigator pages | Gemini 3.5 Flash-Lite |
+| Cold messages: writes the connection notes | Gemini 3.6 Flash |
+| Qualified replies: judges replies, drafts answers | Gemini 3.8 Flash |
 
-Gemini 2.0 Flash is not offered: Google shut it down on 1 June 2026.
+Free tier: $0, but with daily request limits (Lincoln shows "limit reached";
+continue later), and Google may use what is sent (prospects' names, posts and
+replies) to improve its products. The paid tier doesn't.
 
-Free tier: $0 with a free Gemini key, but with daily request limits (Lincoln
-shows "limit reached" and you continue later), and Google may use what is sent
-(prospects' names and posts) to improve its products. The paid tier doesn't.
+## Qualified replies
+
+When a prospect answers on LinkedIn, open them in Lincoln (Sent / Replied tab)
+→ **Paste their reply**. Gemini 3.8 Flash returns a verdict (Qualified, Maybe,
+Not qualified), a one-line reason and a drafted answer:
+
+- Qualified: thanks them, answers questions, suggests a 20-minute call.
+- Maybe: answers the question or concern, asks one easy next question.
+- Not qualified: a short, gracious close.
+
+Saving moves them to **Interested** (qualified) or **Replied**, which updates the
+Outreach numbers the same way the buttons do. Edit the answer in the box, then
+**Copy answer and open LinkedIn** and send it yourself. A later reply can be
+pasted with **New reply from them**.
 
 ## Who can do what
 
@@ -80,9 +85,8 @@ shows "limit reached" and you continue later), and Google may use what is sent
 ## Setup
 
 - Vercel → Settings → Environment Variables: `GEMINI_API_KEY` (from
-  aistudio.google.com → Get API key) for Gemini models, and/or
-  `ANTHROPIC_API_KEY` (console.anthropic.com → API keys) for Claude models,
-  then redeploy. Without a key for the chosen model, notes are written by hand.
+  aistudio.google.com → Get API key), then redeploy. Without it, notes are
+  written by hand, and pasting pages and judging replies are off.
 - Leads → Lincoln: an admin fills in **What you offer** (the pitch).
 
 ## Safety
@@ -99,4 +103,4 @@ shows "limit reached" and you continue later), and Google may use what is sent
 - Tables are read-only for signed-in users (RLS: admins and reviewers of the
   organization); every change goes through the `*_linkedin_*` database functions.
 
-Migrations: `20261105000100_linkedin_outreach.sql`, `20261105000200_linkedin_url_case.sql`, `20261105000300_linkedin_model.sql`.
+Migrations: `20261105000100_linkedin_outreach.sql`, `20261105000200_linkedin_url_case.sql`, `20261105000300_linkedin_model.sql`, `20261105000400_linkedin_replies.sql` (adds replies, removes the model switch).

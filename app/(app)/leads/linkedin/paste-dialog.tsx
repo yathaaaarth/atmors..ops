@@ -34,7 +34,7 @@ export function WriteAll({ ids }: { ids: string[] }) {
   )
 }
 
-export function PasteDialog({ senders, claudeReady, canRead }: { senders: Sender[]; claudeReady: boolean; canRead: boolean }) {
+export function PasteDialog({ senders, aiReady, canRead }: { senders: Sender[]; aiReady: boolean; canRead: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   const fid = useId()
   const [text, setText] = useState('')
@@ -81,7 +81,7 @@ export function PasteDialog({ senders, claudeReady, canRead }: { senders: Sender
     if (!res.ok) { setPhase('idle'); return setError(res.message) }
     const { added, duplicates, failed } = res.data
     let note = `Added ${added.length}${duplicates ? `, ${duplicates} already on the list` : ''}${failed ? `, ${failed} couldn’t be added` : ''}.`
-    if (claudeReady && added.length) {
+    if (aiReady && added.length) {
       setPhase('writing')
       setToWrite(added.length)
       setWritten(0)
@@ -152,7 +152,7 @@ export function PasteDialog({ senders, claudeReady, canRead }: { senders: Sender
                   </li>
                 ))}
               </ul>
-              {!claudeReady && <p className="hint">The writing model isn’t connected yet, so they’ll wait under To write.</p>}
+              {!aiReady && <p className="hint">The writing model isn’t connected yet, so they’ll wait under To write.</p>}
             </>
           )}
 

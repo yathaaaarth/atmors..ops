@@ -1,4 +1,4 @@
-// POST /api/leads/linkedin/pitch — admins set what we offer (Claude uses it in
+// POST /api/leads/linkedin/pitch — admins set what we offer (Gemini uses it in
 // every LinkedIn note).  Tags: LEADS SEC-AUTHZ
 import { route, unwrap } from '@/lib/api/handler'
 import { apiContext } from '@/lib/api/context'

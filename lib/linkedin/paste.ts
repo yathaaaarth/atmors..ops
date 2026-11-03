@@ -1,6 +1,6 @@
 // "Paste from Sales Navigator" — the pure parts, shared by the browser and the
 // server: size limits, turning the copied page into plain text that keeps the
-// profile links, and checking each person Claude read off it.  Tags: LEADS SEC-INPUT
+// profile links, and checking each person the model read off it.  Tags: LEADS SEC-INPUT
 export const PASTE_MAX_LEADS = 25
 export const PASTE_MAX_CHARS = 50_000
 /** Used when a card shows no signal badge (the field is required). */

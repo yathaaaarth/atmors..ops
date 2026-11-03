@@ -1,4 +1,4 @@
-// Lincoln (LinkedIn outreach, copy and paste): add a prospect from LinkedIn, Claude
+// Lincoln (LinkedIn outreach, copy and paste): add a prospect from LinkedIn, Gemini
 // drafts a connection note under 300 characters, an admin approves it, and a
 // person sends it by hand. OPS never logs in to or sends from LinkedIn.
 // Profile text and notes are untrusted and shown as plain text only.
@@ -8,15 +8,18 @@ import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
 import { loadLinkedinLeads, loadSettings } from '@/lib/linkedin/load'
 import { loadIds } from '@/lib/outreach/load'
-import { providerReady } from '@/lib/linkedin/ai'
-import { countByView, DAILY_SOFT_CAP, MAX_CHARS, MODELS, pickView, STATUS_LABEL, VIEWS, type LinkedinLead } from '@/lib/linkedin/message'
+import { geminiReady } from '@/lib/linkedin/ai'
+import { countByView, DAILY_SOFT_CAP, LINCOLN_MODELS, MAX_CHARS, pickView, STATUS_LABEL, VERDICT_LABEL, VIEWS, type LinkedinLead } from '@/lib/linkedin/message'
 import { dateInZone } from '@/lib/dates'
 import { EmptyState, Notice } from '@/components/ui/states'
 import { Pill, PlainText } from '../ui'
-import { LeadActions, ModelForm, PitchForm, ProspectDialog } from './controls'
+import { LeadActions, PitchForm, ProspectDialog } from './controls'
+import { AnswerBox, PasteReplyDialog } from './reply-dialog'
 import { PasteDialog, WriteAll } from './paste-dialog'
 
 export const metadata: Metadata = { title: 'Lincoln · LinkedIn' }
+
+const VERDICT_TONE: Record<NonNullable<LinkedinLead['reply_verdict']>, string> = { qualified: 'success', maybe: 'warn', not_qualified: 'neutral' }
 
 const TONE: Record<LinkedinLead['status'], string> = {
   new: 'neutral', draft: 'warn', approved: 'info', sent: 'neutral', replied: 'info', interested: 'success', skipped: 'neutral',
@@ -27,13 +30,9 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
   const org = ctx.organization.id
   const isAdmin = ctx.role === 'admin'
   const [leads, settings, ids, sp] = await Promise.all([loadLinkedinLeads(org), loadSettings(org), loadIds(org), searchParams])
-  const { pitch, model, readModel } = settings
-  const writer = MODELS.find((m) => m.id === model)!
-  const reader = MODELS.find((m) => m.id === readModel)!
-  const keyFor = (m: (typeof MODELS)[number]) => (m.provider === 'google' ? 'GEMINI_API_KEY' : 'ANTHROPIC_API_KEY')
-  const writerReady = providerReady(model)
-  const readerReady = providerReady(readModel)
-  const canWrite = writerReady && Boolean(pitch)
+  const { pitch } = settings
+  const ready = geminiReady()
+  const canWrite = ready && Boolean(pitch)
 
   const counts = countByView(leads)
   const view = pickView(sp.show, counts)
@@ -69,7 +68,7 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
           then copy it and send it yourself on LinkedIn. Nothing is sent automatically.
         </p>
         <div className="flex flex-wrap gap-2">
-          <PasteDialog senders={senders} claudeReady={canWrite} canRead={readerReady} />
+          <PasteDialog senders={senders} aiReady={canWrite} canRead={ready} />
           <ProspectDialog senders={senders} trigger="Add prospect" autoWrite={canWrite} />
         </div>
       </div>
@@ -77,8 +76,7 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
 
       <div className="mb-4 space-y-2">
         {!pitch && <Notice tone="warn">Lincoln needs to know what you offer before it can write notes.{isAdmin ? ' Add it below.' : ' An admin adds it.'}</Notice>}
-        {!writerReady && <Notice tone="info">{writer.label} isn’t connected yet ({keyFor(writer)} in Vercel). Until then, write the notes yourself or pick another model in Lincoln settings.</Notice>}
-        {writerReady && !readerReady && <Notice tone="info">{reader.label} isn’t connected yet ({keyFor(reader)} in Vercel), so Paste from Sales Navigator won’t work until you add it or pick another reading model.</Notice>}
+        {!ready && <Notice tone="info">Gemini isn’t connected yet (GEMINI_API_KEY in Vercel). Until then, write notes yourself; pasting pages and judging replies need it.</Notice>}
         {sentToday.size > 0 && (
           <ul className="flex flex-wrap gap-2 text-sm" aria-label="Sent today">
             {[...sentToday.entries()].map(([k, n]) => (
@@ -92,40 +90,22 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
         )}
         <details className="card" open={!pitch && isAdmin}>
           <summary className="cursor-pointer text-sm font-medium">
-            Lincoln settings <span className="font-normal text-ink-soft">· {writer.label} writes, {reader.label} reads{pitch ? '' : ' · pitch missing'}</span>
+            Lincoln settings <span className="font-normal text-ink-soft">{pitch ? '' : '· pitch missing'}</span>
           </summary>
           <div className="mt-3 grid gap-5 md:grid-cols-2">
             <div>
-              <h3 className="label">What you offer <span className="font-normal text-ink-soft">(used in every note)</span></h3>
+              <h3 className="label">What you offer <span className="font-normal text-ink-soft">(used in every note and answer)</span></h3>
               {isAdmin ? <PitchForm pitch={pitch} /> : <p className="text-sm">{pitch || 'Not set yet.'}</p>}
             </div>
             <div>
-              <h3 className="label">Models</h3>
-              {isAdmin
-                ? <ModelForm model={model} readModel={readModel} />
-                : <p className="text-sm">{writer.label} writes the notes; {reader.label} reads pasted pages.</p>}
+              <h3 className="label">Models <span className="font-normal text-ink-soft">(one GEMINI_API_KEY covers all three)</span></h3>
+              <ul className="space-y-1.5 text-sm">
+                {Object.values(LINCOLN_MODELS).map((m) => (
+                  <li key={m.id}><span className="font-medium">{m.label}</span> <span className="text-ink-soft">· {m.job}</span></li>
+                ))}
+              </ul>
             </div>
           </div>
-          <details className="mt-4 text-sm">
-            <summary className="cursor-pointer text-ink-soft">What each model does</summary>
-            <div className="mt-2 overflow-x-auto">
-              <table className="table">
-                <thead><tr><th>Model</th><th>Good for</th><th>Free tier</th><th>Paid, per note</th><th>Status</th></tr></thead>
-                <tbody>
-                  {MODELS.map((m) => (
-                    <tr key={m.id}>
-                      <td className="whitespace-nowrap font-medium">{m.label}</td>
-                      <td className="min-w-64">{m.what}</td>
-                      <td>{m.free ? 'Yes' : 'No'}</td>
-                      <td className="whitespace-nowrap">{m.cost}</td>
-                      <td>{'status' in m ? m.status : 'Stable'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="hint mt-2">Free tier: $0 with a free Gemini key, but with daily request limits, and Google may use what is sent (prospects’ names and posts) to improve its products. The paid tier doesn’t. Costs are rough estimates.</p>
-            </div>
-          </details>
         </details>
       </div>
 
@@ -178,7 +158,28 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
                     </details>
                   )}
 
-                  <LeadActions lead={l} isAdmin={isAdmin} claudeReady={canWrite} />
+                  {['sent', 'replied', 'interested'].includes(l.status) && (
+                    <section className="space-y-2 rounded-lg border border-line p-3" aria-label="Their reply">
+                      {l.reply_verdict
+                        ? (
+                          <>
+                            <p className="flex flex-wrap items-center gap-2 text-sm">
+                              <Pill tone={VERDICT_TONE[l.reply_verdict]}>{VERDICT_LABEL[l.reply_verdict]}</Pill>
+                              {l.reply_reason && <span className="text-ink-soft">{l.reply_reason}</span>}
+                            </p>
+                            <details className="text-sm">
+                              <summary className="cursor-pointer text-ink-soft">Their reply</summary>
+                              <PlainText text={l.their_reply} className="mt-1 max-h-48 overflow-y-auto rounded-md bg-canvas p-2" />
+                            </details>
+                            <AnswerBox key={l.reply_draft} draft={l.reply_draft} profileUrl={l.profile_url} />
+                          </>
+                        )
+                        : <p className="muted">When they reply on LinkedIn, paste it here: Lincoln judges if they’re qualified and drafts your answer.</p>}
+                      <PasteReplyDialog id={l.id} name={l.name} again={Boolean(l.reply_verdict)} ready={ready} />
+                    </section>
+                  )}
+
+                  <LeadActions lead={l} isAdmin={isAdmin} aiReady={canWrite} />
                 </article>
               </li>
             ))}

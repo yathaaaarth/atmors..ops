@@ -8,7 +8,7 @@ import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { useRefresh } from '@/lib/client/use-refresh'
 import { ActionDialog } from '@/components/ui/action-dialog'
-import { MAX_CHARS, MODELS, SIGNAL_SUGGESTIONS, type LinkedinLead, type ModelId } from '@/lib/linkedin/message'
+import { MAX_CHARS, SIGNAL_SUGGESTIONS, type LinkedinLead } from '@/lib/linkedin/message'
 
 type Sender = { id: string; code: string; person: string }
 
@@ -69,38 +69,6 @@ export function PitchForm({ pitch }: { pitch: string }) {
         placeholder="e.g. Done-for-you LinkedIn personal branding for founders: content, growth and profile optimization." />
       <button type="submit" className="btn-secondary btn-sm" disabled={busy}>{busy ? 'Saving…' : 'Save pitch'}</button>
     </form>
-  )
-}
-
-/** The two models Lincoln uses (admins): one reads pasted pages, one writes notes. */
-export function ModelForm({ model, readModel }: { model: ModelId; readModel: ModelId }) {
-  const { busy, run } = useAction()
-  const [write, setWrite] = useState<ModelId>(model)
-  const [read, setRead] = useState<ModelId>(readModel)
-  const fid = useId()
-  const label = (m: (typeof MODELS)[number]) => `${m.label}${m.free ? ' · free tier' : ' · paid'}${'status' in m ? ` · ${m.status}` : ''}`
-  return (
-    <fieldset className="space-y-3" disabled={busy}>
-      <legend className="sr-only">Models</legend>
-      <div>
-        <label htmlFor={`${fid}-w`} className="label">Writes the notes</label>
-        <select id={`${fid}-w`} className="input" value={write} onChange={(e) => setWrite(e.target.value as ModelId)}>
-          {MODELS.map((m) => <option key={m.id} value={m.id}>{label(m)}</option>)}
-        </select>
-        <p className="hint">{MODELS.find((m) => m.id === write)?.what}</p>
-      </div>
-      <div>
-        <label htmlFor={`${fid}-r`} className="label">Reads pasted Sales Navigator pages</label>
-        <select id={`${fid}-r`} className="input" value={read} onChange={(e) => setRead(e.target.value as ModelId)}>
-          {MODELS.map((m) => <option key={m.id} value={m.id}>{label(m)}</option>)}
-        </select>
-        <p className="hint">{MODELS.find((m) => m.id === read)?.what}</p>
-      </div>
-      <button type="button" className="btn-secondary btn-sm" disabled={busy || (write === model && read === readModel)}
-        onClick={() => void run('model', '/api/leads/linkedin/model', 'POST', { model: write, read_model: read }, 'Models saved')}>
-        {busy ? 'Saving…' : 'Save models'}
-      </button>
-    </fieldset>
   )
 }
 
@@ -238,7 +206,7 @@ function MessageDialog({ id, message, isAdmin, trigger, triggerClass }: { id: st
   )
 }
 
-export function LeadActions({ lead, isAdmin, claudeReady }: { lead: Pick<LinkedinLead, 'id' | 'status' | 'message' | 'profile_url' | 'name'>; isAdmin: boolean; claudeReady: boolean }) {
+export function LeadActions({ lead, isAdmin, aiReady }: { lead: Pick<LinkedinLead, 'id' | 'status' | 'message' | 'profile_url' | 'name'>; isAdmin: boolean; aiReady: boolean }) {
   const { pending, busy, run } = useAction()
   const [copied, setCopied] = useState(false)
   const base = `/api/leads/linkedin/${lead.id}`
@@ -272,14 +240,14 @@ export function LeadActions({ lead, isAdmin, claudeReady }: { lead: Pick<Linkedi
           {pending === 'approved' ? 'Approving…' : 'Approve'}
         </button>
       )}
-      {canWrite && claudeReady && (
+      {canWrite && aiReady && (
         <button type="button" className={s === 'new' ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} disabled={busy} onClick={write}>
           {pending === 'write' ? 'Lincoln is writing…' : s === 'new' ? 'Write with Lincoln' : 'Rewrite with Lincoln'}
         </button>
       )}
       {canWrite && (
         <MessageDialog key={lead.message} id={lead.id} message={lead.message} isAdmin={isAdmin}
-          trigger={lead.message ? 'Edit note' : 'Write it myself'} triggerClass={s === 'new' && !claudeReady ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} />
+          trigger={lead.message ? 'Edit note' : 'Write it myself'} triggerClass={s === 'new' && !aiReady ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} />
       )}
       {s === 'sent' && (
         <>
