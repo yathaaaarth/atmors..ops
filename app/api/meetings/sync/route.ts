@@ -1,13 +1,17 @@
 // POST /api/meetings/sync — admin/reviewer "Sync now": fetch Calendly immediately.
+// { if_stale: true } (sent when Meetings opens) skips it if the last sync is under 2 minutes old.
 // Tags: MEETINGS SEC-AUTHZ
 import { route } from '@/lib/api/handler'
 import { apiContext } from '@/lib/api/context'
 import { ApiError } from '@/lib/api/errors'
 import { syncCalendly } from '@/lib/meetings/sync'
+import { meetingSyncSchema } from '@/lib/validation/schemas'
 
-export const POST = route({ limit: 6 }, async () => {
+const STALE_MS = 2 * 60_000
+
+export const POST = route<Record<string, never>, typeof meetingSyncSchema>({ body: meetingSyncSchema, limit: 12 }, async ({ body }) => {
   await apiContext(['admin', 'reviewer'])
-  const r = await syncCalendly()
+  const r = await syncCalendly({ minAgeMs: body.if_stale ? STALE_MS : 0 })
   if (!r.ok) throw new ApiError(502, 'server_error', r.error)
   return r
 })

@@ -21,7 +21,7 @@ Calendly plan, Free included** (only webhooks need a paid plan, and they aren't 
 
 | Trigger | When |
 |---|---|
-| Someone opens **Meetings** | If the last fetch is over 2 minutes old (the page waits at most 5 s) |
+| Someone opens **Meetings** | If the last fetch is over 2 minutes old; the page shows at once and new bookings appear a moment later |
 | **Sync now** button | Immediately |
 | GitHub Actions (`.github/workflows/calendly-sync.yml`) | Every hour, once the `CRON_SECRET` repo secret is set |
 | Vercel Cron (`vercel.json`) | Daily, as a backstop |

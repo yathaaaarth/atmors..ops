@@ -237,4 +237,6 @@ export const leadDecisionSchema = z.discriminatedUnion('action', [
   }),
 ])
 // Meetings (Calendly): how a past meeting went; null clears it.  Tags: MEETINGS
+/** Sync now (manual) or, with if_stale, the quiet refresh when Meetings opens. */
+export const meetingSyncSchema = z.object({ if_stale: z.boolean().optional() }).strict()
 export const meetingOutcomeSchema = z.object({ outcome: z.enum(['held', 'no_show']).nullable() })

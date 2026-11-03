@@ -41,11 +41,3 @@ export async function syncCalendly({ minAgeMs = 0 }: { minAgeMs?: number } = {})
     return { ok: false, error: message }
   }
 }
-
-/** Refresh in the background of a page render, but never hold the page more than `waitMs`. */
-export async function refreshIfStale(waitMs = 5000) {
-  await Promise.race([
-    syncCalendly({ minAgeMs: 2 * 60_000 }).catch(() => null),
-    new Promise((r) => setTimeout(r, waitMs)),
-  ])
-}
