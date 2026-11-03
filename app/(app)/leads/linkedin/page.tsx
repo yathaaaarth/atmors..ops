@@ -1,4 +1,4 @@
-// LinkedIn outreach, copy and paste: add a prospect from LinkedIn, Claude
+// Lincoln (LinkedIn outreach, copy and paste): add a prospect from LinkedIn, Claude
 // drafts a connection note under 300 characters, an admin approves it, and a
 // person sends it by hand. OPS never logs in to or sends from LinkedIn.
 // Profile text and notes are untrusted and shown as plain text only.
@@ -15,7 +15,7 @@ import { EmptyState, Notice } from '@/components/ui/states'
 import { Pill, PlainText } from '../ui'
 import { LeadActions, PitchForm, ProspectDialog } from './controls'
 
-export const metadata: Metadata = { title: 'LinkedIn outreach' }
+export const metadata: Metadata = { title: 'Lincoln · LinkedIn' }
 
 const TONE: Record<LinkedinLead['status'], string> = {
   new: 'neutral', draft: 'warn', approved: 'info', sent: 'neutral', replied: 'info', interested: 'success', skipped: 'neutral',
@@ -47,16 +47,26 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <section className="card mb-4 space-y-3">
-        <p className="muted">
-          Add someone from LinkedIn with a buying signal, let Claude draft a note under {MAX_CHARS} characters, approve it,
+      <nav aria-label="Lincoln" className="-mx-1 flex gap-1 overflow-x-auto border-b border-line px-1">
+        {VIEWS.map((v) => (
+          <Link key={v.key} href={`/leads/linkedin?show=${v.key}`} aria-current={v.key === view ? 'page' : undefined}
+            className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium ${v.key === view ? 'border-brand text-brand' : 'border-transparent text-ink-soft hover:text-ink'}`}>
+            {v.label} <span className="tabular-nums text-ink-soft">{counts[v.key]}</span>
+          </Link>
+        ))}
+      </nav>
+
+      <div className="mt-5 mb-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="muted max-w-2xl">
+          Lincoln drafts a LinkedIn note under {MAX_CHARS} characters for each prospect with a buying signal. Approve it,
           then copy it and send it yourself on LinkedIn. Nothing is sent automatically.
         </p>
-        {isAdmin
-          ? <PitchForm pitch={pitch} />
-          : <p className="text-sm"><span className="font-medium">What we offer:</span> {pitch || 'not set yet (an admin adds it)'}</p>}
-        {!pitch && <Notice tone="warn">Claude needs the pitch (what you offer) before it can write notes.</Notice>}
-        {!claudeReady && <Notice tone="info">Claude isn’t connected yet (ANTHROPIC_API_KEY in Vercel). Until then, write the notes yourself.</Notice>}
+        <ProspectDialog senders={senders} trigger="Add prospect" />
+      </div>
+
+      <div className="mb-4 space-y-2">
+        {!pitch && <Notice tone="warn">Lincoln needs to know what you offer before it can write notes.{isAdmin ? ' Add it below.' : ' An admin adds it.'}</Notice>}
+        {!claudeReady && <Notice tone="info">Lincoln isn’t connected to Claude yet (ANTHROPIC_API_KEY in Vercel). Until then, write the notes yourself.</Notice>}
         {sentToday.size > 0 && (
           <ul className="flex flex-wrap gap-2 text-sm" aria-label="Sent today">
             {[...sentToday.entries()].map(([k, n]) => (
@@ -68,18 +78,12 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
             ))}
           </ul>
         )}
-      </section>
-
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Filter prospects" className="-mx-1 flex gap-1 overflow-x-auto px-1">
-          {VIEWS.map((v) => (
-            <Link key={v.key} href={`/leads/linkedin?show=${v.key}`} aria-current={v.key === view ? 'page' : undefined}
-              className={`whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-medium ${v.key === view ? 'border-brand bg-brand/10 text-brand' : 'border-line text-ink-soft hover:text-ink'}`}>
-              {v.label} <span className="tabular-nums">{counts[v.key]}</span>
-            </Link>
-          ))}
-        </nav>
-        <ProspectDialog senders={senders} trigger="Add prospect" />
+        <details className="card" open={!pitch && isAdmin}>
+          <summary className="cursor-pointer text-sm font-medium">What you offer <span className="font-normal text-ink-soft">(Lincoln uses it in every note)</span></summary>
+          <div className="mt-3">
+            {isAdmin ? <PitchForm pitch={pitch} /> : <p className="text-sm">{pitch || 'Not set yet.'}</p>}
+          </div>
+        </details>
       </div>
 
       {shown.length === 0
@@ -114,7 +118,7 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
                       <div>
                         <PlainText text={l.message} className="rounded-md bg-canvas p-3" />
                         <p className="hint">
-                          {l.message.length}/{MAX_CHARS} characters · {l.message_source === 'claude' ? 'written by Claude' : 'written by hand'}
+                          {l.message.length}/{MAX_CHARS} characters · {l.message_source === 'claude' ? 'written by Lincoln' : 'written by hand'}
                         </p>
                       </div>
                     )

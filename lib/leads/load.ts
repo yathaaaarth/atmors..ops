@@ -93,3 +93,11 @@ export async function loadSyncKey(orgId: string) {
   return data
 }
 
+
+/** Harvey drafts waiting for review (the Harvey button's count). */
+export async function harveyWaiting(orgId: string) {
+  const supabase = await createClient()
+  const { count } = await supabase.from('lead_outbox').select('id', { count: 'exact', head: true })
+    .eq('organization_id', orgId).eq('status', 'pending_review')
+  return count ?? 0
+}

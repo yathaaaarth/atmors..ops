@@ -40,7 +40,7 @@ export function PitchForm({ pitch }: { pitch: string }) {
       className="space-y-2"
       onSubmit={(e) => { e.preventDefault(); void run('pitch', '/api/leads/linkedin/pitch', 'POST', { pitch: String(new FormData(e.currentTarget).get('pitch') ?? '') }, 'Pitch saved') }}
     >
-      <label htmlFor={id} className="label">What you offer (Claude uses this in every note)</label>
+      <label htmlFor={id} className="sr-only">What you offer</label>
       <textarea id={id} name="pitch" className="input min-h-20" maxLength={1000} defaultValue={pitch}
         placeholder="e.g. Done-for-you LinkedIn personal branding for founders: content, growth and profile optimization." />
       <button type="submit" className="btn-secondary btn-sm" disabled={busy}>{busy ? 'Saving…' : 'Save pitch'}</button>
@@ -76,7 +76,7 @@ export function ProspectDialog({ lead, senders, trigger, triggerClass = 'btn-pri
       <dialog ref={ref} aria-labelledby={`${fid}-h`} className="sheet sm:w-[min(44rem,calc(100vw-2rem))]">
         <form onSubmit={submit} className="space-y-3 p-4">
           <h2 id={`${fid}-h`} className="h2">{lead ? 'Edit prospect' : 'Add a LinkedIn prospect'}</h2>
-          {!lead && <p className="muted">Copy these from their LinkedIn profile. The more real detail (About, recent posts), the more personal Claude’s note.</p>}
+          {!lead && <p className="muted">Copy these from their LinkedIn profile. The more real detail (About, recent posts), the more personal Lincoln’s note.</p>}
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor={`${fid}-n`} className="label">Name</label>
@@ -181,7 +181,7 @@ export function LeadActions({ lead, isAdmin, claudeReady }: { lead: Pick<Linkedi
   const [copied, setCopied] = useState(false)
   const base = `/api/leads/linkedin/${lead.id}`
   const setStatus = (status: string, done: string) => run(status, `${base}/status`, 'POST', { status }, done)
-  const write = () => run('write', `${base}/draft`, 'POST', {}, 'Claude wrote a note — check it, then approve', 90_000)
+  const write = () => run('write', `${base}/draft`, 'POST', {}, 'Lincoln wrote a note — check it, then approve', 90_000)
   const s = lead.status
   const canWrite = s === 'new' || s === 'draft' || s === 'approved'
 
@@ -212,7 +212,7 @@ export function LeadActions({ lead, isAdmin, claudeReady }: { lead: Pick<Linkedi
       )}
       {canWrite && claudeReady && (
         <button type="button" className={s === 'new' ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} disabled={busy} onClick={write}>
-          {pending === 'write' ? 'Claude is writing…' : s === 'new' ? 'Write with Claude' : 'Rewrite with Claude'}
+          {pending === 'write' ? 'Lincoln is writing…' : s === 'new' ? 'Write with Lincoln' : 'Rewrite with Lincoln'}
         </button>
       )}
       {canWrite && (

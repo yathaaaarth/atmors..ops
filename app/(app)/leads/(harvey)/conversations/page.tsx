@@ -9,7 +9,7 @@ import { meetingsByProspect } from '@/lib/meetings/load'
 import { BOOKING_LINK, intentMeta, isDate, isHot, personName, stageLabel, stageTone } from '@/lib/leads/metrics'
 import { dateInZone, formatDateTime } from '@/lib/dates'
 import { EmptyState, Notice } from '@/components/ui/states'
-import { Pill, PlainText } from '../ui'
+import { Pill, PlainText } from '../../ui'
 
 export const metadata: Metadata = { title: 'Lead conversations' }
 

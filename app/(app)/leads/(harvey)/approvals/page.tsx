@@ -6,7 +6,7 @@ import { requireContext } from '@/lib/auth/context'
 import { loadCompanies, loadDecisions, loadPendingOutbox, loadProspects } from '@/lib/leads/load'
 import { ACTION_LABEL, decisionView, fitReasons, personName, type LeadOutbox } from '@/lib/leads/metrics'
 import { EmptyState } from '@/components/ui/states'
-import { Pill, PlainText } from '../ui'
+import { Pill, PlainText } from '../../ui'
 import { ApproveAllForProspect, DraftActions } from './actions'
 
 export const metadata: Metadata = { title: 'Lead approvals' }

@@ -1,6 +1,6 @@
-# LinkedIn outreach (Leads → LinkedIn)
+# Lincoln — LinkedIn outreach (Leads → Lincoln)
 
-Phase 1 of the LinkedIn playbook: Claude writes the note, a person sends it by
+Lincoln is phase 1 of the LinkedIn playbook: Claude writes the note, a person sends it by
 hand. OPS never logs in to LinkedIn and never sends anything, so there is no
 risk to the LinkedIn account beyond normal use.
 
@@ -9,7 +9,7 @@ risk to the LinkedIn account beyond normal use.
 1. **Add prospect**: name, profile link, company, headline, buying signal,
    their About text and 1–3 recent posts (copied from LinkedIn), and the
    sending ID (from Outreach → IDs).
-2. **Write with Claude**: Claude (`claude-opus-5-5`, low effort) drafts a
+2. **Write with Lincoln**: Claude (`claude-opus-5-5`, low effort) drafts a
    connection note under 300 characters from the pitch and the prospect's
    details. If the note is too long, opens with "I noticed…" or has a link,
    Claude is asked to fix it (at most twice). You can also write or edit it by hand.
@@ -39,7 +39,7 @@ is 20–30).
 - Vercel → Settings → Environment Variables: `ANTHROPIC_API_KEY` (from
   console.anthropic.com → API keys), then redeploy. Without it the page works,
   but notes are written by hand.
-- Leads → LinkedIn: an admin fills in **What you offer** (the pitch).
+- Leads → Lincoln: an admin fills in **What you offer** (the pitch).
 
 ## Safety
 

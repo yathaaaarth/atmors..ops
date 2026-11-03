@@ -13,9 +13,9 @@ import {
 import { dateInZone, formatDateTime } from '@/lib/dates'
 import { uuid } from '@/lib/validation/schemas'
 import { EmptyState } from '@/components/ui/states'
-import { Chip } from '../../outreach/ui'
+import { Chip } from '../../../outreach/ui'
 import { Drawer } from '../drawer'
-import { Pill, PlainText } from '../ui'
+import { Pill, PlainText } from '../../ui'
 
 export const metadata: Metadata = { title: 'Leads' }
 

@@ -1,5 +1,5 @@
 'use client'
-// Sub-navigation for Leads.  Tags: LEADS UX-RESPONSIVE
+// Sub-navigation for Harvey (cold email) in Leads.  Tags: LEADS UX-RESPONSIVE
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
@@ -8,13 +8,12 @@ const TABS = [
   { href: '/leads/people', label: 'Leads' },
   { href: '/leads/approvals', label: 'Approvals' },
   { href: '/leads/conversations', label: 'Conversations' },
-  { href: '/leads/linkedin', label: 'LinkedIn' },
 ]
 
 export function LeadsTabs() {
   const path = usePathname()
   return (
-    <nav aria-label="Leads" className="-mx-1 flex gap-1 overflow-x-auto border-b border-line px-1">
+    <nav aria-label="Harvey" className="-mx-1 flex gap-1 overflow-x-auto border-b border-line px-1">
       {TABS.map((t) => {
         const active = t.href === '/leads' ? path === t.href : path.startsWith(t.href)
         return (
