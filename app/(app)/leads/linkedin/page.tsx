@@ -9,7 +9,7 @@ import { requireContext } from '@/lib/auth/context'
 import { loadLinkedinLeads, loadSettings } from '@/lib/linkedin/load'
 import { loadIds } from '@/lib/outreach/load'
 import { geminiReady } from '@/lib/linkedin/ai'
-import { countByView, DAILY_SOFT_CAP, LINCOLN_MODELS, MAX_CHARS, pickView, STATUS_LABEL, VERDICT_LABEL, VIEWS, type LinkedinLead } from '@/lib/linkedin/message'
+import { countByView, DAILY_SOFT_CAP, MAX_CHARS, pickView, STATUS_LABEL, VERDICT_LABEL, VIEWS, type LinkedinLead } from '@/lib/linkedin/message'
 import { dateInZone } from '@/lib/dates'
 import { EmptyState, Notice } from '@/components/ui/states'
 import { Pill, PlainText } from '../ui'
@@ -92,19 +92,9 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
           <summary className="cursor-pointer text-sm font-medium">
             Lincoln settings <span className="font-normal text-ink-soft">{pitch ? '' : '· pitch missing'}</span>
           </summary>
-          <div className="mt-3 grid gap-5 md:grid-cols-2">
-            <div>
-              <h3 className="label">What you offer <span className="font-normal text-ink-soft">(used in every note and answer)</span></h3>
-              {isAdmin ? <PitchForm pitch={pitch} /> : <p className="text-sm">{pitch || 'Not set yet.'}</p>}
-            </div>
-            <div>
-              <h3 className="label">Models <span className="font-normal text-ink-soft">(one GEMINI_API_KEY covers all three)</span></h3>
-              <ul className="space-y-1.5 text-sm">
-                {Object.values(LINCOLN_MODELS).map((m) => (
-                  <li key={m.id}><span className="font-medium">{m.label}</span> <span className="text-ink-soft">· {m.job}</span></li>
-                ))}
-              </ul>
-            </div>
+          <div className="mt-3 max-w-2xl">
+            <h3 className="label">What you offer <span className="font-normal text-ink-soft">(used in every note and answer)</span></h3>
+            {isAdmin ? <PitchForm pitch={pitch} /> : <p className="text-sm">{pitch || 'Not set yet.'}</p>}
           </div>
         </details>
       </div>
