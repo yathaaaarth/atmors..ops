@@ -1,12 +1,14 @@
 // A thin bar along the top while the next page loads. Every page is rendered
 // fresh on the server, which can take a moment; without this a click on a
 // link looked like nothing happened until the new page appeared.
-// Shows on a plain left-click of any same-site link to a different page, and
+// Shows on a plain left-click of any same-site link to a different page (or a
+// page change started from code via showNavProgress), and
 // hides as soon as the address changes (the new page is on screen) or after
 // 15 s at most.  Tags: UX-STATES
 'use client'
 import { useEffect, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
+import { NAV_START_EVENT } from '@/lib/client/nav'
 
 const MAX_MS = 15_000
 
@@ -28,8 +30,10 @@ export function NavProgress() {
       if (url.pathname === location.pathname && url.search === location.search) return // same page / #hash
       setLoading(true)
     }
+    const onStart = () => setLoading(true) // page changes started from code (showNavProgress)
     document.addEventListener('click', onClick)
-    return () => document.removeEventListener('click', onClick)
+    window.addEventListener(NAV_START_EVENT, onStart)
+    return () => { document.removeEventListener('click', onClick); window.removeEventListener(NAV_START_EVENT, onStart) }
   }, [])
 
   useEffect(() => {

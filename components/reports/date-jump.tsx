@@ -4,6 +4,7 @@
 'use client'
 import { useRouter } from 'next/navigation'
 import { IconCalendar } from '@/components/ui/icons'
+import { showNavProgress } from '@/lib/client/nav'
 
 export function ReportDateJump({ value, max }: { value?: string; max: string }) {
   const router = useRouter()
@@ -16,7 +17,7 @@ export function ReportDateJump({ value, max }: { value?: string; max: string }) 
         className="input w-auto pl-9"
         defaultValue={value}
         max={max}
-        onChange={(e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) router.push(`/reports/${e.target.value}`) }}
+        onChange={(e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) { showNavProgress(); router.push(`/reports/${e.target.value}`) } }}
       />
     </label>
   )

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { useRefresh } from '@/lib/client/use-refresh'
+import { showNavProgress } from '@/lib/client/nav'
 
 export function SyncNowButton() {
   const [working, setBusy] = useState(false)
@@ -64,7 +65,7 @@ export function DayPicker({ date }: { date: string }) {
       aria-busy={loading}
       className={`input w-auto min-h-9 py-1 md:min-h-8 ${loading ? 'opacity-60' : ''}`}
       value={date}
-      onChange={(e) => { const d = e.target.value; if (/^\d{4}-\d{2}-\d{2}$/.test(d)) start(() => router.push(`/meetings?date=${d}`)) }}
+      onChange={(e) => { const d = e.target.value; if (/^\d{4}-\d{2}-\d{2}$/.test(d)) { showNavProgress(); start(() => router.push(`/meetings?date=${d}`)) } }}
     />
   )
 }

@@ -8,6 +8,7 @@ import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { MARKETS, METRICS, NICHES, NOTE_TAGS, STATUS_META, fmtDay, type IdStatus, type MetricKey, type OutreachId, type OutreachLog, type Totals } from '@/lib/outreach/metrics'
 import { useRefresh } from '@/lib/client/use-refresh'
+import { showNavProgress } from '@/lib/client/nav'
 
 export function DateJump({ base, date, today, params }: { base: string; date: string; today: string; params: Record<string, string> }) {
   const router = useRouter()
@@ -31,7 +32,7 @@ export function DateJump({ base, date, today, params }: { base: string; date: st
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-0"
         onChange={(e) => /^\d{4}-\d{2}-\d{2}$/.test(e.target.value) && e.target.value <= today
-          && router.push(`${base}?${new URLSearchParams({ ...params, date: e.target.value })}`)}
+          && (showNavProgress(), router.push(`${base}?${new URLSearchParams({ ...params, date: e.target.value })}`))}
       />
     </span>
   )

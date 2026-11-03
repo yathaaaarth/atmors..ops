@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { NOTIFICATION_EVENT, type NotificationRow } from './realtime-refresh'
 import { api } from '@/lib/client/api'
+import { showNavProgress } from '@/lib/client/nav'
 import { describeNotification } from '@/lib/notifications/format'
 import { forgetPush, pushSupported, syncPush } from '@/lib/client/push'
 import { isIOS, isInstalled } from './install-app'
@@ -91,6 +92,7 @@ export function NotificationPopups({ vapidKey }: { vapidKey: string | null }) {
 
   async function open(t: Toast) {
     dismiss(t.id)
+    showNavProgress() // feedback at once, while it's marked read
     await api(`/api/notifications/${t.id}/read`)
     router.push(t.href) // loads the page fresh (and the unread badge with it)
   }

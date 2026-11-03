@@ -7,6 +7,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
+import { showNavProgress } from '@/lib/client/nav'
 import { toast } from '@/lib/client/toast'
 import type { TaskAction } from '@/lib/tasks/transitions'
 import { ActionDialog } from '@/components/ui/action-dialog'
@@ -148,7 +149,7 @@ export function TaskActions({
             refresh={false}
             onConfirm={async () => {
               const err = await run('archive', {}, 'Task deleted.')
-              if (!err) router.push('/tasks')
+              if (!err) { showNavProgress(); router.push('/tasks') }
               return err
             }}
           />
