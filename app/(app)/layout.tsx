@@ -1,6 +1,8 @@
 // Authenticated shell. Every page beneath re-resolves context server-side.
 // Tags: FR-001 FR-009 UX-RESPONSIVE
+import { Suspense } from 'react'
 import Link from 'next/link'
+import { NavProgress } from '@/components/layout/nav-progress'
 import { requireContext, canReview } from '@/lib/auth/context'
 import { createClient } from '@/lib/supabase/server'
 import { AppNav } from '@/components/layout/app-nav'
@@ -56,6 +58,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </header>
       <main id="main">{children}</main>
       <MobileNav role={ctx.role} pendingReviews={pending.count ?? 0} account={{ name, role: ctx.role }} />
+      <Suspense fallback={null}><NavProgress /></Suspense>
       <RealtimeRefresh organizationId={ctx.organization.id} userId={ctx.userId} />
       <ThemeSync />
       <EnterToSubmit />

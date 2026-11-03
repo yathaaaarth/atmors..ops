@@ -3,16 +3,17 @@
 // register_task_attachment() on the server.   Tags: FR-014 SEC-FILES
 'use client'
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { getBrowserClient } from '@/lib/supabase/browser'
 import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { ALLOWED_ATTACHMENT_TYPES, MAX_ATTACHMENT_BYTES, safeFilename } from '@/lib/validation/schemas'
+import { useRefresh } from '@/lib/client/use-refresh'
 
 export function AttachmentUpload({ taskId, organizationId }: { taskId: string; organizationId: string }) {
-  const router = useRouter()
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [working, setBusy] = useState(false)
+  const [refreshing, refresh] = useRefresh()
+  const busy = working || refreshing
 
   async function onChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -33,7 +34,7 @@ export function AttachmentUpload({ taskId, organizationId }: { taskId: string; o
     setBusy(false)
     if (!res.ok) return setError(res.message)
     toast(`Attached ${name}`)
-    router.refresh()
+    refresh()
   }
 
   return (

@@ -1,40 +1,59 @@
 'use client'
 // Tags: FR-008
-import { useRef, useState } from 'react'
+import { useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { IconTrash } from '@/components/ui/icons'
 import { Swipeable } from '@/components/ui/swipe'
+import { useRefresh } from '@/lib/client/use-refresh'
 
 export function OpenNotification({ id, href, unread }: { id: string; href: string; unread: boolean }) {
   const router = useRouter()
+  const [marking, setMarking] = useState(false)
+  const [navigating, start] = useTransition()
+  const opening = marking || navigating
   return (
     <button
       className="btn-secondary min-h-10 md:min-h-8 px-3 py-1"
+      disabled={opening}
+      aria-busy={opening}
       onClick={async () => {
-        if (unread) await api(`/api/notifications/${id}/read`)
-        router.push(href)
-        router.refresh()
+        setMarking(true)
+        if (unread) await api(`/api/notifications/${id}/read`) // first, so the next page shows the new badge
+        setMarking(false)
+        start(() => router.push(href))
       }}
     >
-      Open
+      {opening ? 'Opening…' : 'Open'}
+    </button>
+  )
+}
+
+function BulkButton({ className, label, path, done }: { className: string; label: string; path: string; done: string }) {
+  const [working, setWorking] = useState(false)
+  const [refreshing, refresh] = useRefresh()
+  const busy = working || refreshing
+  return (
+    <button className={className} disabled={busy} aria-busy={busy} onClick={async () => {
+      setWorking(true)
+      const r = await api(path)
+      setWorking(false)
+      toast(r.ok ? done : r.message, r.ok ? 'success' : 'error')
+      refresh()
+    }}>
+      {busy ? 'Working…' : label}
     </button>
   )
 }
 
 export function MarkAllRead() {
-  const router = useRouter()
-  return (
-    <button className="btn-secondary" onClick={async () => { const r = await api('/api/notifications/read-all'); toast(r.ok ? 'All marked as read' : r.message, r.ok ? 'success' : 'error'); router.refresh() }}>
-      Mark all as read
-    </button>
-  )
+  return <BulkButton className="btn-secondary" label="Mark all as read" path="/api/notifications/read-all" done="All marked as read" />
 }
 
 /** One notification: swipe sideways (or tap the bin) to delete, with Undo. */
 export function NotificationRow({ id, unread, highlight = false, children }: { id: string; unread: boolean; highlight?: boolean; children: React.ReactNode }) {
-  const router = useRouter()
+  const [, refresh] = useRefresh()
   const [deleted, setDeleted] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -42,12 +61,12 @@ export function NotificationRow({ id, unread, highlight = false, children }: { i
     setDeleted(true)
     const r = await api(`/api/notifications/${id}/delete`)
     if (!r.ok) return setDeleted(false)
-    timer.current = setTimeout(() => router.refresh(), 6000) // drop the Undo row after a moment
+    timer.current = setTimeout(() => refresh(), 6000) // drop the Undo row after a moment
   }
   async function undo() {
     if (timer.current) clearTimeout(timer.current)
     const r = await api(`/api/notifications/${id}/restore`)
-    if (r.ok) { setDeleted(false); router.refresh() }
+    if (r.ok) { setDeleted(false); refresh() }
   }
 
   if (deleted) {
@@ -74,10 +93,5 @@ export function NotificationRow({ id, unread, highlight = false, children }: { i
 }
 
 export function DeleteAllRead() {
-  const router = useRouter()
-  return (
-    <button className="btn-ghost text-danger" onClick={async () => { const r = await api('/api/notifications/delete-read'); toast(r.ok ? 'Read notifications deleted' : r.message, r.ok ? 'success' : 'error'); router.refresh() }}>
-      Delete all read
-    </button>
-  )
+  return <BulkButton className="btn-ghost text-danger" label="Delete all read" path="/api/notifications/delete-read" done="Read notifications deleted" />
 }

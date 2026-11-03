@@ -2,7 +2,7 @@
 // Deadlines are entered in the ORGANIZATION's timezone and converted to UTC.
 // Tags: FR-003 SEC-INPUT RPT-TZ
 'use client'
-import { useState } from 'react'
+import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -41,6 +41,7 @@ export function TaskForm({
   defaultDate: string
 }) {
   const router = useRouter()
+  const [navigating, navigate] = useTransition()
   const [serverError, setServerError] = useState<string | null>(null)
   // One idempotency key per form instance: double-submits create one task.
   const [requestId] = useState(() => crypto.randomUUID())
@@ -85,8 +86,7 @@ export function TaskForm({
       }
     }
     toast(mode === 'create' ? 'Task created' : 'Task saved')
-    router.push(`/tasks/${res.data.id}`)
-    router.refresh()
+    navigate(() => router.push(`/tasks/${res.data.id}`)) // a fresh page load; keeps the button busy until it shows
   }
 
   const err = (k: keyof FormValues) => errors[k] && <p className="field-error" role="alert">{errors[k]?.message}</p>
@@ -139,8 +139,8 @@ export function TaskForm({
       </div>
       <div className="flex justify-end gap-2">
         <button type="button" className="btn-ghost" onClick={() => router.back()}>Cancel</button>
-        <button className="btn-primary" disabled={isSubmitting} aria-busy={isSubmitting}>
-          {isSubmitting ? 'Saving…' : mode === 'create' ? 'Create task' : 'Save changes'}
+        <button className="btn-primary" disabled={isSubmitting || navigating} aria-busy={isSubmitting || navigating}>
+          {isSubmitting || navigating ? 'Saving…' : mode === 'create' ? 'Create task' : 'Save changes'}
         </button>
       </div>
     </form>

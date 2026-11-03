@@ -3,21 +3,22 @@
 // Size/type checked here for UX; enforced by bucket config + Storage RLS +
 // register_doc_file() on the server.  Tags: SEC-FILES UX-CONFIRM
 import { useId, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { getBrowserClient } from '@/lib/supabase/browser'
 import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { ActionDialog } from '@/components/ui/action-dialog'
 import { ALLOWED_DOC_TYPES, MAX_DOC_BYTES, safeFilename } from '@/lib/validation/schemas'
+import { useRefresh } from '@/lib/client/use-refresh'
 
 export function UploadDoc({ organizationId }: { organizationId: string }) {
-  const router = useRouter()
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   const [file, setFile] = useState<File | null>(null)
   const [title, setTitle] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [working, setBusy] = useState(false)
+  const [refreshing, refresh] = useRefresh()
+  const busy = working || refreshing
 
   function pick(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0] ?? null
@@ -50,7 +51,7 @@ export function UploadDoc({ organizationId }: { organizationId: string }) {
     setTitle('')
     ref.current?.close()
     toast(`Uploaded ${title}`)
-    router.refresh()
+    refresh()
   }
 
   return (
@@ -84,7 +85,6 @@ export function UploadDoc({ organizationId }: { organizationId: string }) {
 }
 
 export function AddLink() {
-  const router = useRouter()
   return (
     <ActionDialog
       trigger="Add link"
@@ -100,7 +100,6 @@ export function AddLink() {
         const r = await api('/api/docs', 'POST', { kind: 'link', title: v.title, url: v.url, description: v.description ?? '' })
         if (!r.ok) return r.details?.[0]?.message ?? r.message
         toast('Link added')
-        router.refresh()
         return null
       }}
     />
@@ -108,7 +107,6 @@ export function AddLink() {
 }
 
 export function DeleteDoc({ id, title }: { id: string; title: string }) {
-  const router = useRouter()
   return (
     <ActionDialog
       trigger="Delete"
@@ -121,7 +119,6 @@ export function DeleteDoc({ id, title }: { id: string; title: string }) {
         const r = await api(`/api/docs/${id}`, 'DELETE')
         if (!r.ok) return r.message
         toast(`Deleted ${title}`)
-        router.refresh()
         return null
       }}
     />

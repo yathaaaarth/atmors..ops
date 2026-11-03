@@ -1,18 +1,19 @@
 'use client'
 // Tags: FR-002 FR-008 UX-CONFIRM
 import { useId, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { ASSIGNABLE_ROLES, type Role } from '@/lib/types'
 import { ActionDialog } from '@/components/ui/action-dialog'
 import { Notice } from '@/components/ui/states'
 import { zonedLocalToUtc } from '@/lib/dates'
+import { useRefresh } from '@/lib/client/use-refresh'
 
 export function InviteForm() {
-  const router = useRouter()
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [working, setBusy] = useState(false)
+  const [refreshing, refresh] = useRefresh()
+  const busy = working || refreshing
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = e.currentTarget
@@ -38,7 +39,7 @@ export function InviteForm() {
     setMsg({ tone: r.data.email_sent || r.data.email_issue === 'already_registered' ? 'success' : 'error', text: text + detail })
     if (r.data.email_sent) toast(`Invitation sent to ${fd.get('email')}`)
     form.reset()
-    router.refresh()
+    refresh()
   }
   return (
     <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
@@ -59,12 +60,10 @@ export function InviteForm() {
 }
 
 export function MemberControls({ userId, role, status, name }: { userId: string; role: Role; status: 'active' | 'deactivated'; name: string }) {
-  const router = useRouter()
   const patch = async (body: Record<string, string>) => {
     const r = await api(`/api/team/members/${userId}`, 'PATCH', body)
     if (!r.ok) return r.message
     toast(body.role ? `${name} is now ${body.role}` : body.status === 'active' ? `${name} reactivated` : `${name} deactivated`)
-    router.refresh()
     return null
   }
   return (
@@ -107,7 +106,6 @@ export function MemberControls({ userId, role, status, name }: { userId: string;
               const r = await api(`/api/team/members/${userId}`, 'DELETE')
               if (!r.ok) return r.message
               toast(`${name} removed from the team`)
-              router.refresh()
               return null
             }}
           />
@@ -118,7 +116,6 @@ export function MemberControls({ userId, role, status, name }: { userId: string;
 }
 
 export function RevokeInvite({ id }: { id: string }) {
-  const router = useRouter()
   return (
     <ActionDialog
       trigger="Revoke"
@@ -130,7 +127,6 @@ export function RevokeInvite({ id }: { id: string }) {
         const r = await api(`/api/team/invitations/${id}`, 'DELETE')
         if (!r.ok) return r.message
         toast('Invitation revoked')
-        router.refresh()
         return null
       }}
     />
@@ -139,12 +135,13 @@ export function RevokeInvite({ id }: { id: string }) {
 
 // Admin: schedule a Meet/Zoom call, pick the time (org timezone) and who's invited.
 export function ScheduleMeeting({ people, timeZone }: { people: { user_id: string; name: string }[]; timeZone: string }) {
-  const router = useRouter()
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [working, setBusy] = useState(false)
+  const [refreshing, refresh] = useRefresh()
+  const busy = working || refreshing
   const allPicked = people.length > 0 && picked.size === people.length
   const toggle = (uid: string) => setPicked((p) => { const n = new Set(p); if (n.has(uid)) n.delete(uid); else n.add(uid); return n })
 
@@ -166,7 +163,7 @@ export function ScheduleMeeting({ people, timeZone }: { people: { user_id: strin
     setPicked(new Set())
     ref.current?.close()
     toast('Meeting scheduled. Everyone invited was notified')
-    router.refresh()
+    refresh()
   }
 
   return (
@@ -219,7 +216,6 @@ export function ScheduleMeeting({ people, timeZone }: { people: { user_id: strin
 }
 
 export function CancelMeeting({ id, title }: { id: string; title: string }) {
-  const router = useRouter()
   return (
     <ActionDialog
       trigger="Cancel meeting"
@@ -232,7 +228,6 @@ export function CancelMeeting({ id, title }: { id: string; title: string }) {
         const r = await api(`/api/team/meetings/${id}`, 'DELETE')
         if (!r.ok) return r.message
         toast('Meeting cancelled')
-        router.refresh()
         return null
       }}
     />

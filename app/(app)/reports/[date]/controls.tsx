@@ -2,23 +2,24 @@
 // End-of-day closure with carry-forward selection; audited reopen.
 // Tags: FR-011 FR-012 AC-10 AC-11 UX-CONFIRM
 import { useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { STATUS_META } from '@/lib/tasks/labels'
 import type { TaskStatus } from '@/lib/types'
 import { ActionDialog } from '@/components/ui/action-dialog'
 import { Notice } from '@/components/ui/states'
+import { useRefresh } from '@/lib/client/use-refresh'
 
 type Unfinished = { task_id: string; title: string; status: TaskStatus; owner: string }
 
 export function CloseReportForm({ date, defaultCarryDate, unfinished }: { date: string; defaultCarryDate: string; unfinished: Unfinished[] }) {
-  const router = useRouter()
   const dialog = useRef<HTMLDialogElement>(null)
   const [carry, setCarry] = useState<Record<string, string>>(() => Object.fromEntries(unfinished.map((u) => [u.task_id, defaultCarryDate])))
   const [selected, setSelected] = useState<Record<string, boolean>>(() => Object.fromEntries(unfinished.map((u) => [u.task_id, true])))
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [working, setBusy] = useState(false)
+  const [refreshing, refresh] = useRefresh()
+  const busy = working || refreshing
   const form = useRef<HTMLFormElement>(null)
 
   async function close() {
@@ -36,7 +37,7 @@ export function CloseReportForm({ date, defaultCarryDate, unfinished }: { date: 
     dialog.current?.close()
     if (!res.ok) return setError(res.details?.map((d) => d.message).join(' · ') || res.message)
     toast(`Day closed: ${date}`)
-    router.refresh()
+    refresh()
   }
 
   return (
@@ -68,7 +69,7 @@ export function CloseReportForm({ date, defaultCarryDate, unfinished }: { date: 
           <div><label htmlFor="r-not" className="label">Founder notes</label><textarea id="r-not" name="notes" rows={3} maxLength={10000} className="input" /></div>
         </div>
         {error && <Notice tone="error">{error}</Notice>}
-        <button className="btn-primary">Close day…</button>
+        <button className="btn-primary" disabled={busy} aria-busy={busy}>{busy ? 'Closing…' : 'Close day…'}</button>
       </form>
       <dialog ref={dialog} aria-labelledby="close-confirm-h" className="sheet p-5 sm:w-[min(28rem,calc(100vw-2rem))]">
         <h2 id="close-confirm-h" className="h2">Close {date}?</h2>
@@ -83,7 +84,6 @@ export function CloseReportForm({ date, defaultCarryDate, unfinished }: { date: 
 }
 
 export function ReopenReport({ date }: { date: string }) {
-  const router = useRouter()
   return (
     <ActionDialog
       trigger="Reopen day"
@@ -96,7 +96,6 @@ export function ReopenReport({ date }: { date: string }) {
         const r = await api(`/api/reports/${date}/reopen`, 'POST', { reason: v.reason })
         if (!r.ok) return r.message
         toast(`Day reopened: ${date}`)
-        router.refresh()
         return null
       }}
     />

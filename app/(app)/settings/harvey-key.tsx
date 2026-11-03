@@ -3,15 +3,16 @@
 // The key only lives in this component's state until the page is left.
 // Tags: LEADS SEC-SECRETS UX-CONFIRM
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { ActionDialog } from '@/components/ui/action-dialog'
+import { useRefresh } from '@/lib/client/use-refresh'
 
 export function HarveySyncKey({ active }: { active: { hint: string; created: string; lastUsed: string | null } | null }) {
-  const router = useRouter()
   const [key, setKey] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [working, setBusy] = useState(false)
+  const [refreshing, refresh] = useRefresh()
+  const busy = working || refreshing
   const [copied, setCopied] = useState(false)
 
   async function create() {
@@ -21,7 +22,7 @@ export function HarveySyncKey({ active }: { active: { hint: string; created: str
     if (!res.ok) return toast(res.message, 'error')
     setKey(res.data.key)
     setCopied(false)
-    router.refresh()
+    refresh()
   }
 
   async function copy() {
@@ -78,7 +79,7 @@ export function HarveySyncKey({ active }: { active: { hint: string; created: str
               if (!res.ok) return res.message
               setKey(null)
               toast('Sync key revoked')
-              router.refresh()
+              refresh()
               return null
             }}
           />

@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { MARKETS, METRICS, NICHES, NOTE_TAGS, STATUS_META, fmtDay, type IdStatus, type MetricKey, type OutreachId, type OutreachLog, type Totals } from '@/lib/outreach/metrics'
+import { useRefresh } from '@/lib/client/use-refresh'
 
 export function DateJump({ base, date, today, params }: { base: string; date: string; today: string; params: Record<string, string> }) {
   const router = useRouter()
@@ -53,14 +54,15 @@ export function LogBoard({ date, rows, order, logs, previous, names, openId, me,
   me: string
   isAdmin: boolean
 }) {
-  const router = useRouter()
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   const [current, setCurrent] = useState<OutreachId | null>(null)
   const [values, setValues] = useState<Totals>(zero)
   const [notes, setNotes] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [working, setBusy] = useState(false)
+  const [refreshing, refresh] = useRefresh()
+  const busy = working || refreshing
   const [savedNow, setSavedNow] = useState<Set<string>>(new Set())
   const [removedNow, setRemovedNow] = useState<Set<string>>(new Set())
   const [confirmRemove, setConfirmRemove] = useState(false)
@@ -103,7 +105,7 @@ export function LogBoard({ date, rows, order, logs, previous, names, openId, me,
     const done = new Set(savedNow).add(current.id)
     setSavedNow(done)
     setRemovedNow((x) => { const n = new Set(x); n.delete(current.id); return n })
-    router.refresh()
+    refresh()
     const start = order.findIndex((x) => x.id === current.id)
     const nextId = next ? [...order.slice(start + 1), ...order.slice(0, start)].find((x) => !logs[x.id] && !done.has(x.id)) : undefined
     toast(`Saved ${current.person}`)
@@ -125,7 +127,7 @@ export function LogBoard({ date, rows, order, logs, previous, names, openId, me,
     setSavedNow((x) => { const n = new Set(x); n.delete(current.id); return n })
     ref.current?.close()
     toast(`Removed ${current.person}'s log`)
-    router.refresh()
+    refresh()
   }
 
   const prev = current ? previous[current.id] : undefined
@@ -268,12 +270,13 @@ export function OpenIdButton({ outreachId, className, children }: { outreachId: 
 
 /** The add/edit/details sheet for an ID, shared by the IDs list and the Analysis ranking. */
 export function IdSheetHost({ ids, isAdmin, children }: { ids: OutreachId[]; isAdmin: boolean; children: React.ReactNode }) {
-  const router = useRouter()
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   const [current, setCurrent] = useState<OutreachId | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [working, setBusy] = useState(false)
+  const [refreshing, refresh] = useRefresh()
+  const busy = working || refreshing
   const [confirm, setConfirm] = useState<IdStatus | null>(null)
 
   function open(outreachId: string | null) {
@@ -294,7 +297,7 @@ export function IdSheetHost({ ids, isAdmin, children }: { ids: OutreachId[]; isA
     if (!r.ok) return setError(r.details?.[0]?.message ?? r.message)
     ref.current?.close()
     toast(current ? `Saved ${f.person}` : `ID added: ${f.person}`)
-    router.refresh()
+    refresh()
   }
 
   async function setStatus(status: IdStatus) {
@@ -306,7 +309,7 @@ export function IdSheetHost({ ids, isAdmin, children }: { ids: OutreachId[]; isA
     if (!r.ok) return setError(r.message)
     ref.current?.close()
     toast(`${current.person} is now ${STATUS_META[status].label.toLowerCase()}`)
-    router.refresh()
+    refresh()
   }
 
   const v = current ?? { person: '', profile_url: '', login_email: '', password_location: '', market: MARKETS[0] ?? '', niche: NICHES[0] ?? '', saved_search: '', daily_target: 15, notes: '' }

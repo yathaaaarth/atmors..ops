@@ -85,6 +85,12 @@ a, button, summary, input, select, textarea { transition: color .15s ease, backg
 }
 @keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
+/* Page-load bar (components/layout/nav-progress.tsx): creeps towards the end
+   while the next page loads, so a click always shows it was heard. */
+.nav-progress { position: fixed; inset: 0 0 auto 0; z-index: 60; height: 3px; pointer-events: none; transform-origin: left; background: var(--color-brand); animation: nav-progress 8s cubic-bezier(.1,.7,.3,1) forwards; }
+@keyframes nav-progress { from { transform: scaleX(0); } 10% { transform: scaleX(.35); } to { transform: scaleX(.92); } }
+@media (prefers-reduced-motion: reduce) { .nav-progress { animation: none; transform: scaleX(.6); opacity: .8; } }
+
 /* Phones: slightly larger small print (14px -> 15px, 12px -> 13px). All sizes are
    rem, so they also follow the phone's font-size setting (see text-scale meta). */
 @media (max-width: 47.99rem) {

@@ -2,7 +2,8 @@
 // close day...) built on native <dialog> (focus trap + Esc for free).
 // Tags: UX-CONFIRM (PRD §8 "Confirm destructive or consequential actions")
 'use client'
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 
 type Field = { name: string; label: string; type?: 'textarea' | 'url' | 'date' | 'select'; required?: boolean; options?: { value: string; label: string }[]; placeholder?: string; defaultValue?: string }
 
@@ -15,6 +16,7 @@ export function ActionDialog({
   confirmClass = 'btn-primary',
   fields = [],
   onConfirm,
+  refresh = true,
 }: {
   trigger: string
   triggerClass?: string
@@ -23,23 +25,40 @@ export function ActionDialog({
   confirmLabel: string
   confirmClass?: string
   fields?: Field[]
+  /** Return an error message to show, or null on success. */
   onConfirm: (values: Record<string, string>) => Promise<string | null>
+  /** Re-fetch the page after success and close once the new data shows (default). */
+  refresh?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
+  // After a successful action the page re-fetches its data. The dialog stays
+  // open ("Working…") until the new data is on screen, so the page never shows
+  // the old state as if nothing happened.
+  const [refreshing, startRefresh] = useTransition()
+  const router = useRouter()
+  const working = busy || refreshing
+  const closeWhenDone = useRef(false)
+  useEffect(() => {
+    if (!refreshing && closeWhenDone.current) { closeWhenDone.current = false; ref.current?.close() }
+  }, [refreshing])
+
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (busy) return
+    if (working) return
     setBusy(true)
     setError(null)
     const values = Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>
     const err = await onConfirm(values)
     setBusy(false)
-    if (err) setError(err)
-    else ref.current?.close()
+    if (err) return setError(err)
+    if (refresh) {
+      closeWhenDone.current = true
+      startRefresh(() => router.refresh())
+    } else ref.current?.close()
   }
 
   return (
@@ -70,8 +89,8 @@ export function ActionDialog({
           {error && <p role="alert" className="field-error text-sm">{error}</p>}
           <div className="sheet-actions">
             <button type="button" className="btn-ghost" onClick={() => ref.current?.close()}>Cancel</button>
-            <button type="submit" className={confirmClass} disabled={busy} aria-busy={busy}>
-              {busy ? 'Working…' : confirmLabel}
+            <button type="submit" className={confirmClass} disabled={working} aria-busy={working}>
+              {working ? 'Working…' : confirmLabel}
             </button>
           </div>
         </form>
