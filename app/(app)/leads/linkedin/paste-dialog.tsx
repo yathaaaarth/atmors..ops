@@ -11,26 +11,32 @@ import { useRefresh } from '@/lib/client/use-refresh'
 import { compactPaste, pageTextWithLinks, PASTE_MAX_CHARS, type PastedLead } from '@/lib/linkedin/paste'
 import type { Niche } from '@/lib/linkedin/message'
 import { countLinks, draftMany } from './controls'
+import { useLincoln } from './store'
 
 type Sender = { id: string; code: string; person: string }
 type Found = PastedLead & { already: boolean }
 
 /** Lincoln writes every first DM still missing on the Accepted tab. */
 export function WriteAll({ ids }: { ids: string[] }) {
+  const store = useLincoln()
   const [progress, setProgress] = useState<number | null>(null)
   const [refreshing, refresh] = useRefresh()
-  if (ids.length < 2) return null
+  // Fixed when the run starts, so drafts landing mid-run don't shrink the count.
+  const [total, setTotal] = useState(0)
+  if (ids.length < 2 && progress === null) return null
   async function go() {
+    setTotal(ids.length)
     setProgress(0)
-    const r = await draftMany(ids, setProgress)
+    // Each draft shows up on its row as soon as Lincoln has written it.
+    const r = await draftMany(ids, setProgress, store?.apply)
     setProgress(null)
     if (r.failed) toast(`${ids.length - r.failed} written, ${r.failed} failed: ${r.lastError}`, 'error')
     else toast(`Lincoln wrote ${ids.length} first DMs`)
-    refresh()
+    if (!store) refresh()
   }
   return (
     <button type="button" className="btn-primary btn-sm" disabled={progress !== null || refreshing} onClick={go}>
-      {progress !== null ? `Writing ${Math.min(progress + 1, ids.length)} of ${ids.length}…` : refreshing ? 'Loading…' : `Write all ${ids.length} with Lincoln`}
+      {progress !== null ? `Writing ${Math.min(progress + 1, total)} of ${total}…` : refreshing ? 'Loading…' : `Write all ${ids.length} with Lincoln`}
     </button>
   )
 }

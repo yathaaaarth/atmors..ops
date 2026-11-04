@@ -7,9 +7,12 @@ import { useId, useRef, useState } from 'react'
 import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { useRefresh } from '@/lib/client/use-refresh'
+import type { LinkedinLead } from '@/lib/linkedin/message'
+import { isLeadRow, useLincoln } from './store'
 
 /** "Paste their reply" (or "New reply" when one was judged before). */
-export function PasteReplyDialog({ id, name, again, ready }: { id: string; name: string; again: boolean; ready: boolean }) {
+export function PasteReplyDialog({ id, name, again, ready, attempt = 1 }: { id: string; name: string; again: boolean; ready: boolean; attempt?: number }) {
+  const store = useLincoln()
   const ref = useRef<HTMLDialogElement>(null)
   const fid = useId()
   const [text, setText] = useState('')
@@ -22,13 +25,17 @@ export function PasteReplyDialog({ id, name, again, ready }: { id: string; name:
     e.preventDefault()
     setError(null)
     setWorking(true)
-    const res = await api<{ status: string }>(`/api/leads/linkedin/${id}/reply`, 'POST', { reply: text }, { timeoutMs: 80_000 })
+    const res = await api<LinkedinLead>(`/api/leads/linkedin/${id}/reply`, 'POST', { reply: text }, { timeoutMs: 80_000 })
     setWorking(false)
     if (!res.ok) return setError(res.message)
     toast(res.data.status === 'interested' ? 'Qualified — moved to Interested. Check the drafted reply.' : 'Judged — check the drafted reply.')
     ref.current?.close()
+    // The database sent back the judged prospect: show it, with their reply in the conversation.
+    if (store && isLeadRow(res.data)) {
+      store.addMessage({ lead_id: id, direction: 'in', body: text, created_at: new Date().toISOString(), attempt, kind: 'reply' })
+      store.apply(res.data)
+    } else refresh()
     setText('')
-    refresh()
   }
 
   return (

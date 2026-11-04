@@ -11,28 +11,34 @@ import { toast } from '@/lib/client/toast'
 import { useRefresh } from '@/lib/client/use-refresh'
 import { ActionDialog } from '@/components/ui/action-dialog'
 import { IconChevronDown, IconTrash } from '@/components/ui/icons'
-import { MAX_DM_CHARS, profileLink, SIGNAL_SUGGESTIONS, type LinkedinLead, type Niche } from '@/lib/linkedin/message'
+import { MAX_DM_CHARS, profileLink, SIGNAL_SUGGESTIONS, type LinkedinLead, type Niche, type ThreadMessage } from '@/lib/linkedin/message'
+import { isLeadRow, useLincoln } from './store'
 
 type Sender = { id: string; code: string; person: string }
 
-// The button that started an action stays busy until the refreshed page shows.
+// When the API sends back the prospect's row (every single-person action
+// does), that row goes straight on screen; otherwise the page reloads and the
+// button stays busy until the refreshed page shows.
 function useAction() {
+  const store = useLincoln()
   const [working, setWorking] = useState<string | null>(null)
   const [last, setLast] = useState<string | null>(null)
   const [refreshing, refresh] = useRefresh()
   const pending = working ?? (refreshing ? last : null)
   async function run(key: string, path: string, method: 'POST' | 'PATCH' | 'DELETE', body: Record<string, unknown> = {}, done?: string, timeoutMs?: number,
-    onOk?: (data: unknown, step: (key: string) => void) => Promise<void>) {
+    onOk?: (data: unknown, step: (key: string) => void) => Promise<void>, local?: (lead: LinkedinLead) => void) {
     if (pending) return 'busy'
     setWorking(key)
     setLast(key)
     const res = await api(path, method, body, { timeoutMs })
     if (!res.ok) { setWorking(null); toast(res.message, 'error'); return res.message }
+    const shown = store !== null && isLeadRow(res.data)
+    if (shown) { store.apply(res.data as LinkedinLead); local?.(res.data as LinkedinLead) }
     // Follow-up work (e.g. Lincoln writing the note) keeps the button busy.
     if (onOk) await onOk(res.data, (k) => { setWorking(k); setLast(k) })
     setWorking(null)
     if (done) toast(done)
-    refresh()
+    if (!shown) refresh()
     return null
   }
   return { pending, busy: pending !== null, run }
@@ -41,8 +47,8 @@ function useAction() {
 const DRAFT_TIMEOUT = 90_000
 export const countLinks = (s: string) => (s.match(/\[link: /g) ?? []).length
 
-/** Have Lincoln write DMs, three at a time. */
-export async function draftMany(ids: string[], onProgress: (done: number) => void) {
+/** Have Lincoln write DMs, three at a time. `onLead` gets each prospect with their new draft. */
+export async function draftMany(ids: string[], onProgress: (done: number) => void, onLead?: (lead: LinkedinLead) => void) {
   let next = 0
   let done = 0
   let failed = 0
@@ -52,6 +58,7 @@ export async function draftMany(ids: string[], onProgress: (done: number) => voi
       const id = ids[next++]
       const res = await api(`/api/leads/linkedin/${id}/draft`, 'POST', {}, { timeoutMs: DRAFT_TIMEOUT })
       if (!res.ok) { failed += 1; lastError = res.message }
+      else if (onLead && isLeadRow(res.data)) onLead(res.data)
       onProgress(++done)
     }
   }
@@ -153,7 +160,12 @@ export function ProspectDialog({ lead, senders, niches, defaultNiche, defaultSen
 }
 
 /** The next DM: edit it, copy it into LinkedIn, then record it as sent. */
-export function DmBox({ id, draft, profileUrl, direct, label }: { id: string; draft: string; profileUrl: string; direct: boolean; label: string }) {
+export function DmBox({ id, draft, profileUrl, direct, label, sent }: {
+  id: string; draft: string; profileUrl: string; direct: boolean; label: string
+  /** How the database files this DM, so it can join the conversation on screen right away. */
+  sent?: Pick<ThreadMessage, 'kind' | 'attempt'>
+}) {
+  const store = useLincoln()
   const { pending, busy, run } = useAction()
   const [text, setText] = useState(draft)
   const [copied, setCopied] = useState(false)
@@ -174,7 +186,8 @@ export function DmBox({ id, draft, profileUrl, direct, label }: { id: string; dr
       <div className="flex flex-wrap gap-2">
         <a href={profileUrl} target="_blank" rel="noopener noreferrer" className={copied ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'} onClick={copy}>{direct ? 'Copy and open LinkedIn ↗' : 'Copy and find on LinkedIn ↗'}</a>
         <button type="button" className={copied ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} disabled={busy || !text.trim() || text.length > MAX_DM_CHARS}
-          onClick={() => void run('send', `/api/leads/linkedin/${id}/send`, 'POST', { body: text }, 'Recorded as sent')}>
+          onClick={() => void run('send', `/api/leads/linkedin/${id}/send`, 'POST', { body: text }, 'Recorded as sent', undefined, undefined,
+            sent && store ? () => store.addMessage({ lead_id: id, direction: 'out', body: text.trim(), created_at: new Date().toISOString(), ...sent }) : undefined)}>
           {pending === 'send' ? 'Saving…' : 'Sent'}
         </button>
         {changed && (
@@ -191,6 +204,7 @@ export function DmBox({ id, draft, profileUrl, direct, label }: { id: string; dr
 type ActionLead = Pick<LinkedinLead, 'id' | 'status' | 'draft' | 'profile_url' | 'public_url' | 'name' | 'company'>
 
 export function LeadActions({ lead, isAdmin, aiReady, followupDue = false }: { lead: ActionLead; isAdmin: boolean; aiReady: boolean; followupDue?: boolean }) {
+  const store = useLincoln()
   const { pending, busy, run } = useAction()
   const base = `/api/leads/linkedin/${lead.id}`
   const link = profileLink(lead)
@@ -218,7 +232,7 @@ export function LeadActions({ lead, isAdmin, aiReady, followupDue = false }: { l
             const err = await run('accept', `${base}/step`, 'POST', { step: 'accept' }, aiReady ? 'Accepted — Lincoln wrote the first DM' : 'Marked accepted', undefined,
               aiReady ? async (_d, next) => {
                 next('write')
-                const r = await draftMany([lead.id], () => {})
+                const r = await draftMany([lead.id], () => {}, store?.apply)
                 if (r.failed) toast(`Accepted, but Lincoln couldn’t write the DM: ${r.lastError}`, 'error')
               } : undefined)
             return err
@@ -230,7 +244,7 @@ export function LeadActions({ lead, isAdmin, aiReady, followupDue = false }: { l
       {(s === 'accepted' || s === 'replied' || s === 'interested' || followupDue) && aiReady &&
         b('write', lead.draft ? 'Rewrite with Lincoln' : 'Write with Lincoln', 'Lincoln is writing…', write, lead.draft ? 'btn-ghost btn-sm' : 'btn-primary btn-sm')}
       {s === 'accepted' && b('unaccept', 'Undo accepted', 'Undoing…', () => step('unaccept', 'Moved back to Requested'), 'btn-ghost btn-sm')}
-      {(s === 'messaged' || s === 'no_reply') && b('unsend', 'Undo last DM', 'Undoing…', () => run('unsend', `${base}/send`, 'DELETE', {}, 'Last message taken back'), 'btn-ghost btn-sm')}
+      {(s === 'messaged' || s === 'no_reply') && b('unsend', 'Undo last DM', 'Undoing…', () => run('unsend', `${base}/send`, 'DELETE', {}, 'Last message taken back', undefined, undefined, () => store?.dropLastMessage(lead.id)), 'btn-ghost btn-sm')}
       {s === 'replied' && b('interested', 'Mark interested', 'Saving…', () => step('interested', 'Marked interested'), 'btn-ghost btn-sm')}
       {s === 'interested' && b('not_interested', 'Not interested after all', 'Saving…', () => step('not_interested', 'No longer marked interested'), 'btn-ghost btn-sm')}
       {(s === 'new' || s === 'requested' || s === 'accepted') && b('skip', 'Skip', 'Skipping…', () => step('skip', 'Skipped'), 'btn-ghost btn-sm')}
@@ -238,8 +252,8 @@ export function LeadActions({ lead, isAdmin, aiReady, followupDue = false }: { l
       {isAdmin && (
         <ActionDialog trigger={<IconTrash className="size-4" />} triggerLabel={`Delete ${lead.name}`} triggerClass="icon-btn text-danger hover:text-danger" title={`Delete ${lead.name}?`}
           description="Removes them and their conversation from Lincoln. Numbers already added to Outreach stay as they are."
-          confirmLabel="Delete" confirmClass="btn-danger"
-          onConfirm={async () => { const r = await api(base, 'DELETE'); return r.ok ? null : r.message }} />
+          confirmLabel="Delete" confirmClass="btn-danger" refresh={!store}
+          onConfirm={async () => { const r = await api(base, 'DELETE'); if (r.ok) store?.remove(lead.id); return r.ok ? null : r.message }} />
       )}
     </div>
   )
@@ -416,7 +430,6 @@ const SENDER_KEY = 'ops.lincoln.sender'
  * the sending ID it last picked, and Lincoln opens on it next time.
  */
 export function RememberSender({ current, valid }: { current: string | null; valid: string[] }) {
-  const router = useRouter()
   useEffect(() => {
     try {
       if (current && valid.includes(current)) {
@@ -427,10 +440,11 @@ export function RememberSender({ current, valid }: { current: string | null; val
       if (!current && saved && saved !== 'all' && valid.includes(saved)) {
         const u = new URL(window.location.href)
         u.searchParams.set('sender', saved)
-        router.replace(`${u.pathname}${u.search}`)
+        // The board filters in the browser, so only the URL needs to change.
+        window.history.replaceState(null, '', `${u.pathname}${u.search}`)
       }
     } catch { /* storage blocked: just show all IDs */ }
-  }, [current, valid.join(","), router]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [current, valid.join(",")]) // eslint-disable-line react-hooks/exhaustive-deps
   return null
 }
 
