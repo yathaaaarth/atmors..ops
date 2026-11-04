@@ -38,8 +38,9 @@ export function stepStage(s: Stage, dir: 1 | -1): Stage | null {
 }
 
 export const IMAGE_MODELS = [
-  { id: 'gpt-image-2-text-to-image', label: 'GPT Image 2', cost: '≈ $0.03', note: 'Best when the image has words in it' },
-  { id: 'nano-banana-pro', label: 'Nano Banana Pro', cost: '≈ $0.09', note: 'Richest, most detailed images' },
+  { id: 'gpt-image-2-text-to-image', label: 'GPT Image 2', cost: '≈ $0.03', note: 'Best when the image has words in it (portrait is 3:4)' },
+  { id: 'nano-banana-pro', label: 'Nano Banana Pro', cost: '≈ $0.12', note: 'Richest, most detailed images' },
+  { id: 'flux-schnell-image', label: 'Flux Schnell', cost: '≈ $0.003', note: 'Very cheap and fast; for quick drafts, weak at text' },
 ] as const
 export type ImageModel = (typeof IMAGE_MODELS)[number]['id']
 export const IMAGE_SHAPES = [

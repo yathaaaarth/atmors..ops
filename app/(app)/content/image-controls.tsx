@@ -1,5 +1,5 @@
 'use client'
-// Content images (kie.ai): "Make image" and the post's image strip. Talks to
+// Content images (Muapi.ai): "Make image" and the post's image strip. Talks to
 // Supabase straight from the browser (the content-image Edge Function, the
 // content_media table under RLS, the private bucket), so none of it uses
 // Vercel. The database re-checks that the caller is an admin.
@@ -76,7 +76,7 @@ export function ImageDialog({ postId, hasText }: { postId: string; hasText: bool
       <dialog ref={ref} aria-labelledby={`${fid}-h`} className="sheet sm:w-[min(32rem,calc(100vw-2rem))]">
         <form onSubmit={submit} className="space-y-3 p-4">
           <h2 id={`${fid}-h`} className="h2">Make an image for this post</h2>
-          <p className="muted">{hasText ? 'Made from the post text with kie.ai.' : 'Made from the topic with kie.ai. Writing the post first gives a better image.'} Paid per image from your kie.ai credits; failed images aren’t charged.</p>
+          <p className="muted">{hasText ? 'Made from the post text with Muapi.' : 'Made from the topic with Muapi. Writing the post first gives a better image.'} Paid per image from your Muapi credit.</p>
           <fieldset>
             <legend className="label">Model</legend>
             <div className="space-y-1.5">

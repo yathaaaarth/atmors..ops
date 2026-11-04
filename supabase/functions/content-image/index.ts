@@ -1,22 +1,25 @@
-// content-image: makes a LinkedIn post image with kie.ai, entirely on
+// content-image: makes a LinkedIn post image with Muapi.ai, entirely on
 // Supabase (no Vercel CPU). Three ways in:
 //   POST (admin's session)            start a job for a post -> { id }
-//   POST ?cb=<media id>&t=<token>     kie.ai's callback when the image is done
-//   POST ?sweep=1 (scheduler token)   pg_cron: check jobs whose callback is late
-// Finished images are copied into the private content-media bucket, since
-// kie.ai deletes its copy after 14 days. kie.ai's word is only a signal: the
-// result is always re-read from kie with our key (recordInfo) before saving.
-// Secrets: KIE_API_KEY (Supabase Edge Function secret).
+//   POST ?cb=<media id>&t=<token>     Muapi's webhook when the image is done
+//   POST ?sweep=1 (scheduler token)   pg_cron: check jobs whose webhook is late
+// Finished images are copied into the private content-media bucket (Muapi's
+// links aren't promised to last). The webhook is only a signal: the result is
+// always re-read from Muapi with our key before saving.
+// Paths and fields are from Muapi's OpenAPI spec (api.muapi.ai/openapi.json).
+// Secrets: MUAPI_API_KEY (Supabase Edge Function secret).
 // Tags: CONTENT SEC-AUTHZ SEC-SECRETS SEC-FILES
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-const KIE = 'https://api.kie.ai/api/v1'
+const MUAPI = 'https://api.muapi.ai/api/v1'
 const SELF = `${SUPABASE_URL}/functions/v1/content-image`
-const MODELS = ['gpt-image-2-text-to-image', 'nano-banana-pro'] as const
+const MODELS = ['gpt-image-2-text-to-image', 'nano-banana-pro', 'flux-schnell-image'] as const
 const SHAPES = ['1:1', '4:5', '16:9'] as const
+type Model = (typeof MODELS)[number]
+type Shape = (typeof SHAPES)[number]
 const GIVE_UP_MS = 20 * 60_000
 
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } })
@@ -29,17 +32,26 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
 
-async function kie<T>(path: string, init: RequestInit = {}): Promise<{ code: number; msg?: string; data?: T }> {
-  const key = Deno.env.get('KIE_API_KEY') ?? ''
-  const res = await fetch(`${KIE}${path}`, {
+async function muapi<T>(path: string, init: RequestInit = {}): Promise<{ status: number; body: T | null }> {
+  const res = await fetch(`${MUAPI}${path}`, {
     ...init,
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+    headers: { 'x-api-key': Deno.env.get('MUAPI_API_KEY') ?? '', 'Content-Type': 'application/json', ...(init.headers ?? {}) },
     signal: AbortSignal.timeout(30_000),
   })
-  return await res.json().catch(() => ({ code: res.status, msg: 'bad response' }))
+  return { status: res.status, body: (await res.json().catch(() => null)) as T | null }
 }
 
-/** kie's prompt from the post: what it's about, for whom, and the house rules. */
+/** Each model's input, from Muapi's schemas. GPT Image 2 has no 4:5, so it gets 3:4. */
+function modelInput(model: Model, prompt: string, shape: Shape) {
+  if (model === 'flux-schnell-image') {
+    const [width, height] = shape === '4:5' ? [1024, 1280] : shape === '16:9' ? [1024, 576] : [1024, 1024]
+    return { prompt: prompt.slice(0, 3000), width, height, num_images: 1 }
+  }
+  if (model === 'nano-banana-pro') return { prompt, aspect_ratio: shape, resolution: '1k' }
+  return { prompt, aspect_ratio: shape === '4:5' ? '3:4' : shape, resolution: '1K', quality: 'medium' }
+}
+
+/** The image prompt from the post: what it's about, for whom, and the house rules. */
 function buildPrompt(p: { name: string; role: string; topic: string; draft: string; show: string; shape: string }) {
   const post = p.draft.trim() ? p.draft.trim().slice(0, 2500) : p.topic
   return [
@@ -59,7 +71,7 @@ function buildPrompt(p: { name: string; role: string; topic: string; draft: stri
 async function start(req: Request) {
   const auth = req.headers.get('authorization') ?? ''
   if (!auth.startsWith('Bearer ')) return json({ error: 'Sign in required.' }, 401)
-  if (!Deno.env.get('KIE_API_KEY')) return json({ error: 'kie.ai isn’t set up yet: add the KIE_API_KEY secret in Supabase.' }, 503)
+  if (!Deno.env.get('MUAPI_API_KEY')) return json({ error: 'Muapi isn’t set up yet: add the MUAPI_API_KEY secret in Supabase.' }, 503)
   const body = await req.json().catch(() => ({})) as { post_id?: string; model?: string; aspect_ratio?: string; show?: string }
   if (!body.post_id || !/^[0-9a-f-]{36}$/i.test(body.post_id)) return json({ error: 'Unknown post.' }, 422)
   const model = MODELS.find((m) => m === body.model) ?? MODELS[0]
@@ -75,41 +87,40 @@ async function start(req: Request) {
   const { data: job, error } = await user.rpc('start_content_image', { p_post_id: post.id, p_model: model, p_aspect_ratio: shape, p_prompt: prompt })
   if (error || !job) return json({ error: error?.message ?? 'Could not start.' }, error?.message?.includes('limit') ? 429 : 403)
 
-  const input = model === 'nano-banana-pro'
-    ? { prompt, aspect_ratio: shape, resolution: '2K', output_format: 'png' }
-    : { prompt, aspect_ratio: shape, resolution: '1K' } // 4:5 needs 1K on GPT Image 2
-  const created = await kie<{ taskId: string }>('/jobs/createTask', {
-    method: 'POST',
-    body: JSON.stringify({ model, callBackUrl: `${SELF}?cb=${job.id}&t=${job.callback_token}`, input }),
+  const hook = encodeURIComponent(`${SELF}?cb=${job.id}&t=${job.callback_token}`)
+  const created = await muapi<{ request_id?: string; detail?: unknown; error?: string }>(`/${model}?webhook=${hook}`, {
+    method: 'POST', body: JSON.stringify(modelInput(model, prompt, shape)),
   })
-  if (created.code !== 200 || !created.data?.taskId) {
-    const why = created.code === 402 ? 'Not enough kie.ai credits. Top up at kie.ai/billing.'
-      : created.code === 401 ? 'kie.ai rejected the API key. Check KIE_API_KEY in Supabase.'
-      : created.code === 429 ? 'kie.ai is busy (rate limit). Try again in a minute.'
-      : `kie.ai couldn’t start the image (${created.code}${created.msg ? `: ${String(created.msg).slice(0, 120)}` : ''}).`
+  const requestId = created.body?.request_id
+  if (created.status >= 300 || !requestId) {
+    const detail = created.body?.error ?? (typeof created.body?.detail === 'string' ? created.body.detail : '')
+    const why = created.status === 402 || /balance|credit|insufficient/i.test(detail) ? 'Not enough Muapi credit. Top up in your Muapi dashboard (Billing).'
+      : created.status === 401 || created.status === 403 ? 'Muapi rejected the API key. Check MUAPI_API_KEY in Supabase.'
+      : created.status === 429 ? 'Muapi is busy (rate limit). Try again in a minute.'
+      : `Muapi couldn’t start the image (${created.status}${detail ? `: ${detail.slice(0, 120)}` : ''}).`
     await admin.rpc('set_content_image_task', { p_id: job.id, p_task_id: null, p_error: why })
     return json({ error: why }, 502)
   }
-  await admin.rpc('set_content_image_task', { p_id: job.id, p_task_id: created.data.taskId, p_error: null })
+  await admin.rpc('set_content_image_task', { p_id: job.id, p_task_id: requestId, p_error: null })
   return json({ id: job.id })
 }
 
-type Record = { state?: string; resultJson?: string | null; failMsg?: string; creditsConsumed?: number }
+type Result = { status?: string; outputs?: string[]; error?: string; cost?: { amount_usd?: number } }
 
-/** Re-read the task from kie and, if finished, save the image (or the failure). Returns true when settled. */
+/** Re-read the job from Muapi and, if finished, save the image (or the failure). Returns true when settled. */
 async function settle(m: { id: string; organization_id: string; post_id: string; task_id: string }) {
-  const r = await kie<Record>(`/jobs/recordInfo?taskId=${encodeURIComponent(m.task_id)}`)
-  const d = r.data
-  if (r.code !== 200 || !d) return false
-  if (d.state === 'fail') {
-    await admin.rpc('finish_content_image', { p_id: m.id, p_ok: false, p_storage_path: null, p_error: d.failMsg || 'kie.ai couldn’t make this image.', p_credits: d.creditsConsumed ?? null })
+  const r = await muapi<Result>(`/predictions/${encodeURIComponent(m.task_id)}/result`)
+  const d = r.body
+  if (r.status >= 300 || !d) return false
+  const cost = typeof d.cost?.amount_usd === 'number' ? d.cost.amount_usd : null
+  if (d.status === 'failed' || d.status === 'cancelled') {
+    await admin.rpc('finish_content_image', { p_id: m.id, p_ok: false, p_storage_path: null, p_error: d.error || 'Muapi couldn’t make this image.', p_credits: cost })
     return true
   }
-  if (d.state !== 'success') return false
-  let url = ''
-  try { url = (JSON.parse(d.resultJson ?? '{}') as { resultUrls?: string[] }).resultUrls?.[0] ?? '' } catch { url = '' }
+  if (d.status !== 'completed') return false
+  const url = d.outputs?.[0] ?? ''
   if (!/^https:\/\//.test(url)) {
-    await admin.rpc('finish_content_image', { p_id: m.id, p_ok: false, p_storage_path: null, p_error: 'kie.ai returned no image.', p_credits: d.creditsConsumed ?? null })
+    await admin.rpc('finish_content_image', { p_id: m.id, p_ok: false, p_storage_path: null, p_error: 'Muapi returned no image.', p_credits: cost })
     return true
   }
   const img = await fetch(url, { signal: AbortSignal.timeout(45_000) })
@@ -119,7 +130,7 @@ async function settle(m: { id: string; organization_id: string; post_id: string;
   const path = `${m.organization_id}/${m.post_id}/${m.id}.${ext}`
   const up = await admin.storage.from('content-media').upload(path, new Uint8Array(await img.arrayBuffer()), { contentType: type, upsert: true })
   if (up.error) return false
-  await admin.rpc('finish_content_image', { p_id: m.id, p_ok: true, p_storage_path: path, p_error: null, p_credits: d.creditsConsumed ?? null })
+  await admin.rpc('finish_content_image', { p_id: m.id, p_ok: true, p_storage_path: path, p_error: null, p_credits: cost })
   return true
 }
 
@@ -143,12 +154,12 @@ async function sweep(req: Request) {
   for (const j of (jobs ?? []) as { id: string; organization_id: string; post_id: string; task_id: string | null; created_at: string }[]) {
     const old = Date.now() - new Date(j.created_at).getTime() > GIVE_UP_MS
     if (!j.task_id) {
-      await admin.rpc('finish_content_image', { p_id: j.id, p_ok: false, p_storage_path: null, p_error: 'The job never started at kie.ai.', p_credits: null })
+      await admin.rpc('finish_content_image', { p_id: j.id, p_ok: false, p_storage_path: null, p_error: 'The job never started at Muapi.', p_credits: null })
       continue
     }
     const done = await settle({ ...j, task_id: j.task_id }).catch(() => false)
     if (done) settled++
-    else if (old) await admin.rpc('finish_content_image', { p_id: j.id, p_ok: false, p_storage_path: null, p_error: 'kie.ai took too long; try again.', p_credits: null })
+    else if (old) await admin.rpc('finish_content_image', { p_id: j.id, p_ok: false, p_storage_path: null, p_error: 'Muapi took too long; try again.', p_credits: null })
   }
   return json({ checked: (jobs ?? []).length, settled })
 }
