@@ -39,7 +39,7 @@ const HOW: Record<ViewKey, string> = {
 
 const PAGE_SIZE = 25
 
-export default async function LinkedinPage({ searchParams }: { searchParams: Promise<{ show?: string; niche?: string; sender?: string; page?: string }> }) {
+export default async function LinkedinPage({ searchParams }: { searchParams: Promise<{ show?: string; niche?: string; sender?: string; page?: string; fu?: string }> }) {
   const ctx = await requireContext(['admin', 'reviewer'])
   const org = ctx.organization.id
   const isAdmin = ctx.role === 'admin'
@@ -73,7 +73,13 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
   const counts = countByView(leads, now)
   const view = pickView(sp.show, counts)
   const current = VIEWS.find((v) => v.key === view)!
-  const shown = leads.filter((l) => current.match(l, now))
+  const inView = leads.filter((l) => current.match(l, now))
+  // Follow up tab: three sections — follow-up 1, 2 and 3 (?fu=1|2|3); opens on the first with anyone due.
+  const fuCounts = [1, 2, 3].map((n) => inView.filter((l) => l.followups_sent + 1 === n).length)
+  const fu = view === 'followup'
+    ? ([1, 2, 3].includes(Number(sp.fu)) ? Number(sp.fu) : (fuCounts.findIndex((c) => c > 0) + 1 || 1))
+    : 0
+  const shown = fu ? inView.filter((l) => l.followups_sent + 1 === fu) : inView
   // 25 per page, newest batch first (like Sales Navigator); old batches move back a page.
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE))
   const page = Math.min(Math.max(1, Number.parseInt(sp.page ?? '1', 10) || 1), pages)
@@ -93,7 +99,7 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
   }
   const people = pageRows.map((l) => ({ id: l.id, name: l.name }))
   const everyone = shown.map((l) => ({ id: l.id, name: l.name }))
-  const pageHref = (n: number) => `${q(view, nicheKey)}${n > 1 ? `&page=${n}` : ''}`
+  const pageHref = (n: number) => `${q(view, nicheKey)}${fu ? `&fu=${fu}` : ''}${n > 1 ? `&page=${n}` : ''}`
 
   return (
     <>
@@ -134,6 +140,17 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
           </Link>
         ))}
       </nav>
+
+      {view === 'followup' && (
+        <nav aria-label="Follow-ups" className="mt-3 flex flex-wrap gap-2">
+          {[1, 2, 3].map((n) => (
+            <Link key={n} href={`${q('followup', nicheKey)}&fu=${n}`} aria-current={n === fu ? 'page' : undefined}
+              className={`whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-medium ${n === fu ? 'border-brand bg-brand/10 text-brand' : 'border-line text-ink-soft hover:text-ink'}`}>
+              Follow-up {n} <span className="tabular-nums">{fuCounts[n - 1]}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
 
       <div className="mt-5 mb-3 flex flex-wrap items-center justify-between gap-3">
         <p className="muted max-w-2xl">{HOW[view]}</p>
