@@ -1,14 +1,14 @@
 'use client'
-// LinkedIn outreach buttons and forms. Every change goes through the API; the
+// Lincoln buttons and forms (DM flow). Every change goes through the API; the
 // database re-checks the role and the step. Sending happens by hand: "Copy and
-// open LinkedIn" copies the note and opens their profile in a new tab.
+// open LinkedIn" copies the DM and opens their profile in a new tab.
 // Tags: LEADS UX-CONFIRM UX-STATES
 import { useId, useRef, useState } from 'react'
 import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { useRefresh } from '@/lib/client/use-refresh'
 import { ActionDialog } from '@/components/ui/action-dialog'
-import { MAX_CHARS, SIGNAL_SUGGESTIONS, type LinkedinLead } from '@/lib/linkedin/message'
+import { MAX_DM_CHARS, SIGNAL_SUGGESTIONS, type LinkedinLead } from '@/lib/linkedin/message'
 
 type Sender = { id: string; code: string; person: string }
 
@@ -18,7 +18,7 @@ function useAction() {
   const [last, setLast] = useState<string | null>(null)
   const [refreshing, refresh] = useRefresh()
   const pending = working ?? (refreshing ? last : null)
-  async function run(key: string, path: string, method: 'POST' | 'DELETE', body: Record<string, unknown> = {}, done?: string, timeoutMs?: number,
+  async function run(key: string, path: string, method: 'POST' | 'PATCH' | 'DELETE', body: Record<string, unknown> = {}, done?: string, timeoutMs?: number,
     onOk?: (data: unknown, step: (key: string) => void) => Promise<void>) {
     if (pending) return 'busy'
     setWorking(key)
@@ -38,7 +38,7 @@ function useAction() {
 const DRAFT_TIMEOUT = 90_000
 export const countLinks = (s: string) => (s.match(/\[link: /g) ?? []).length
 
-/** Have Lincoln write notes, three at a time. */
+/** Have Lincoln write DMs, three at a time. */
 export async function draftMany(ids: string[], onProgress: (done: number) => void) {
   let next = 0
   let done = 0
@@ -73,12 +73,12 @@ export function PitchForm({ pitch }: { pitch: string }) {
 }
 
 /** Add a prospect, or (with `lead`) edit their details. */
-export function ProspectDialog({ lead, senders, trigger, triggerClass = 'btn-primary', autoWrite = false }: { lead?: LinkedinLead; senders: Sender[]; trigger: string; triggerClass?: string; autoWrite?: boolean }) {
+export function ProspectDialog({ lead, senders, trigger, triggerClass = 'btn-primary' }: { lead?: LinkedinLead; senders: Sender[]; trigger: string; triggerClass?: string }) {
   const ref = useRef<HTMLDialogElement>(null)
   const fid = useId()
-  const { busy, pending, run } = useAction()
+  const { busy, run } = useAction()
   const [error, setError] = useState<string | null>(null)
-  const sentAlready = lead ? ['sent', 'replied', 'interested'].includes(lead.status) : false
+  const sentAlready = lead ? lead.status !== 'new' && lead.status !== 'skipped' : false
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -89,13 +89,7 @@ export function ProspectDialog({ lead, senders, trigger, triggerClass = 'btn-pri
     const err = await run('save', '/api/leads/linkedin', 'POST', {
       id: lead?.id ?? null, name: v('name'), profile_url: v('profile_url'), company: v('company'), headline: v('headline'),
       about: v('about'), recent_posts: v('recent_posts'), buying_signal: v('buying_signal'), outreach_id: v('outreach_id') || null, notes: v('notes'),
-    }, lead ? 'Saved' : autoWrite ? 'Prospect added — check Lincoln’s note under To approve' : 'Prospect added', undefined,
-    // A new prospect gets its note right away (when Lincoln is set up).
-    lead || !autoWrite ? undefined : async (data, step) => {
-      step('write')
-      const r = await draftMany([(data as { id: string }).id], () => {})
-      if (r.failed) toast(`Added, but Lincoln couldn’t write the note: ${r.lastError}`, 'error')
-    })
+    }, lead ? 'Saved' : 'Prospect added — send them a connection request')
     if (err) setError(err)
     else { ref.current?.close(); if (!lead) form.reset() }
   }
@@ -106,7 +100,7 @@ export function ProspectDialog({ lead, senders, trigger, triggerClass = 'btn-pri
       <dialog ref={ref} aria-labelledby={`${fid}-h`} className="sheet sm:w-[min(44rem,calc(100vw-2rem))]">
         <form onSubmit={submit} className="space-y-3 p-4">
           <h2 id={`${fid}-h`} className="h2">{lead ? 'Edit prospect' : 'Add a LinkedIn prospect'}</h2>
-          {!lead && <p className="muted">Copy these from their LinkedIn profile. The more real detail (About, recent posts), the more personal Lincoln’s note.</p>}
+          {!lead && <p className="muted">Copy these from their LinkedIn profile. The more real detail (About, recent posts), the more personal Lincoln’s first DM.</p>}
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor={`${fid}-n`} className="label">Name</label>
@@ -128,7 +122,7 @@ export function ProspectDialog({ lead, senders, trigger, triggerClass = 'btn-pri
                 {senders.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.person}</option>)}
               </select>
               {sentAlready && <input type="hidden" name="outreach_id" value={lead?.outreach_id ?? ''} />}
-              <p className="hint">Sent and replies are added to this ID’s numbers in Outreach.</p>
+              <p className="hint">Requests, accepts, DMs and replies are added to this ID’s numbers in Outreach.</p>
             </div>
           </div>
           <div>
@@ -156,7 +150,7 @@ export function ProspectDialog({ lead, senders, trigger, triggerClass = 'btn-pri
           {error && <p role="alert" className="field-error">{error}</p>}
           <div className="sheet-actions">
             <button type="button" className="btn-ghost" onClick={() => ref.current?.close()}>Cancel</button>
-            <button type="submit" className="btn-primary" disabled={busy}>{pending === 'write' ? 'Lincoln is writing…' : busy ? 'Saving…' : lead ? 'Save' : 'Add prospect'}</button>
+            <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Saving…' : lead ? 'Save' : 'Add prospect'}</button>
           </div>
         </form>
       </dialog>
@@ -164,119 +158,145 @@ export function ProspectDialog({ lead, senders, trigger, triggerClass = 'btn-pri
   )
 }
 
-function MessageDialog({ id, message, isAdmin, trigger, triggerClass }: { id: string; message: string; isAdmin: boolean; trigger: string; triggerClass: string }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const fid = useId()
+/** The next DM: edit it, copy it into LinkedIn, then record it as sent. */
+export function DmBox({ id, draft, profileUrl, label }: { id: string; draft: string; profileUrl: string; label: string }) {
   const { pending, busy, run } = useAction()
-  const [text, setText] = useState(message)
-  const [error, setError] = useState<string | null>(null)
-  const length = text.replace(/\s+/g, ' ').trim().length
-
-  async function save(approve: boolean) {
-    setError(null)
-    const err = await run(approve ? 'approve' : 'save', `/api/leads/linkedin/${id}/message`, 'POST', { message: text, approve },
-      approve ? 'Saved and approved' : 'Saved — waiting for approval')
-    if (err) setError(err)
-    else ref.current?.close()
-  }
-
-  return (
-    <>
-      <button type="button" className={triggerClass} disabled={busy} onClick={() => { setText(message); setError(null); ref.current?.showModal() }}>{trigger}</button>
-      <dialog ref={ref} aria-labelledby={`${fid}-h`} className="sheet sm:w-[min(40rem,calc(100vw-2rem))]">
-        <form onSubmit={(e) => { e.preventDefault(); void save(false) }} className="space-y-3 p-4">
-          <h2 id={`${fid}-h`} className="h2">Connection note</h2>
-          <div>
-            <label htmlFor={`${fid}-m`} className="label">Message</label>
-            <textarea id={`${fid}-m`} className="input min-h-36" value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX_CHARS + 50} required
-              aria-describedby={`${fid}-c`} />
-            <p id={`${fid}-c`} className={`hint ${length > MAX_CHARS ? 'font-medium text-danger' : ''}`} aria-live="polite">
-              {length}/{MAX_CHARS} characters{length > MAX_CHARS ? ' — LinkedIn cuts it off; shorten it' : ''}. Line breaks become spaces.
-            </p>
-          </div>
-          {error && <p role="alert" className="field-error">{error}</p>}
-          <div className="sheet-actions">
-            <button type="button" className="btn-ghost" onClick={() => ref.current?.close()}>Cancel</button>
-            <button type="submit" className={isAdmin ? 'btn-secondary' : 'btn-primary'} disabled={busy || length > MAX_CHARS}>{pending === 'save' ? 'Saving…' : 'Save for approval'}</button>
-            {isAdmin && <button type="button" className="btn-primary" disabled={busy || length > MAX_CHARS} onClick={() => void save(true)}>{pending === 'approve' ? 'Saving…' : 'Save and approve'}</button>}
-          </div>
-        </form>
-      </dialog>
-    </>
-  )
-}
-
-export function LeadActions({ lead, isAdmin, aiReady }: { lead: Pick<LinkedinLead, 'id' | 'status' | 'message' | 'profile_url' | 'name'>; isAdmin: boolean; aiReady: boolean }) {
-  const { pending, busy, run } = useAction()
+  const [text, setText] = useState(draft)
   const [copied, setCopied] = useState(false)
-  const base = `/api/leads/linkedin/${lead.id}`
-  const setStatus = (status: string, done: string) => run(status, `${base}/status`, 'POST', { status }, done)
-  const write = () => run('write', `${base}/draft`, 'POST', {}, 'Lincoln wrote a note — check it, then approve', 90_000)
-  const s = lead.status
-  const canWrite = s === 'new' || s === 'draft' || s === 'approved'
-
-  // Copy first (the page still has focus), then the link opens their profile in a new tab.
+  const fid = useId()
+  const changed = text.trim() !== draft.trim()
   function copy() {
-    navigator.clipboard?.writeText(lead.message).then(
-      () => { setCopied(true); toast('Note copied. On LinkedIn: Connect → Add a note → paste. Then come back and press “Mark sent”.') },
-      () => toast('Couldn’t copy automatically. Select the note and copy it by hand.', 'error'),
+    setCopied(true)
+    navigator.clipboard?.writeText(text).then(
+      () => toast('Copied. In LinkedIn, open your chat with them, paste and send — then press “Sent” here.'),
+      () => toast('Couldn’t copy automatically. Select the message and copy it by hand.', 'error'),
     )
   }
+  return (
+    <div className="space-y-2">
+      <label htmlFor={`${fid}-m`} className="label">{label}</label>
+      <textarea id={`${fid}-m`} className="input min-h-32 text-sm" value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX_DM_CHARS * 2} disabled={busy} />
+      <p className={`hint ${text.length > MAX_DM_CHARS ? 'font-medium text-danger' : ''}`}>{text.length} characters{text.length > MAX_DM_CHARS ? ' — too long; shorten it' : ''}</p>
+      <div className="flex flex-wrap gap-2">
+        <a href={profileUrl} target="_blank" rel="noopener noreferrer" className={copied ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'} onClick={copy}>Copy and open LinkedIn ↗</a>
+        <button type="button" className={copied ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} disabled={busy || !text.trim() || text.length > MAX_DM_CHARS}
+          onClick={() => void run('send', `/api/leads/linkedin/${id}/send`, 'POST', { body: text }, 'Recorded as sent')}>
+          {pending === 'send' ? 'Saving…' : 'Sent'}
+        </button>
+        {changed && (
+          <button type="button" className="btn-ghost btn-sm" disabled={busy || !text.trim() || text.length > MAX_DM_CHARS}
+            onClick={() => void run('save', `/api/leads/linkedin/${id}/draft`, 'PATCH', { draft: text }, 'Draft saved')}>
+            {pending === 'save' ? 'Saving…' : 'Save edit'}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+type ActionLead = Pick<LinkedinLead, 'id' | 'status' | 'draft' | 'profile_url' | 'name'>
+
+export function LeadActions({ lead, isAdmin, aiReady }: { lead: ActionLead; isAdmin: boolean; aiReady: boolean }) {
+  const { pending, busy, run } = useAction()
+  const base = `/api/leads/linkedin/${lead.id}`
+  const step = (s: string, done: string) => run(s, `${base}/step`, 'POST', { step: s }, done)
+  const write = () => run('write', `${base}/draft`, 'POST', {}, 'Lincoln wrote the message — check it, then copy and send', 90_000)
+  const s = lead.status
+  const b = (key: string, label: string, busyLabel: string, onClick: () => unknown, cls = 'btn-secondary btn-sm') => (
+    <button key={key} type="button" className={cls} disabled={busy} onClick={() => void onClick()}>{pending === key ? busyLabel : label}</button>
+  )
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {s === 'approved' && (
+      {s === 'new' && (
         <>
-          <a href={lead.profile_url} target="_blank" rel="noopener noreferrer" className={copied ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'} onClick={copy}>
-            Copy note and open LinkedIn ↗
-          </a>
-          <button type="button" className={copied ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} disabled={busy} onClick={() => setStatus('sent', 'Marked sent')}>
-            {pending === 'sent' ? 'Saving…' : 'Mark sent'}
-          </button>
+          <a href={lead.profile_url} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm">Open LinkedIn ↗</a>
+          {b('request', 'Request sent', 'Saving…', () => step('request', 'Marked requested'), 'btn-primary btn-sm')}
         </>
       )}
-      {s === 'draft' && isAdmin && (
-        <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={() => setStatus('approved', 'Approved — ready to send')}>
-          {pending === 'approved' ? 'Approving…' : 'Approve'}
-        </button>
-      )}
-      {canWrite && aiReady && (
-        <button type="button" className={s === 'new' ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} disabled={busy} onClick={write}>
-          {pending === 'write' ? 'Lincoln is writing…' : s === 'new' ? 'Write with Lincoln' : 'Rewrite with Lincoln'}
-        </button>
-      )}
-      {canWrite && (
-        <MessageDialog key={lead.message} id={lead.id} message={lead.message} isAdmin={isAdmin}
-          trigger={lead.message ? 'Edit note' : 'Write it myself'} triggerClass={s === 'new' && !aiReady ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} />
-      )}
-      {s === 'sent' && (
+      {s === 'requested' && (
         <>
-          <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => setStatus('replied', 'Marked replied')}>{pending === 'replied' ? 'Saving…' : 'They replied'}</button>
-          <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={() => setStatus('interested', 'Marked interested')}>{pending === 'interested' ? 'Saving…' : 'Interested'}</button>
-          <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => setStatus('approved', 'Moved back to ready to send')}>{pending === 'approved' ? 'Undoing…' : 'Undo sent'}</button>
+          {b('accept', 'Accepted', 'Saving…', async () => {
+            const err = await run('accept', `${base}/step`, 'POST', { step: 'accept' }, aiReady ? 'Accepted — Lincoln wrote the first DM' : 'Marked accepted', undefined,
+              aiReady ? async (_d, next) => {
+                next('write')
+                const r = await draftMany([lead.id], () => {})
+                if (r.failed) toast(`Accepted, but Lincoln couldn’t write the DM: ${r.lastError}`, 'error')
+              } : undefined)
+            return err
+          }, 'btn-primary btn-sm')}
+          {b('unrequest', 'Undo request', 'Undoing…', () => step('unrequest', 'Moved back to To connect'), 'btn-ghost btn-sm')}
         </>
       )}
-      {s === 'replied' && (
-        <>
-          <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={() => setStatus('interested', 'Marked interested')}>{pending === 'interested' ? 'Saving…' : 'Interested'}</button>
-          <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => setStatus('sent', 'Moved back to sent')}>{pending === 'sent' ? 'Undoing…' : 'Undo reply'}</button>
-        </>
-      )}
-      {s === 'interested' && (
-        <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => setStatus('replied', 'No longer marked interested')}>{pending === 'replied' ? 'Undoing…' : 'Not interested after all'}</button>
-      )}
-      {canWrite && (
-        <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => setStatus('skipped', 'Skipped')}>{pending === 'skipped' ? 'Skipping…' : 'Skip'}</button>
-      )}
-      {s === 'skipped' && (
-        <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => setStatus('restore', 'Restored')}>{pending === 'restore' ? 'Restoring…' : 'Restore'}</button>
-      )}
+      {pending === 'write' && <span className="muted" aria-live="polite">Lincoln is writing…</span>}
+      {(s === 'accepted' || s === 'replied' || s === 'interested') && aiReady &&
+        b('write', lead.draft ? 'Rewrite with Lincoln' : 'Write with Lincoln', 'Lincoln is writing…', write, lead.draft ? 'btn-ghost btn-sm' : 'btn-primary btn-sm')}
+      {s === 'accepted' && b('unaccept', 'Undo accepted', 'Undoing…', () => step('unaccept', 'Moved back to Requested'), 'btn-ghost btn-sm')}
+      {s === 'messaged' && b('unsend', 'Undo last DM', 'Undoing…', () => run('unsend', `${base}/send`, 'DELETE', {}, 'Last DM taken back'), 'btn-ghost btn-sm')}
+      {s === 'replied' && b('interested', 'Mark interested', 'Saving…', () => step('interested', 'Marked interested'), 'btn-ghost btn-sm')}
+      {s === 'interested' && b('not_interested', 'Not interested after all', 'Saving…', () => step('not_interested', 'No longer marked interested'), 'btn-ghost btn-sm')}
+      {(s === 'new' || s === 'requested' || s === 'accepted') && b('skip', 'Skip', 'Skipping…', () => step('skip', 'Skipped'), 'btn-ghost btn-sm')}
+      {s === 'skipped' && b('restore', 'Restore', 'Restoring…', () => step('restore', 'Restored'))}
       {isAdmin && (
         <ActionDialog trigger="Delete" triggerClass="btn-ghost btn-sm text-danger" title={`Delete ${lead.name}?`}
-          description="Removes them from this list. Numbers already added to Outreach stay as they are."
+          description="Removes them and their conversation from Lincoln. Numbers already added to Outreach stay as they are."
           confirmLabel="Delete" confirmClass="btn-danger"
           onConfirm={async () => { const r = await api(base, 'DELETE'); return r.ok ? null : r.message }} />
       )}
     </div>
+  )
+}
+
+/** Tick people on this tab and move them all at once (request sent / accepted). */
+export function BulkStep({ people, step, label, aiReady }: { people: { id: string; name: string }[]; step: 'request' | 'accept'; label: string; aiReady: boolean }) {
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [phase, setPhase] = useState<'idle' | 'saving' | 'writing'>('idle')
+  const [written, setWritten] = useState(0)
+  const [toWrite, setToWrite] = useState(0)
+  const [refreshing, refresh] = useRefresh()
+  const busy = phase !== 'idle' || refreshing
+  if (people.length < 2) return null
+
+  async function go() {
+    setPhase('saving')
+    const res = await api<{ moved: string[]; failed: number }>('/api/leads/linkedin/steps', 'POST', { step, ids: [...picked].slice(0, 25) })
+    if (!res.ok) { setPhase('idle'); return toast(res.message, 'error') }
+    let note = `${res.data.moved.length} marked ${step === 'request' ? 'requested' : 'accepted'}${res.data.failed ? `, ${res.data.failed} couldn’t be` : ''}.`
+    if (step === 'accept' && aiReady && res.data.moved.length) {
+      setPhase('writing'); setToWrite(res.data.moved.length); setWritten(0)
+      const r = await draftMany(res.data.moved, setWritten)
+      note += r.failed ? ` Lincoln wrote ${res.data.moved.length - r.failed} first DMs; ${r.failed} still need one (${r.lastError}).` : ' Lincoln wrote their first DMs — they’re under Accepted.'
+    }
+    setPhase('idle')
+    setPicked(new Set())
+    toast(note, res.data.failed ? 'error' : 'success')
+    refresh()
+  }
+
+  const all = picked.size === people.length
+  return (
+    <details className="card mb-3">
+      <summary className="cursor-pointer text-sm font-medium">{label}</summary>
+      <div className="mt-3 space-y-2">
+        <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => setPicked(all ? new Set() : new Set(people.slice(0, 25).map((p) => p.id)))}>
+          {all ? 'Untick all' : `Tick ${Math.min(people.length, 25)}`}
+        </button>
+        <ul className="grid max-h-64 gap-1 overflow-y-auto sm:grid-cols-2">
+          {people.map((p) => (
+            <li key={p.id}>
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <input type="checkbox" checked={picked.has(p.id)} disabled={busy || (!picked.has(p.id) && picked.size >= 25)}
+                  onChange={(e) => { const n = new Set(picked); if (e.target.checked) n.add(p.id); else n.delete(p.id); setPicked(n) }} />
+                <span className="truncate">{p.name}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="btn-primary btn-sm" disabled={busy || picked.size === 0} onClick={go}>
+          {phase === 'saving' ? 'Saving…' : phase === 'writing' ? `Writing ${Math.min(written + 1, toWrite)} of ${toWrite}…`
+            : `Mark ${picked.size || ''} ${step === 'request' ? 'requested' : 'accepted'}`.replace('  ', ' ')}
+        </button>
+      </div>
+    </details>
   )
 }

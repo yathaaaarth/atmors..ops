@@ -1,36 +1,44 @@
-// Lincoln (LinkedIn outreach, copy and paste): add a prospect from LinkedIn, Gemini
-// drafts a connection note under 300 characters, an admin approves it, and a
-// person sends it by hand. OPS never logs in to or sends from LinkedIn.
-// Profile text and notes are untrusted and shown as plain text only.
-// Tags: LEADS SEC-XSS UX-RESPONSIVE
+// Lincoln (LinkedIn, DM flow): paste prospects from Sales Navigator, send them
+// blank connection requests, mark who accepts; Lincoln writes the first DM and
+// then each reply from the whole conversation. People send everything by hand;
+// OPS never logs in to or sends from LinkedIn. Profile text and their replies
+// are untrusted and shown as plain text only.  Tags: LEADS SEC-XSS UX-RESPONSIVE
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
-import { loadLinkedinLeads, loadSettings } from '@/lib/linkedin/load'
+import { loadLinkedinLeads, loadSettings, loadThreads } from '@/lib/linkedin/load'
 import { loadIds } from '@/lib/outreach/load'
 import { geminiReady } from '@/lib/linkedin/ai'
-import { countByView, DAILY_SOFT_CAP, LINCOLN_MODELS, MAX_CHARS, pickView, STATUS_LABEL, VERDICT_LABEL, VIEWS, type LinkedinLead } from '@/lib/linkedin/message'
+import { countByView, DAILY_SOFT_CAP, LINCOLN_MODELS, pickView, STATUS_LABEL, VERDICT_LABEL, VIEWS, type LinkedinLead, type ViewKey } from '@/lib/linkedin/message'
 import { dateInZone } from '@/lib/dates'
 import { EmptyState, Notice } from '@/components/ui/states'
 import { Pill, PlainText } from '../ui'
-import { LeadActions, PitchForm, ProspectDialog } from './controls'
-import { AnswerBox, PasteReplyDialog } from './reply-dialog'
+import { BulkStep, DmBox, LeadActions, PitchForm, ProspectDialog } from './controls'
 import { PasteDialog, WriteAll } from './paste-dialog'
+import { PasteReplyDialog } from './reply-dialog'
 
 export const metadata: Metadata = { title: 'Lincoln · LinkedIn' }
 
 const VERDICT_TONE: Record<NonNullable<LinkedinLead['reply_verdict']>, string> = { qualified: 'success', maybe: 'warn', not_qualified: 'neutral' }
-
 const TONE: Record<LinkedinLead['status'], string> = {
-  new: 'neutral', draft: 'warn', approved: 'info', sent: 'neutral', replied: 'info', interested: 'success', skipped: 'neutral',
+  new: 'neutral', requested: 'neutral', accepted: 'warn', messaged: 'info', replied: 'warn', interested: 'success', skipped: 'neutral',
+}
+/** One line under the tabs: what to do on this tab. */
+const HOW: Record<ViewKey, string> = {
+  connect: 'Open each profile, send a connection request with no note, then press “Request sent” (or tick several below).',
+  requested: 'When someone accepts on LinkedIn, press “Accepted” (or tick several below). Lincoln then writes their first DM.',
+  accepted: 'Check Lincoln’s first DM, copy it into the LinkedIn chat, send it, then press “Sent”.',
+  messaged: 'Waiting for them. When they answer on LinkedIn, press “Paste their reply”.',
+  replied: 'Lincoln judged their reply and drafted your answer. Edit if needed, copy, send, then press “Sent”.',
+  interested: 'Qualified and interested. Keep the conversation going toward a call.',
+  skipped: 'People you chose not to contact. Restore anyone to put them back.',
 }
 
 export default async function LinkedinPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   const ctx = await requireContext(['admin', 'reviewer'])
   const org = ctx.organization.id
   const isAdmin = ctx.role === 'admin'
-  const [leads, settings, ids, sp] = await Promise.all([loadLinkedinLeads(org), loadSettings(org), loadIds(org), searchParams])
-  const { pitch } = settings
+  const [leads, { pitch }, ids, sp] = await Promise.all([loadLinkedinLeads(org), loadSettings(org), loadIds(org), searchParams])
   const ready = geminiReady()
   const canWrite = ready && Boolean(pitch)
 
@@ -38,18 +46,20 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
   const view = pickView(sp.show, counts)
   const statuses = VIEWS.find((v) => v.key === view)!.statuses as readonly string[]
   const shown = leads.filter((l) => statuses.includes(l.status))
+  const threads = await loadThreads(org, shown.filter((l) => !['new', 'requested', 'skipped'].includes(l.status)).map((l) => l.id))
 
   const senders = ids.filter((i) => i.status === 'active').map((i) => ({ id: i.id, code: i.code, person: i.person }))
   const codeOf = new Map(ids.map((i) => [i.id, `${i.code} · ${i.person}`]))
-  // Sent today from this page, per sending ID (the playbook's safe pace is ~20 a day).
+  // Connection requests sent today, per sending ID (safe pace is about 20 a day).
   const today = dateInZone(ctx.organization.timezone)
-  const sentToday = new Map<string, number>()
+  const requestedToday = new Map<string, number>()
   for (const l of leads) {
-    if (l.sent_at && dateInZone(ctx.organization.timezone, new Date(l.sent_at)) === today) {
+    if (l.requested_at && dateInZone(ctx.organization.timezone, new Date(l.requested_at)) === today) {
       const k = l.outreach_id ?? ''
-      sentToday.set(k, (sentToday.get(k) ?? 0) + 1)
+      requestedToday.set(k, (requestedToday.get(k) ?? 0) + 1)
     }
   }
+  const people = shown.map((l) => ({ id: l.id, name: l.name }))
 
   return (
     <>
@@ -63,26 +73,22 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
       </nav>
 
       <div className="mt-5 mb-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="muted max-w-2xl">
-          Lincoln drafts a LinkedIn note under {MAX_CHARS} characters for each prospect with a buying signal. Approve it,
-          then copy it and send it yourself on LinkedIn. Nothing is sent automatically.
-        </p>
+        <p className="muted max-w-2xl">{HOW[view]}</p>
         <div className="flex flex-wrap gap-2">
-          <PasteDialog senders={senders} aiReady={canWrite} canRead={ready} />
-          <ProspectDialog senders={senders} trigger="Add prospect" autoWrite={canWrite} />
+          <PasteDialog senders={senders} canRead={ready} />
+          <ProspectDialog senders={senders} trigger="Add prospect" />
         </div>
       </div>
-      {view === 'write' && canWrite && <div className="mb-3"><WriteAll ids={shown.map((l) => l.id)} /></div>}
 
       <div className="mb-4 space-y-2">
-        {!pitch && <Notice tone="warn">Lincoln needs to know what you offer before it can write notes.{isAdmin ? ' Add it below.' : ' An admin adds it.'}</Notice>}
-        {!ready && <Notice tone="info">Gemini isn’t connected yet (GEMINI_API_KEY in Vercel). Until then, write notes yourself; pasting pages and judging replies need it.</Notice>}
-        {sentToday.size > 0 && (
-          <ul className="flex flex-wrap gap-2 text-sm" aria-label="Sent today">
-            {[...sentToday.entries()].map(([k, n]) => (
+        {!pitch && <Notice tone="warn">Lincoln needs to know what you offer before it can write DMs.{isAdmin ? ' Add it in Lincoln settings below.' : ' An admin adds it.'}</Notice>}
+        {!ready && <Notice tone="info">Gemini isn’t connected yet (GEMINI_API_KEY in Vercel). Until then, write DMs yourself; pasting pages and judging replies need it.</Notice>}
+        {requestedToday.size > 0 && (
+          <ul className="flex flex-wrap gap-2 text-sm" aria-label="Requests sent today">
+            {[...requestedToday.entries()].map(([k, n]) => (
               <li key={k || 'none'}>
                 <Pill tone={n >= DAILY_SOFT_CAP ? 'warn' : 'neutral'}>
-                  {k ? codeOf.get(k) ?? 'Unknown ID' : 'No ID'}: {n} sent today{n >= DAILY_SOFT_CAP ? ' — that’s a full day, stop here' : ''}
+                  {k ? codeOf.get(k) ?? 'Unknown ID' : 'No ID'}: {n} requests today{n >= DAILY_SOFT_CAP ? ' — that’s a full day, stop here' : ''}
                 </Pill>
               </li>
             ))}
@@ -94,7 +100,7 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
           </summary>
           <div className="mt-3 grid gap-5 md:grid-cols-2">
             <div>
-              <h3 className="label">What you offer <span className="font-normal text-ink-soft">(used in every note and answer)</span></h3>
+              <h3 className="label">What you offer <span className="font-normal text-ink-soft">(used in every DM)</span></h3>
               {isAdmin ? <PitchForm pitch={pitch} /> : <p className="text-sm">{pitch || 'Not set yet.'}</p>}
             </div>
             <ul className="space-y-1.5 text-sm md:pt-6" aria-label="Models">
@@ -106,80 +112,82 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
         </details>
       </div>
 
+      {view === 'connect' && <BulkStep people={people} step="request" label="Mark several as requested" aiReady={canWrite} />}
+      {view === 'requested' && <BulkStep people={people} step="accept" label="Mark several as accepted" aiReady={canWrite} />}
+      {view === 'accepted' && canWrite && <div className="mb-3"><WriteAll ids={shown.filter((l) => !l.draft).map((l) => l.id)} /></div>}
+
       {shown.length === 0
         ? <EmptyState title={leads.length ? 'Nobody here right now.' : 'No LinkedIn prospects yet.'}>
-            {leads.length ? 'Pick another filter above.' : 'Press “Add prospect” and paste someone’s details from LinkedIn.'}
+            {leads.length ? 'Pick another tab above.' : 'Press “Paste from Sales Navigator” to bring in a page of 25.'}
           </EmptyState>
         : (
           <ul className="space-y-3">
-            {shown.map((l) => (
-              <li key={l.id}>
-                <article className="card space-y-3" aria-label={l.name}>
-                  <header className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h2 className="font-semibold break-words">
-                        {l.name}{l.headline && <span className="font-normal text-ink-soft"> · {l.headline}</span>}
-                      </h2>
-                      <p className="muted break-words">
-                        {[l.company, l.outreach_id ? `from ${codeOf.get(l.outreach_id) ?? 'unknown ID'}` : null].filter(Boolean).join(' · ') || '—'}
-                        {' · '}
-                        <a href={l.profile_url} target="_blank" rel="noopener noreferrer" className="link">Profile ↗</a>
-                      </p>
-                      <p className="mt-1 text-sm"><span className="font-medium">Signal:</span> {l.buying_signal}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Pill tone={TONE[l.status]}>{STATUS_LABEL[l.status]}</Pill>
-                      <ProspectDialog lead={l} senders={senders} trigger="Edit details" triggerClass="btn-ghost btn-sm" />
-                    </div>
-                  </header>
-
-                  {l.message
-                    ? (
-                      <div>
-                        <PlainText text={l.message} className="rounded-md bg-canvas p-3" />
-                        <p className="hint">
-                          {l.message.length}/{MAX_CHARS} characters · {l.message_source === 'claude' ? 'written by Lincoln' : 'written by hand'}
+            {shown.map((l) => {
+              const thread = threads.get(l.id) ?? []
+              const dmDue = l.status === 'accepted' || l.status === 'replied' || l.status === 'interested'
+              return (
+                <li key={l.id}>
+                  <article className="card space-y-3" aria-label={l.name}>
+                    <header className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h2 className="font-semibold break-words">
+                          {l.name}{l.headline && <span className="font-normal text-ink-soft"> · {l.headline}</span>}
+                        </h2>
+                        <p className="muted break-words">
+                          {[l.company, l.outreach_id ? `from ${codeOf.get(l.outreach_id) ?? 'unknown ID'}` : null].filter(Boolean).join(' · ') || '—'}
+                          {' · '}
+                          <a href={l.profile_url} target="_blank" rel="noopener noreferrer" className="link">Profile ↗</a>
                         </p>
+                        <p className="mt-1 text-sm"><span className="font-medium">Signal:</span> {l.buying_signal}</p>
                       </div>
-                    )
-                    : <p className="muted">No note yet.</p>}
-
-                  {(l.about || l.recent_posts || l.notes) && (
-                    <details className="text-sm">
-                      <summary className="cursor-pointer text-ink-soft">What we know about them</summary>
-                      <div className="mt-2 space-y-2">
-                        {l.about && <div><p className="font-medium">About</p><PlainText text={l.about} className="max-h-48 overflow-y-auto" /></div>}
-                        {l.recent_posts && <div><p className="font-medium">Recent posts</p><PlainText text={l.recent_posts} className="max-h-48 overflow-y-auto" /></div>}
-                        {l.notes && <div><p className="font-medium">Notes</p><PlainText text={l.notes} /></div>}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Pill tone={TONE[l.status]}>{STATUS_LABEL[l.status]}</Pill>
+                        {l.reply_verdict && <Pill tone={VERDICT_TONE[l.reply_verdict]}>{VERDICT_LABEL[l.reply_verdict]}</Pill>}
+                        <ProspectDialog lead={l} senders={senders} trigger="Edit details" triggerClass="btn-ghost btn-sm" />
                       </div>
-                    </details>
-                  )}
+                    </header>
 
-                  {['sent', 'replied', 'interested'].includes(l.status) && (
-                    <section className="space-y-2 rounded-lg border border-line p-3" aria-label="Their reply">
-                      {l.reply_verdict
-                        ? (
-                          <>
-                            <p className="flex flex-wrap items-center gap-2 text-sm">
-                              <Pill tone={VERDICT_TONE[l.reply_verdict]}>{VERDICT_LABEL[l.reply_verdict]}</Pill>
-                              {l.reply_reason && <span className="text-ink-soft">{l.reply_reason}</span>}
-                            </p>
-                            <details className="text-sm">
-                              <summary className="cursor-pointer text-ink-soft">Their reply</summary>
-                              <PlainText text={l.their_reply} className="mt-1 max-h-48 overflow-y-auto rounded-md bg-canvas p-2" />
-                            </details>
-                            <AnswerBox key={l.reply_draft} draft={l.reply_draft} profileUrl={l.profile_url} />
-                          </>
-                        )
-                        : <p className="muted">When they reply on LinkedIn, paste it here: Lincoln judges if they’re qualified and drafts your answer.</p>}
-                      <PasteReplyDialog id={l.id} name={l.name} again={Boolean(l.reply_verdict)} ready={ready} />
-                    </section>
-                  )}
+                    {thread.length > 0 && (
+                      <section aria-label="Conversation" className="space-y-2">
+                        {l.reply_reason && <p className="text-sm text-ink-soft">Lincoln: {l.reply_reason}</p>}
+                        <ol className="max-h-96 space-y-2 overflow-y-auto">
+                          {thread.map((m, i) => (
+                            <li key={i} className={`rounded-lg p-2.5 text-sm ${m.direction === 'out' ? 'ml-6 bg-brand/5' : 'mr-6 bg-canvas'}`}>
+                              <p className="mb-1 text-xs font-medium text-ink-soft">{m.direction === 'out' ? 'You' : l.name}</p>
+                              <PlainText text={m.body} />
+                            </li>
+                          ))}
+                        </ol>
+                      </section>
+                    )}
 
-                  <LeadActions lead={l} isAdmin={isAdmin} aiReady={canWrite} />
-                </article>
-              </li>
-            ))}
+                    {dmDue && (l.draft
+                      ? <DmBox key={l.draft} id={l.id} draft={l.draft} profileUrl={l.profile_url}
+                          label={l.status === 'accepted' ? 'First DM (Lincoln’s draft — edit freely)' : 'Your reply (Lincoln’s draft — edit freely)'} />
+                      : <DmBox key={`empty-${l.id}`} id={l.id} draft="" profileUrl={l.profile_url}
+                          label={l.status === 'accepted' ? 'First DM (write it, or press “Write with Lincoln”)' : 'Your reply'} />)}
+
+                    {(l.about || l.recent_posts || l.notes) && (
+                      <details className="text-sm">
+                        <summary className="cursor-pointer text-ink-soft">What we know about them</summary>
+                        <div className="mt-2 space-y-2">
+                          {l.about && <div><p className="font-medium">About</p><PlainText text={l.about} className="max-h-48 overflow-y-auto" /></div>}
+                          {l.recent_posts && <div><p className="font-medium">Recent posts</p><PlainText text={l.recent_posts} className="max-h-48 overflow-y-auto" /></div>}
+                          {l.notes && <div><p className="font-medium">Notes</p><PlainText text={l.notes} /></div>}
+                        </div>
+                      </details>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {(l.status === 'messaged' || l.status === 'replied' || l.status === 'interested') && (
+                        <PasteReplyDialog id={l.id} name={l.name} again={l.status !== 'messaged'} ready={ready} />
+                      )}
+                      <LeadActions lead={l} isAdmin={isAdmin} aiReady={canWrite} />
+                    </div>
+                  </article>
+                </li>
+              )
+            })}
           </ul>
         )}
     </>

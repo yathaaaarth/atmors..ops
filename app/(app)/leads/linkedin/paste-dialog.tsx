@@ -3,7 +3,7 @@
 // Navigator page themselves (Ctrl+A, Ctrl+C); OPS never connects to LinkedIn.
 // The copied HTML goes into a detached document (never shown, nothing in it
 // runs) only to keep the profile links; the reading model then lists the people, the
-// person ticks who to add, and Lincoln writes their notes.  Tags: LEADS SEC-XSS UX-STATES
+// person ticks who to add; they land in To connect.  Tags: LEADS SEC-XSS UX-STATES
 import { useId, useRef, useState } from 'react'
 import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
@@ -14,7 +14,7 @@ import { countLinks, draftMany } from './controls'
 type Sender = { id: string; code: string; person: string }
 type Found = PastedLead & { already: boolean }
 
-/** Lincoln writes every note still missing on the To write tab. */
+/** Lincoln writes every first DM still missing on the Accepted tab. */
 export function WriteAll({ ids }: { ids: string[] }) {
   const [progress, setProgress] = useState<number | null>(null)
   const [refreshing, refresh] = useRefresh()
@@ -24,7 +24,7 @@ export function WriteAll({ ids }: { ids: string[] }) {
     const r = await draftMany(ids, setProgress)
     setProgress(null)
     if (r.failed) toast(`${ids.length - r.failed} written, ${r.failed} failed: ${r.lastError}`, 'error')
-    else toast(`Lincoln wrote ${ids.length} notes — they’re in To approve`)
+    else toast(`Lincoln wrote ${ids.length} first DMs`)
     refresh()
   }
   return (
@@ -34,16 +34,14 @@ export function WriteAll({ ids }: { ids: string[] }) {
   )
 }
 
-export function PasteDialog({ senders, aiReady, canRead }: { senders: Sender[]; aiReady: boolean; canRead: boolean }) {
+export function PasteDialog({ senders, canRead }: { senders: Sender[]; canRead: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   const fid = useId()
   const [text, setText] = useState('')
   const [found, setFound] = useState<Found[] | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [sender, setSender] = useState('')
-  const [phase, setPhase] = useState<'idle' | 'reading' | 'adding' | 'writing'>('idle')
-  const [written, setWritten] = useState(0)
-  const [toWrite, setToWrite] = useState(0)
+  const [phase, setPhase] = useState<'idle' | 'reading' | 'adding'>('idle')
   const [error, setError] = useState<string | null>(null)
   const [refreshing, refresh] = useRefresh()
   const busy = phase !== 'idle' || refreshing
@@ -80,14 +78,7 @@ export function PasteDialog({ senders, aiReady, canRead }: { senders: Sender[]; 
     const res = await api<{ added: string[]; duplicates: number; failed: number }>('/api/leads/linkedin/paste/add', 'POST', { outreach_id: sender || null, leads })
     if (!res.ok) { setPhase('idle'); return setError(res.message) }
     const { added, duplicates, failed } = res.data
-    let note = `Added ${added.length}${duplicates ? `, ${duplicates} already on the list` : ''}${failed ? `, ${failed} couldn’t be added` : ''}.`
-    if (aiReady && added.length) {
-      setPhase('writing')
-      setToWrite(added.length)
-      setWritten(0)
-      const r = await draftMany(added, setWritten)
-      note += r.failed ? ` Lincoln wrote ${added.length - r.failed}; ${r.failed} still need a note (${r.lastError}).` : ' Lincoln wrote every note — they’re in To approve.'
-    }
+    const note = `Added ${added.length} to To connect${duplicates ? `, ${duplicates} already on the list` : ''}${failed ? `, ${failed} couldn’t be added` : ''}. Send them connection requests next.`
     setPhase('idle')
     toast(note, failed ? 'error' : 'success')
     ref.current?.close()
@@ -95,7 +86,6 @@ export function PasteDialog({ senders, aiReady, canRead }: { senders: Sender[]; 
     refresh()
   }
 
-  const progress = `Writing ${Math.min(written + 1, toWrite)} of ${toWrite}…`
   return (
     <>
       <button type="button" className="btn-secondary" disabled={!canRead} title={canRead ? undefined : 'The reading model isn’t connected yet'}
@@ -124,7 +114,7 @@ export function PasteDialog({ senders, aiReady, canRead }: { senders: Sender[]; 
 
           {found && (
             <>
-              <p className="muted">{found.length} people found. Untick anyone you don’t want, pick who sends, then add them.</p>
+              <p className="muted">{found.length} people found. Untick anyone you don’t want, pick which ID sends the requests, then add them.</p>
               <div className="flex flex-wrap items-end gap-3">
                 <div>
                   <label htmlFor={`${fid}-o`} className="label">Sending from</label>
@@ -152,19 +142,17 @@ export function PasteDialog({ senders, aiReady, canRead }: { senders: Sender[]; 
                   </li>
                 ))}
               </ul>
-              {!aiReady && <p className="hint">The writing model isn’t connected yet, so they’ll wait under To write.</p>}
             </>
           )}
 
           {error && <p role="alert" className="field-error">{error}</p>}
-          {phase === 'writing' && <p className="hint" aria-live="polite">Lincoln is {progress.toLowerCase()} Keep this open.</p>}
           <div className="sheet-actions">
             <button type="button" className="btn-ghost" disabled={busy} onClick={() => (found ? setFound(null) : ref.current?.close())}>{found ? 'Back' : 'Cancel'}</button>
             {!found
               ? <button type="button" className="btn-primary" disabled={busy || text.length < 200} onClick={read}>{phase === 'reading' ? 'Reading the page…' : 'Find people'}</button>
               : (
                 <button type="button" className="btn-primary" disabled={busy || picked.size === 0} onClick={add}>
-                  {phase === 'adding' ? 'Adding…' : phase === 'writing' ? progress : `Add ${picked.size} ${picked.size === 1 ? 'person' : 'people'}`}
+                  {phase === 'adding' ? 'Adding…' : `Add ${picked.size} ${picked.size === 1 ? 'person' : 'people'}`}
                 </button>
               )}
           </div>
