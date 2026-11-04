@@ -13,7 +13,8 @@ export const POST = route({ body: linkedinPasteAddSchema, limit: 10 }, async ({ 
   const added: string[] = []
   let duplicates = 0
   let failed = 0
-  for (const l of body.leads) {
+  // Added last-to-first so, newest first, the batch reads in Sales Navigator's order.
+  for (const l of [...body.leads].reverse()) {
     const { data, error } = await supabase.rpc('save_linkedin_lead', {
       p_organization_id: ctx.organization.id, p_id: null, p_name: l.name, p_profile_url: l.profile_url,
       p_company: l.company, p_headline: l.title, p_about: '', p_recent_posts: '',
