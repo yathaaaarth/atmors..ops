@@ -238,3 +238,46 @@ describe('normal profile links', () => {
     await expectCode(save(other.admin, a.id, 'https://www.linkedin.com/in/pat-q'), 'OT404')
   })
 })
+
+describe('niches', () => {
+  const addNiche = (who: Who, name: string, org = s.orgId) =>
+    db.as<{ id: string; name: string }>(who, `select * from public.add_linkedin_niche($1, $2)`, [org, name]).then((r) => r[0])
+  const withNiche = (who: Who, niche: string | null, id: string | null = null, url = `https://www.linkedin.com/in/niche-${++n}`) =>
+    db.as<Lead & { niche_id: string | null }>(who,
+      `select * from public.save_linkedin_lead($1, $2, 'Nia', $3, 'Co', '', '', '', 'Signal', null, '', $4)`, [s.orgId, id, url, niche]).then((r) => r[0])
+
+  it('admins and reviewers add niches; names are unique per organization, any case', async () => {
+    const ai = await addNiche(s.reviewer, '  AI   Tools ')
+    expect(ai.name).toBe('AI Tools')
+    await expectCode(addNiche(s.admin, 'ai tools'), 'OT409')
+    await expectCode(addNiche(s.member, 'Health'), 'OT403')
+    await expectCode(addNiche(s.admin, '   '), 'OT422')
+    expect((await addNiche(other.admin, 'AI Tools', other.orgId)).name).toBe('AI Tools') // another org may reuse it
+    expect(await db.as(s.member, `select id from public.linkedin_niches`)).toHaveLength(0)
+  })
+
+  it('prospects take a niche from their own organization only, and can move', async () => {
+    const fin = await addNiche(s.admin, 'Fintech')
+    const health = await addNiche(s.admin, 'Health')
+    const theirs = await addNiche(other.admin, 'Theirs', other.orgId)
+    const a = await withNiche(s.admin, fin.id)
+    expect(a.niche_id).toBe(fin.id)
+    await expectCode(withNiche(s.admin, theirs.id), 'OT422')
+    expect((await withNiche(s.reviewer, health.id, a.id, a.profile_url)).niche_id).toBe(health.id)
+    // Older 11-argument calls still work and leave no niche.
+    expect((await add(s.admin)) as unknown as { niche_id: string | null }).toMatchObject({ niche_id: null })
+  })
+
+  it('only admins rename or delete; deleting keeps its prospects', async () => {
+    const x = await addNiche(s.admin, 'Edtech')
+    const a = await withNiche(s.admin, x.id)
+    await expectCode(db.as(s.reviewer, `select public.rename_linkedin_niche($1, 'EdTech')`, [x.id]), 'OT403')
+    await expectCode(db.as(s.reviewer, `select public.delete_linkedin_niche($1)`, [x.id]), 'OT403')
+    await expectCode(db.as(other.admin, `select public.delete_linkedin_niche($1)`, [x.id]), 'OT404')
+    const [r] = await db.as<{ name: string }>(s.admin, `select * from public.rename_linkedin_niche($1, 'EdTech')`, [x.id])
+    expect(r.name).toBe('EdTech')
+    await db.as(s.admin, `select public.delete_linkedin_niche($1)`, [x.id])
+    const [left] = await db.sql<{ niche_id: string | null }>(`select niche_id from public.linkedin_leads where id = $1`, [a.id])
+    expect(left.niche_id).toBeNull()
+  })
+})

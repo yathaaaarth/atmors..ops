@@ -9,6 +9,7 @@ import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { useRefresh } from '@/lib/client/use-refresh'
 import { compactPaste, pageTextWithLinks, PASTE_MAX_CHARS, type PastedLead } from '@/lib/linkedin/paste'
+import type { Niche } from '@/lib/linkedin/message'
 import { countLinks, draftMany } from './controls'
 
 type Sender = { id: string; code: string; person: string }
@@ -34,13 +35,14 @@ export function WriteAll({ ids }: { ids: string[] }) {
   )
 }
 
-export function PasteDialog({ senders, canRead }: { senders: Sender[]; canRead: boolean }) {
+export function PasteDialog({ senders, canRead, niches, defaultNiche }: { senders: Sender[]; canRead: boolean; niches: Niche[]; defaultNiche: string | null }) {
   const ref = useRef<HTMLDialogElement>(null)
   const fid = useId()
   const [text, setText] = useState('')
   const [found, setFound] = useState<Found[] | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [sender, setSender] = useState('')
+  const [niche, setNiche] = useState(defaultNiche ?? '')
   const [phase, setPhase] = useState<'idle' | 'reading' | 'adding'>('idle')
   const [error, setError] = useState<string | null>(null)
   const [refreshing, refresh] = useRefresh()
@@ -48,7 +50,7 @@ export function PasteDialog({ senders, canRead }: { senders: Sender[]; canRead: 
   const links = countLinks(text)
   const fresh = (xs: Found[]) => new Set(xs.filter((l) => !l.already).map((l) => l.profile_url))
 
-  function reset() { setText(''); setFound(null); setPicked(new Set()); setError(null); setPhase('idle') }
+  function reset() { setNiche(defaultNiche ?? ''); setText(''); setFound(null); setPicked(new Set()); setError(null); setPhase('idle') }
 
   function onPaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
     const html = e.clipboardData.getData('text/html')
@@ -75,7 +77,7 @@ export function PasteDialog({ senders, canRead }: { senders: Sender[]; canRead: 
     const leads = found.filter((l) => picked.has(l.profile_url)).map((l) => ({ name: l.name, profile_url: l.profile_url, title: l.title, company: l.company, signal: l.signal }))
     setError(null)
     setPhase('adding')
-    const res = await api<{ added: string[]; duplicates: number; failed: number }>('/api/leads/linkedin/paste/add', 'POST', { outreach_id: sender || null, leads })
+    const res = await api<{ added: string[]; duplicates: number; failed: number }>('/api/leads/linkedin/paste/add', 'POST', { outreach_id: sender || null, niche_id: niche || null, leads })
     if (!res.ok) { setPhase('idle'); return setError(res.message) }
     const { added, duplicates, failed } = res.data
     const note = `Added ${added.length} to To connect${duplicates ? `, ${duplicates} already on the list` : ''}${failed ? `, ${failed} couldn’t be added` : ''}. Send them connection requests next.`
@@ -116,6 +118,13 @@ export function PasteDialog({ senders, canRead }: { senders: Sender[]; canRead: 
             <>
               <p className="muted">{found.length} people found. Untick anyone you don’t want, pick which ID sends the requests, then add them.</p>
               <div className="flex flex-wrap items-end gap-3">
+                <div>
+                  <label htmlFor={`${fid}-ni`} className="label">Niche</label>
+                  <select id={`${fid}-ni`} className="input" value={niche} onChange={(e) => setNiche(e.target.value)} disabled={busy}>
+                    <option value="">— no niche —</option>
+                    {niches.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+                  </select>
+                </div>
                 <div>
                   <label htmlFor={`${fid}-o`} className="label">Sending from</label>
                   <select id={`${fid}-o`} className="input" value={sender} onChange={(e) => setSender(e.target.value)} disabled={busy}>

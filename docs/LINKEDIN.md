@@ -22,6 +22,16 @@ the conversation on the card is exactly what went out. Every step has an undo
 
 Follow-ups (DMs when they don't answer) are not built yet.
 
+## Niches
+
+The bar at the top of Lincoln lists the niches (e.g. Fintech, AI) with how
+many prospects each has; picking one filters every tab to it ("All niches"
+shows everyone). **+ Add niche** (admins and reviewers) adds one. Admins can
+rename or delete the niche they're viewing; deleting keeps its prospects, with
+no niche. Paste from Sales Navigator and Add prospect start on the niche being
+viewed; Edit details moves someone to another niche. The first 25 prospects
+were put under Fintech.
+
 ## Outreach numbers
 
 Lincoln fills in the sending ID's daily numbers in Outreach as you go:
@@ -100,4 +110,4 @@ replies) to improve its products. The paid tier doesn't.
   (`set_linkedin_step`, `save_linkedin_draft`, `send_linkedin_message`,
   `unsend_linkedin_message`, `add_linkedin_reply`, …).
 
-Migrations: `20261105000100`–`20261105000600` (500 switches to the DM flow; 600 adds a profile-link column, unused since; 700 strips "(+1)" from companies).
+Migrations: `20261105000100`–`20261105000600` (500 switches to the DM flow; 600 adds a profile-link column, unused since; 700 strips "(+1)" from companies; 800 adds niches).

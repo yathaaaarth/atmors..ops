@@ -17,7 +17,7 @@ export const POST = route({ body: linkedinPasteAddSchema, limit: 10 }, async ({ 
     const { data, error } = await supabase.rpc('save_linkedin_lead', {
       p_organization_id: ctx.organization.id, p_id: null, p_name: l.name, p_profile_url: l.profile_url,
       p_company: l.company, p_headline: l.title, p_about: '', p_recent_posts: '',
-      p_buying_signal: l.signal || DEFAULT_PASTE_SIGNAL, p_outreach_id: body.outreach_id, p_notes: '',
+      p_buying_signal: l.signal || DEFAULT_PASTE_SIGNAL, p_outreach_id: body.outreach_id, p_notes: '', p_niche_id: body.niche_id,
     }).single<{ id: string }>()
     if (data) added.push(data.id)
     else if (error?.code === 'OT409') duplicates += 1

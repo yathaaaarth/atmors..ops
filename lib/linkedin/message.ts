@@ -13,10 +13,11 @@ export type ReplyVerdict = (typeof REPLY_VERDICTS)[number]
 export type LinkedinLead = {
   id: string; organization_id: string; name: string; profile_url: string; company: string; headline: string
   about: string; recent_posts: string; buying_signal: string; outreach_id: string | null; notes: string
-  public_url: string; draft: string; draft_source: 'claude' | 'manual' | null; status: LinkedinStatus
+  public_url: string; niche_id: string | null; draft: string; draft_source: 'claude' | 'manual' | null; status: LinkedinStatus
   requested_at: string | null; accepted_at: string | null; last_message_at: string | null; first_reply_at: string | null
   reply_verdict: ReplyVerdict | null; reply_reason: string; created_at: string
 }
+export type Niche = { id: string; name: string }
 export type ThreadMessage = { lead_id: string; direction: 'out' | 'in'; body: string; created_at: string }
 
 /** The tabs, in working order. */

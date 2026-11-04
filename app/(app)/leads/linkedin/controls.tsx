@@ -4,11 +4,13 @@
 // open LinkedIn" copies the DM and opens their profile in a new tab.
 // Tags: LEADS UX-CONFIRM UX-STATES
 import { useId, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { showNavProgress } from '@/lib/client/nav'
 import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { useRefresh } from '@/lib/client/use-refresh'
 import { ActionDialog } from '@/components/ui/action-dialog'
-import { MAX_DM_CHARS, profileLink, SIGNAL_SUGGESTIONS, type LinkedinLead } from '@/lib/linkedin/message'
+import { MAX_DM_CHARS, profileLink, SIGNAL_SUGGESTIONS, type LinkedinLead, type Niche } from '@/lib/linkedin/message'
 
 type Sender = { id: string; code: string; person: string }
 
@@ -73,7 +75,7 @@ export function PitchForm({ pitch }: { pitch: string }) {
 }
 
 /** Add a prospect, or (with `lead`) edit their details. */
-export function ProspectDialog({ lead, senders, trigger, triggerClass = 'btn-primary' }: { lead?: LinkedinLead; senders: Sender[]; trigger: string; triggerClass?: string }) {
+export function ProspectDialog({ lead, senders, niches, defaultNiche, trigger, triggerClass = 'btn-primary' }: { lead?: LinkedinLead; senders: Sender[]; niches: Niche[]; defaultNiche?: string | null; trigger: string; triggerClass?: string }) {
   const ref = useRef<HTMLDialogElement>(null)
   const fid = useId()
   const { busy, run } = useAction()
@@ -88,7 +90,7 @@ export function ProspectDialog({ lead, senders, trigger, triggerClass = 'btn-pri
     setError(null)
     const err = await run('save', '/api/leads/linkedin', 'POST', {
       id: lead?.id ?? null, name: v('name'), profile_url: v('profile_url'), company: v('company'), headline: v('headline'),
-      about: v('about'), recent_posts: v('recent_posts'), buying_signal: v('buying_signal'), outreach_id: v('outreach_id') || null, notes: v('notes'),
+      about: v('about'), recent_posts: v('recent_posts'), buying_signal: v('buying_signal'), outreach_id: v('outreach_id') || null, notes: v('notes'), niche_id: v('niche_id') || null,
     }, lead ? 'Saved' : 'Prospect added — send them a connection request')
     if (err) setError(err)
     else { ref.current?.close(); if (!lead) form.reset() }
@@ -114,6 +116,13 @@ export function ProspectDialog({ lead, senders, trigger, triggerClass = 'btn-pri
             <div>
               <label htmlFor={`${fid}-c`} className="label">Company</label>
               <input id={`${fid}-c`} name="company" className="input" maxLength={200} defaultValue={lead?.company} autoComplete="off" />
+            </div>
+<div>
+              <label htmlFor={`${fid}-ni`} className="label">Niche</label>
+              <select id={`${fid}-ni`} name="niche_id" className="input" defaultValue={lead ? lead.niche_id ?? '' : defaultNiche ?? ''}>
+                <option value="">— no niche —</option>
+                {niches.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+              </select>
             </div>
             <div>
               <label htmlFor={`${fid}-o`} className="label">Sending from</label>
@@ -302,5 +311,69 @@ export function BulkStep({ people, step, label, aiReady }: { people: { id: strin
         </button>
       </div>
     </details>
+  )
+}
+
+/** Add a niche (admins and reviewers). Opens it right away. */
+export function AddNiche() {
+  const ref = useRef<HTMLDialogElement>(null)
+  const fid = useId()
+  const [error, setError] = useState<string | null>(null)
+  const [working, setWorking] = useState(false)
+  const router = useRouter()
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = e.currentTarget
+    setError(null)
+    setWorking(true)
+    const res = await api<{ id: string; name: string }>('/api/leads/linkedin/niches', 'POST', { name: String(new FormData(form).get('name') ?? '') })
+    setWorking(false)
+    if (!res.ok) return setError(res.message)
+    toast(`Niche “${res.data.name}” added`)
+    ref.current?.close()
+    form.reset()
+    showNavProgress()
+    router.push(`/leads/linkedin?niche=${res.data.id}`)
+  }
+  return (
+    <>
+      <button type="button" className="rounded-lg border border-dashed border-line px-3 py-1.5 text-sm font-medium text-ink-soft hover:text-ink"
+        onClick={() => { setError(null); ref.current?.showModal() }}>+ Add niche</button>
+      <dialog ref={ref} aria-labelledby={`${fid}-h`} className="sheet">
+        <form onSubmit={save} className="space-y-3 p-4">
+          <h2 id={`${fid}-h`} className="h2">Add a niche</h2>
+          <div>
+            <label htmlFor={`${fid}-n`} className="label">Name</label>
+            <input id={`${fid}-n`} name="name" className="input" required maxLength={40} placeholder="e.g. AI, Fintech, SaaS" autoComplete="off" />
+          </div>
+          {error && <p role="alert" className="field-error">{error}</p>}
+          <div className="sheet-actions">
+            <button type="button" className="btn-ghost" onClick={() => ref.current?.close()}>Cancel</button>
+            <button type="submit" className="btn-primary" disabled={working}>{working ? 'Adding…' : 'Add niche'}</button>
+          </div>
+        </form>
+      </dialog>
+    </>
+  )
+}
+
+/** Admins: rename or delete the niche being viewed. */
+export function NicheAdmin({ niche }: { niche: Niche }) {
+  const router = useRouter()
+  return (
+    <div className="flex flex-wrap gap-1">
+      <ActionDialog trigger="Rename" triggerClass="btn-ghost btn-sm" title={`Rename “${niche.name}”`} confirmLabel="Rename"
+        fields={[{ name: 'name', label: 'New name', required: true, defaultValue: niche.name }]}
+        onConfirm={async (v) => { const r = await api(`/api/leads/linkedin/niches/${niche.id}`, 'PATCH', { name: v.name ?? '' }); return r.ok ? null : r.message }} />
+      <ActionDialog trigger="Delete niche" triggerClass="btn-ghost btn-sm text-danger" title={`Delete the “${niche.name}” niche?`}
+        description="Its prospects stay in Lincoln, just without a niche." confirmLabel="Delete" confirmClass="btn-danger" refresh={false}
+        onConfirm={async () => {
+          const r = await api(`/api/leads/linkedin/niches/${niche.id}`, 'DELETE')
+          if (!r.ok) return r.message
+          showNavProgress()
+          router.push('/leads/linkedin')
+          return null
+        }} />
+    </div>
   )
 }

@@ -253,6 +253,7 @@ export const linkedinLeadSchema = z.object({
   buying_signal: z.string().trim().min(1, 'Why are they a fit right now?').max(300),
   outreach_id: uuid.nullable().default(null),
   notes: text(1000).default(''),
+  niche_id: uuid.nullable().default(null),
 })
 export const linkedinStepSchema = z.object({ step: z.enum(['request', 'unrequest', 'accept', 'unaccept', 'interested', 'not_interested', 'skip', 'restore']) })
 export const linkedinBulkStepSchema = z.object({ step: z.enum(['request', 'accept']), ids: z.array(uuid).min(1, 'Pick at least one person').max(25) })
@@ -263,6 +264,7 @@ export const linkedinPitchSchema = z.object({ pitch: text(1000) })
 export const linkedinPasteReadSchema = z.object({ text: z.string().trim().min(200, 'That paste is too short to be a Sales Navigator page').max(50_000) })
 export const linkedinPasteAddSchema = z.object({
   outreach_id: uuid.nullable().default(null),
+  niche_id: uuid.nullable().default(null),
   leads: z.array(z.object({
     name: z.string().trim().min(1).max(120),
     profile_url: z.string().trim().min(1).max(500),
@@ -272,3 +274,4 @@ export const linkedinPasteAddSchema = z.object({
   })).min(1, 'Pick at least one person').max(25),
 })
 export const linkedinReplySchema = z.object({ reply: z.string().trim().min(1, 'Paste their reply').max(4000) })
+export const linkedinNicheSchema = z.object({ name: z.string().trim().min(1, 'Name the niche').max(40) })

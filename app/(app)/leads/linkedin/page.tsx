@@ -6,14 +6,14 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
-import { loadLinkedinLeads, loadSettings, loadThreads } from '@/lib/linkedin/load'
+import { loadLinkedinLeads, loadNiches, loadSettings, loadThreads } from '@/lib/linkedin/load'
 import { loadIds } from '@/lib/outreach/load'
 import { geminiReady } from '@/lib/linkedin/ai'
 import { countByView, DAILY_SOFT_CAP, LINCOLN_MODELS, pickView, profileLink, STATUS_LABEL, VERDICT_LABEL, VIEWS, type LinkedinLead, type ViewKey } from '@/lib/linkedin/message'
 import { dateInZone } from '@/lib/dates'
 import { EmptyState, Notice } from '@/components/ui/states'
 import { Pill, PlainText } from '../ui'
-import { BulkStep, DmBox, LeadActions, PitchForm, ProspectDialog } from './controls'
+import { AddNiche, BulkStep, DmBox, LeadActions, NicheAdmin, PitchForm, ProspectDialog } from './controls'
 import { PasteDialog, WriteAll } from './paste-dialog'
 import { PasteReplyDialog } from './reply-dialog'
 
@@ -34,11 +34,25 @@ const HOW: Record<ViewKey, string> = {
   skipped: 'People you chose not to contact. Restore anyone to put them back.',
 }
 
-export default async function LinkedinPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
+export default async function LinkedinPage({ searchParams }: { searchParams: Promise<{ show?: string; niche?: string }> }) {
   const ctx = await requireContext(['admin', 'reviewer'])
   const org = ctx.organization.id
   const isAdmin = ctx.role === 'admin'
-  const [leads, { pitch }, ids, sp] = await Promise.all([loadLinkedinLeads(org), loadSettings(org), loadIds(org), searchParams])
+  const [allLeads, { pitch }, ids, niches, sp] = await Promise.all([loadLinkedinLeads(org), loadSettings(org), loadIds(org), loadNiches(org), searchParams])
+  // Niche filter: ?niche=<id>, ?niche=none (no niche), or all.
+  const niche = niches.find((n) => n.id === sp.niche) ?? null
+  const nicheKey = niche ? niche.id : sp.niche === 'none' ? 'none' : ''
+  const leads = nicheKey === '' ? allLeads : allLeads.filter((l) => (nicheKey === 'none' ? l.niche_id === null : l.niche_id === nicheKey))
+  const perNiche = new Map<string, number>()
+  for (const l of allLeads) perNiche.set(l.niche_id ?? 'none', (perNiche.get(l.niche_id ?? 'none') ?? 0) + 1)
+  const nicheName = new Map(niches.map((n) => [n.id, n.name]))
+  const q = (show: string | null, nk: string) => {
+    const u = new URLSearchParams()
+    if (show) u.set('show', show)
+    if (nk) u.set('niche', nk)
+    const s = u.toString()
+    return `/leads/linkedin${s ? `?${s}` : ''}`
+  }
   const ready = geminiReady()
   const canWrite = ready && Boolean(pitch)
 
@@ -63,9 +77,23 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <nav aria-label="Niches" className="flex flex-wrap gap-2">
+          {[{ key: '', label: 'All niches', n: allLeads.length }, ...niches.map((x) => ({ key: x.id, label: x.name, n: perNiche.get(x.id) ?? 0 })),
+            ...((perNiche.get('none') ?? 0) > 0 ? [{ key: 'none', label: 'No niche', n: perNiche.get('none') ?? 0 }] : [])].map((x) => (
+            <Link key={x.key || 'all'} href={q(null, x.key)} aria-current={x.key === nicheKey ? 'page' : undefined}
+              className={`whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-medium ${x.key === nicheKey ? 'border-brand bg-brand/10 text-brand' : 'border-line text-ink-soft hover:text-ink'}`}>
+              {x.label} <span className="tabular-nums">{x.n}</span>
+            </Link>
+          ))}
+        </nav>
+        <AddNiche />
+        {isAdmin && niche && <NicheAdmin niche={niche} />}
+      </div>
+
       <nav aria-label="Lincoln" className="-mx-1 flex gap-1 overflow-x-auto border-b border-line px-1">
         {VIEWS.map((v) => (
-          <Link key={v.key} href={`/leads/linkedin?show=${v.key}`} aria-current={v.key === view ? 'page' : undefined}
+          <Link key={v.key} href={q(v.key, nicheKey)} aria-current={v.key === view ? 'page' : undefined}
             className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium ${v.key === view ? 'border-brand text-brand' : 'border-transparent text-ink-soft hover:text-ink'}`}>
             {v.label} <span className="tabular-nums text-ink-soft">{counts[v.key]}</span>
           </Link>
@@ -75,8 +103,8 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
       <div className="mt-5 mb-3 flex flex-wrap items-center justify-between gap-3">
         <p className="muted max-w-2xl">{HOW[view]}</p>
         <div className="flex flex-wrap gap-2">
-          <PasteDialog senders={senders} canRead={ready} />
-          <ProspectDialog senders={senders} trigger="Add prospect" />
+          <PasteDialog senders={senders} canRead={ready} niches={niches} defaultNiche={niche?.id ?? null} />
+          <ProspectDialog senders={senders} niches={niches} defaultNiche={niche?.id ?? null} trigger="Add prospect" />
         </div>
       </div>
 
@@ -118,7 +146,7 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
 
       {shown.length === 0
         ? <EmptyState title={leads.length ? 'Nobody here right now.' : 'No LinkedIn prospects yet.'}>
-            {leads.length ? 'Pick another tab above.' : 'Press “Paste from Sales Navigator” to bring in a page of 25.'}
+            {leads.length ? 'Pick another tab above.' : niche ? `No prospects in ${niche.name} yet. Press “Paste from Sales Navigator” to bring in a page of 25.` : 'Press “Paste from Sales Navigator” to bring in a page of 25.'}
           </EmptyState>
         : (
           <ul className="space-y-3">
@@ -142,12 +170,12 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
                             ? <a href={l.profile_url} target="_blank" rel="noopener noreferrer" className="link">Sales Navigator ↗</a>
                             : <a href={link.href} target="_blank" rel="noopener noreferrer" className="link">Profile ↗</a>}
                         </p>
-                        <p className="mt-1 text-sm"><span className="font-medium">Signal:</span> {l.buying_signal}</p>
+                        <p className="mt-1 text-sm"><span className="font-medium">Signal:</span> {l.buying_signal}{!niche && l.niche_id && nicheName.get(l.niche_id) ? <span className="text-ink-soft"> · {nicheName.get(l.niche_id)}</span> : null}</p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <Pill tone={TONE[l.status]}>{STATUS_LABEL[l.status]}</Pill>
                         {l.reply_verdict && <Pill tone={VERDICT_TONE[l.reply_verdict]}>{VERDICT_LABEL[l.reply_verdict]}</Pill>}
-                        <ProspectDialog lead={l} senders={senders} trigger="Edit details" triggerClass="btn-ghost btn-sm" />
+                        <ProspectDialog lead={l} senders={senders} niches={niches} trigger="Edit details" triggerClass="btn-ghost btn-sm" />
                       </div>
                     </header>
 
