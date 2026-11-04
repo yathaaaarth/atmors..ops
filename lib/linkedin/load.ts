@@ -3,7 +3,7 @@ import 'server-only'
 import { createClient } from '@/lib/supabase/server'
 import type { LinkedinLead, ThreadMessage } from '@/lib/linkedin/message'
 
-const COLS = 'id, organization_id, name, profile_url, company, headline, about, recent_posts, buying_signal, outreach_id, notes, draft, draft_source, status, requested_at, accepted_at, last_message_at, first_reply_at, reply_verdict, reply_reason, created_at'
+const COLS = 'id, organization_id, name, profile_url, company, headline, about, recent_posts, buying_signal, outreach_id, notes, public_url, draft, draft_source, status, requested_at, accepted_at, last_message_at, first_reply_at, reply_verdict, reply_reason, created_at'
 
 export async function loadLinkedinLeads(orgId: string) {
   const supabase = await createClient()

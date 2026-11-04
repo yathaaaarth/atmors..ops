@@ -8,7 +8,7 @@ import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { useRefresh } from '@/lib/client/use-refresh'
 import { ActionDialog } from '@/components/ui/action-dialog'
-import { MAX_DM_CHARS, SIGNAL_SUGGESTIONS, type LinkedinLead } from '@/lib/linkedin/message'
+import { MAX_DM_CHARS, profileLink, SIGNAL_SUGGESTIONS, type LinkedinLead } from '@/lib/linkedin/message'
 
 type Sender = { id: string; code: string; person: string }
 
@@ -159,7 +159,7 @@ export function ProspectDialog({ lead, senders, trigger, triggerClass = 'btn-pri
 }
 
 /** The next DM: edit it, copy it into LinkedIn, then record it as sent. */
-export function DmBox({ id, draft, profileUrl, label }: { id: string; draft: string; profileUrl: string; label: string }) {
+export function DmBox({ id, draft, profileUrl, direct, label }: { id: string; draft: string; profileUrl: string; direct: boolean; label: string }) {
   const { pending, busy, run } = useAction()
   const [text, setText] = useState(draft)
   const [copied, setCopied] = useState(false)
@@ -168,7 +168,7 @@ export function DmBox({ id, draft, profileUrl, label }: { id: string; draft: str
   function copy() {
     setCopied(true)
     navigator.clipboard?.writeText(text).then(
-      () => toast('Copied. In LinkedIn, open your chat with them, paste and send — then press “Sent” here.'),
+      () => toast(direct ? 'Copied. On their profile press Message, paste and send — then press “Sent” here.' : 'Copied. Click the right person in the search, press Message, paste and send — then press “Sent” here.'),
       () => toast('Couldn’t copy automatically. Select the message and copy it by hand.', 'error'),
     )
   }
@@ -178,7 +178,7 @@ export function DmBox({ id, draft, profileUrl, label }: { id: string; draft: str
       <textarea id={`${fid}-m`} className="input min-h-32 text-sm" value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX_DM_CHARS * 2} disabled={busy} />
       <p className={`hint ${text.length > MAX_DM_CHARS ? 'font-medium text-danger' : ''}`}>{text.length} characters{text.length > MAX_DM_CHARS ? ' — too long; shorten it' : ''}</p>
       <div className="flex flex-wrap gap-2">
-        <a href={profileUrl} target="_blank" rel="noopener noreferrer" className={copied ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'} onClick={copy}>Copy and open LinkedIn ↗</a>
+        <a href={profileUrl} target="_blank" rel="noopener noreferrer" className={copied ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'} onClick={copy}>{direct ? 'Copy and open LinkedIn ↗' : 'Copy and find on LinkedIn ↗'}</a>
         <button type="button" className={copied ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} disabled={busy || !text.trim() || text.length > MAX_DM_CHARS}
           onClick={() => void run('send', `/api/leads/linkedin/${id}/send`, 'POST', { body: text }, 'Recorded as sent')}>
           {pending === 'send' ? 'Saving…' : 'Sent'}
@@ -194,11 +194,12 @@ export function DmBox({ id, draft, profileUrl, label }: { id: string; draft: str
   )
 }
 
-type ActionLead = Pick<LinkedinLead, 'id' | 'status' | 'draft' | 'profile_url' | 'name'>
+type ActionLead = Pick<LinkedinLead, 'id' | 'status' | 'draft' | 'profile_url' | 'public_url' | 'name' | 'company'>
 
 export function LeadActions({ lead, isAdmin, aiReady }: { lead: ActionLead; isAdmin: boolean; aiReady: boolean }) {
   const { pending, busy, run } = useAction()
   const base = `/api/leads/linkedin/${lead.id}`
+  const link = profileLink(lead)
   const step = (s: string, done: string) => run(s, `${base}/step`, 'POST', { step: s }, done)
   const write = () => run('write', `${base}/draft`, 'POST', {}, 'Lincoln wrote the message — check it, then copy and send', 90_000)
   const s = lead.status
@@ -210,7 +211,10 @@ export function LeadActions({ lead, isAdmin, aiReady }: { lead: ActionLead; isAd
     <div className="flex flex-wrap items-center gap-2">
       {s === 'new' && (
         <>
-          <a href={lead.profile_url} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm">Open LinkedIn ↗</a>
+          <a href={link.href} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm"
+            title={link.direct ? undefined : 'Searches LinkedIn for their name and company in the account you’re logged into'}>
+            {link.direct ? 'Open LinkedIn ↗' : 'Find on LinkedIn ↗'}
+          </a>
           {b('request', 'Request sent', 'Saving…', () => step('request', 'Marked requested'), 'btn-primary btn-sm')}
         </>
       )}
@@ -298,5 +302,33 @@ export function BulkStep({ people, step, label, aiReady }: { people: { id: strin
         </button>
       </div>
     </details>
+  )
+}
+
+/**
+ * Save the person's normal profile link once found with "Find on LinkedIn",
+ * so every button opens their profile directly in any account.
+ */
+export function PublicUrlForm({ id, url }: { id: string; url: string }) {
+  const { busy, run } = useAction()
+  const [value, setValue] = useState(url)
+  const [error, setError] = useState<string | null>(null)
+  const fid = useId()
+  async function save(e: React.FormEvent) {
+    e.preventDefault()
+    setError(null)
+    const err = await run('save', `/api/leads/linkedin/${id}/profile`, 'POST', { url: value }, value ? 'Profile link saved' : 'Profile link removed')
+    if (err) setError(err)
+  }
+  return (
+    <form onSubmit={save} className="flex flex-wrap items-end gap-2 text-sm">
+      <div className="min-w-0 flex-1">
+        <label htmlFor={`${fid}-u`} className="label">Their profile link <span className="font-normal text-ink-soft">(optional — once found, buttons open it directly in any account)</span></label>
+        <input id={`${fid}-u`} className="input" value={value} onChange={(e) => setValue(e.target.value)} maxLength={500}
+          placeholder="https://www.linkedin.com/in/…" inputMode="url" autoComplete="off" disabled={busy} />
+        {error && <p role="alert" className="field-error">{error}</p>}
+      </div>
+      <button type="submit" className="btn-secondary btn-sm" disabled={busy || value.trim() === url}>{busy ? 'Saving…' : 'Save link'}</button>
+    </form>
   )
 }

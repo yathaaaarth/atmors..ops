@@ -48,6 +48,15 @@ The page warns at 20 connection requests from one ID in a day.
 Sales Navigator links (`/sales/lead/…`) keep their case (their ids are
 case-sensitive); `/in/` links are lower-cased so each person is matched once.
 
+Sales Navigator links only open in a Sales Navigator account, so for those
+prospects the sender's buttons say **Find on LinkedIn**: a LinkedIn people
+search for "Name Company" in whatever account is logged in (e.g. Ajit's).
+This puts the prospect's name and company in that search link (agreed
+2026-11-05; LinkedIn shows them publicly anyway). Once found, paste their
+normal profile link (`linkedin.com/in/…`) in **Their profile link** on the
+card; from then on every button opens that profile directly in any account.
+The Sales Navigator link stays on the card for whoever does the research.
+
 ## Models
 
 One `GEMINI_API_KEY` covers all three:
@@ -92,4 +101,4 @@ replies) to improve its products. The paid tier doesn't.
   (`set_linkedin_step`, `save_linkedin_draft`, `send_linkedin_message`,
   `unsend_linkedin_message`, `add_linkedin_reply`, …).
 
-Migrations: `20261105000100`–`20261105000500` (the last one switches to the DM flow).
+Migrations: `20261105000100`–`20261105000600` (500 switches to the DM flow; 600 adds the normal profile link).

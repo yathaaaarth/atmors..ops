@@ -9,11 +9,11 @@ import { requireContext } from '@/lib/auth/context'
 import { loadLinkedinLeads, loadSettings, loadThreads } from '@/lib/linkedin/load'
 import { loadIds } from '@/lib/outreach/load'
 import { geminiReady } from '@/lib/linkedin/ai'
-import { countByView, DAILY_SOFT_CAP, LINCOLN_MODELS, pickView, STATUS_LABEL, VERDICT_LABEL, VIEWS, type LinkedinLead, type ViewKey } from '@/lib/linkedin/message'
+import { countByView, DAILY_SOFT_CAP, LINCOLN_MODELS, pickView, profileLink, STATUS_LABEL, VERDICT_LABEL, VIEWS, type LinkedinLead, type ViewKey } from '@/lib/linkedin/message'
 import { dateInZone } from '@/lib/dates'
 import { EmptyState, Notice } from '@/components/ui/states'
 import { Pill, PlainText } from '../ui'
-import { BulkStep, DmBox, LeadActions, PitchForm, ProspectDialog } from './controls'
+import { BulkStep, DmBox, LeadActions, PitchForm, ProspectDialog, PublicUrlForm } from './controls'
 import { PasteDialog, WriteAll } from './paste-dialog'
 import { PasteReplyDialog } from './reply-dialog'
 
@@ -25,7 +25,7 @@ const TONE: Record<LinkedinLead['status'], string> = {
 }
 /** One line under the tabs: what to do on this tab. */
 const HOW: Record<ViewKey, string> = {
-  connect: 'Open each profile, send a connection request with no note, then press “Request sent” (or tick several below).',
+  connect: 'Press “Find on LinkedIn” (it searches in the account you’re logged into), send a connection request with no note, then press “Request sent” (or tick several below).',
   requested: 'When someone accepts on LinkedIn, press “Accepted” (or tick several below). Lincoln then writes their first DM.',
   accepted: 'Check Lincoln’s first DM, copy it into the LinkedIn chat, send it, then press “Sent”.',
   messaged: 'Waiting for them. When they answer on LinkedIn, press “Paste their reply”.',
@@ -124,6 +124,8 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
           <ul className="space-y-3">
             {shown.map((l) => {
               const thread = threads.get(l.id) ?? []
+              const link = profileLink(l)
+              const isSalesNav = l.profile_url.includes('/sales/')
               const dmDue = l.status === 'accepted' || l.status === 'replied' || l.status === 'interested'
               return (
                 <li key={l.id}>
@@ -136,7 +138,8 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
                         <p className="muted break-words">
                           {[l.company, l.outreach_id ? `from ${codeOf.get(l.outreach_id) ?? 'unknown ID'}` : null].filter(Boolean).join(' · ') || '—'}
                           {' · '}
-                          <a href={l.profile_url} target="_blank" rel="noopener noreferrer" className="link">Profile ↗</a>
+                          <a href={link.href} target="_blank" rel="noopener noreferrer" className="link">{link.direct ? 'Profile ↗' : 'Find on LinkedIn ↗'}</a>
+                          {isSalesNav && <>{' · '}<a href={l.profile_url} target="_blank" rel="noopener noreferrer" className="link">Sales Navigator ↗</a></>}
                         </p>
                         <p className="mt-1 text-sm"><span className="font-medium">Signal:</span> {l.buying_signal}</p>
                       </div>
@@ -162,10 +165,12 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
                     )}
 
                     {dmDue && (l.draft
-                      ? <DmBox key={l.draft} id={l.id} draft={l.draft} profileUrl={l.profile_url}
+                      ? <DmBox key={l.draft} id={l.id} draft={l.draft} profileUrl={link.href} direct={link.direct}
                           label={l.status === 'accepted' ? 'First DM (Lincoln’s draft — edit freely)' : 'Your reply (Lincoln’s draft — edit freely)'} />
-                      : <DmBox key={`empty-${l.id}`} id={l.id} draft="" profileUrl={l.profile_url}
+                      : <DmBox key={`empty-${l.id}`} id={l.id} draft="" profileUrl={link.href} direct={link.direct}
                           label={l.status === 'accepted' ? 'First DM (write it, or press “Write with Lincoln”)' : 'Your reply'} />)}
+
+                    {isSalesNav && l.status !== 'skipped' && <PublicUrlForm key={l.public_url} id={l.id} url={l.public_url} />}
 
                     {(l.about || l.recent_posts || l.notes) && (
                       <details className="text-sm">

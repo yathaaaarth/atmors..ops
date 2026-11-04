@@ -142,3 +142,22 @@ describe('Lincoln stack', () => {
     expect(LINCOLN_MODELS.replies.id).toBe('gemini-3.8-flash')
   })
 })
+
+describe('profile links for senders', () => {
+  it('opens a saved /in/ link directly, and searches by name for Sales Navigator links', async () => {
+    const { profileLink } = await import('@/lib/linkedin/message')
+    const sales = 'https://www.linkedin.com/sales/lead/ACwAAB12,NAME_SEARCH,x9'
+    expect(profileLink({ name: 'Sam Lee', company: 'Acme & Co', profile_url: sales, public_url: '' }))
+      .toEqual({ href: 'https://www.linkedin.com/search/results/people/?keywords=Sam%20Lee%20Acme%20%26%20Co', direct: false })
+    expect(profileLink({ name: 'Sam Lee', company: '', profile_url: sales, public_url: 'https://www.linkedin.com/in/sam-lee' }))
+      .toEqual({ href: 'https://www.linkedin.com/in/sam-lee', direct: true })
+    expect(profileLink({ name: 'Sam', company: 'Acme', profile_url: 'https://www.linkedin.com/in/sam', public_url: '' }).direct).toBe(true)
+  })
+  it('only takes normal profile links in the save box', async () => {
+    const { linkedinPublicUrlSchema } = await import('@/lib/validation/schemas')
+    expect(linkedinPublicUrlSchema.safeParse({ url: 'https://www.linkedin.com/in/sam-lee' }).success).toBe(true)
+    expect(linkedinPublicUrlSchema.safeParse({ url: '' }).success).toBe(true)
+    expect(linkedinPublicUrlSchema.safeParse({ url: 'https://www.linkedin.com/sales/lead/ACwAA,x,y' }).success).toBe(false)
+    expect(linkedinPublicUrlSchema.safeParse({ url: 'https://evil.test/in/sam' }).success).toBe(false)
+  })
+})

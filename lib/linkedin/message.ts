@@ -13,7 +13,7 @@ export type ReplyVerdict = (typeof REPLY_VERDICTS)[number]
 export type LinkedinLead = {
   id: string; organization_id: string; name: string; profile_url: string; company: string; headline: string
   about: string; recent_posts: string; buying_signal: string; outreach_id: string | null; notes: string
-  draft: string; draft_source: 'claude' | 'manual' | null; status: LinkedinStatus
+  public_url: string; draft: string; draft_source: 'claude' | 'manual' | null; status: LinkedinStatus
   requested_at: string | null; accepted_at: string | null; last_message_at: string | null; first_reply_at: string | null
   reply_verdict: ReplyVerdict | null; reply_reason: string; created_at: string
 }
@@ -61,6 +61,19 @@ export const SIGNAL_SUGGESTIONS = [
   'Posted about the problem we solve',
   'Changed jobs in the last 90 days',
 ]
+
+/**
+ * Where a sender's button goes. A normal profile link (/in/…) opens in any
+ * LinkedIn account; a Sales Navigator link only in Sales Navigator, so for
+ * those the button runs a LinkedIn people search for "Name Company" in
+ * whatever account is logged in.
+ */
+export function profileLink(l: Pick<LinkedinLead, 'name' | 'company' | 'profile_url' | 'public_url'>): { href: string; direct: boolean } {
+  const direct = l.public_url || (/^https:\/\/([a-z0-9-]+\.)?linkedin\.com\/in\//.test(l.profile_url) ? l.profile_url : '')
+  if (direct) return { href: direct, direct: true }
+  const q = `${l.name} ${l.company}`.replace(/\s+/g, ' ').trim()
+  return { href: `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(q)}`, direct: false }
+}
 
 // Safe daily pace per LinkedIn account (connection requests).
 export const DAILY_SOFT_CAP = 20

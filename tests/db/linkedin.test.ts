@@ -223,3 +223,18 @@ describe('the DM flow and tracker numbers', () => {
     expect(e.outreach_id).toBe(senderId)
   })
 })
+
+describe('normal profile links', () => {
+  const save = (who: Who, id: string, url: string) =>
+    db.as<Lead & { public_url: string }>(who, `select * from public.save_linkedin_public_url($1, $2)`, [id, url]).then((r) => r[0])
+
+  it('admins and reviewers save an /in/ link for a Sales Navigator prospect; others cannot', async () => {
+    const a = await add(s.admin, { url: 'https://www.linkedin.com/sales/lead/ACwAAZZ9,NAME_SEARCH,q1' })
+    expect((await save(s.reviewer, a.id, 'https://www.LinkedIn.com/in/Pat-Q/?x=1')).public_url).toBe('https://www.linkedin.com/in/pat-q')
+    expect((await save(s.admin, a.id, '')).public_url).toBe('')
+    await expectCode(save(s.admin, a.id, 'https://www.linkedin.com/sales/lead/ACwAAZZ9,NAME_SEARCH,q1'), 'OT422')
+    await expectCode(save(s.admin, a.id, 'https://evil.test/in/x'), 'OT422')
+    await expectCode(save(s.member, a.id, 'https://www.linkedin.com/in/pat-q'), 'OT404')
+    await expectCode(save(other.admin, a.id, 'https://www.linkedin.com/in/pat-q'), 'OT404')
+  })
+})
