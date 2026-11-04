@@ -5,7 +5,7 @@
 import 'server-only'
 import { ApiError as GoogleApiError, GoogleGenAI, ThinkingLevel } from '@google/genai'
 import { serverEnv } from '@/lib/server-env'
-import type { ModelId } from '@/lib/linkedin/message'
+
 
 export type Turn = { role: 'user' | 'assistant'; text: string }
 export type AskResult = { ok: true; text: string } | { ok: false; status: number; message: string }
@@ -17,7 +17,7 @@ export function geminiReady() {
 }
 
 /** Ask a Gemini model. `json` asks for JSON matching that JSON Schema (the caller still validates it). */
-export async function ask(model: ModelId, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; timeoutMs: number }): Promise<AskResult> {
+export async function ask(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; timeoutMs: number }): Promise<AskResult> {
   if (!geminiReady()) return { ok: false, status: 503, message: 'Gemini isn’t set up yet: add GEMINI_API_KEY in Vercel, then redeploy.' }
   google ??= new GoogleGenAI({ apiKey: serverEnv().GEMINI_API_KEY! })
   try {

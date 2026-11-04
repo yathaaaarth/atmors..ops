@@ -305,3 +305,14 @@ export const contentPostSchema = z.object({
   media_url: httpsOrEmpty.default(''),
 })
 export const contentStageSchema = z.object({ stage: z.enum(['idea', 'writing', 'design', 'review', 'scheduled', 'posted']) })
+export const contentVoiceSchema = z.object({
+  voice: text(4000).default(''),
+  pillars: text(2000).default(''),
+  audience: text(1000).default(''),
+  avoid: text(1000).default(''),
+  sample_posts: text(15000).default(''),
+})
+/** Ask Gemini for a (re)draft; `instructions` is an optional note like "shorter, more personal". */
+export const contentWriteSchema = z.object({ instructions: text(500).default('') })
+export const contentDraftSchema = z.object({ draft: text(3000) })
+export const contentIdeasSchema = z.object({ count: z.union([z.literal(3), z.literal(5), z.literal(10)]).default(5) })

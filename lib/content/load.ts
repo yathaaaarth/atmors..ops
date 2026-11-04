@@ -3,8 +3,8 @@ import 'server-only'
 import { createClient } from '@/lib/supabase/server'
 import type { ContentPerson, ContentPost, Kind } from '@/lib/content/types'
 
-const PERSON_COLS = 'id, kind, name, linkedin_url, role, posts_per_week, status, start_date, writer_id, designer_id, notes'
-const POST_COLS = 'id, person_id, topic, stage, due_date, owner_id, notes, post_url, media_url, posted_at, created_at'
+const PERSON_COLS = 'id, kind, name, linkedin_url, role, posts_per_week, status, start_date, writer_id, designer_id, notes, voice, pillars, audience, avoid, sample_posts'
+const POST_COLS = 'id, person_id, topic, stage, due_date, owner_id, notes, post_url, media_url, posted_at, created_at, draft, draft_source, angle'
 
 export async function loadPeople(orgId: string, kind?: Kind) {
   const supabase = await createClient()

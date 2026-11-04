@@ -176,7 +176,7 @@ export function PostDialog({ post, personId, members, trigger, triggerClass = 'b
             </div>
           </div>
           <div>
-            <label htmlFor={`${fid}-n`} className="label">Notes / draft</label>
+            <label htmlFor={`${fid}-n`} className="label">Notes for the writer</label>
             <textarea id={`${fid}-n`} name="notes" className="input min-h-28" maxLength={4000} defaultValue={post?.notes} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">

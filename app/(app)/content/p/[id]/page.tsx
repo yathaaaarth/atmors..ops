@@ -11,6 +11,8 @@ import { dateInZone, formatDate } from '@/lib/dates'
 import { uuid } from '@/lib/validation/schemas'
 import { Pill, PlainText } from '../../../leads/ui'
 import { DeleteBin, PersonDialog, PostDialog, StageMover } from '../../controls'
+import { DraftDialog, IdeasButton, VoiceDialog } from '../../ai-controls'
+import { voiceComplete } from '@/lib/content/ai'
 
 export const metadata: Metadata = { title: 'Board · Content' }
 
@@ -25,6 +27,7 @@ export default async function ContentBoard({ params }: { params: Promise<{ id: s
   const team = members.filter((m) => m.status === 'active' && !m.removed).map((m) => ({ id: m.user_id, name: m.name }))
   const today = dateInZone(ctx.organization.timezone)
   const back = person.kind === 'client' ? '/content/clients' : '/content/inhouse'
+  const ready = voiceComplete(person)
 
   return (
     <>
@@ -41,13 +44,21 @@ export default async function ContentBoard({ params }: { params: Promise<{ id: s
           {person.notes && <PlainText text={person.notes} className="mt-2 text-ink-soft" />}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <PostDialog personId={person.id} members={team} trigger="Add post" />
+          <IdeasButton personId={person.id} ready={ready} perWeek={person.posts_per_week} />
+          <VoiceDialog person={person} trigger={ready ? 'Voice profile' : 'Set up voice'} triggerClass={ready ? 'btn-secondary' : 'btn-primary'} />
+          <PostDialog personId={person.id} members={team} trigger="Add post" triggerClass="btn-secondary" />
           <PersonDialog person={person} kind={person.kind} members={team} trigger="Edit" triggerClass="btn-secondary" />
           <DeleteBin path={`/api/content/people/${person.id}`} label={`Delete ${person.name}`} title={`Delete ${person.name}?`}
             description="Removes them and all their posts from Content." />
         </div>
       </section>
 
+      {!ready && (
+        <p role="status" className="card mb-4 border-brand/40 bg-brand/5 text-sm">
+          <b>Set up {person.name}’s voice</b> so the AI can write their posts and suggest ideas: how they sound, what they post about,
+          and ideally a few of their past posts. Press <i>Set up voice</i> above.
+        </p>
+      )}
       <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
         {STAGES.map((stage) => {
           const list = posts.filter((p) => p.stage === stage)
@@ -62,6 +73,8 @@ export default async function ContentBoard({ params }: { params: Promise<{ id: s
                   return (
                     <li key={p.id} className="space-y-2 rounded-lg border border-line bg-surface p-2.5 text-sm">
                       <p className="font-medium break-words">{p.topic}</p>
+                      {p.angle && <p className="text-xs text-ink-soft break-words">{p.angle}</p>}
+                      {p.draft && <p className="line-clamp-3 whitespace-pre-line rounded-md bg-canvas px-2 py-1.5 text-xs break-words">{p.draft}</p>}
                       <p className="flex flex-wrap gap-1.5 text-xs text-ink-soft">
                         {p.due_date && (late ? <Pill tone="danger">Due {formatDate(p.due_date)}</Pill> : <span>Due {formatDate(p.due_date)}</span>)}
                         {p.owner_id && <span>· {names.get(p.owner_id) ?? '—'}</span>}
@@ -75,6 +88,7 @@ export default async function ContentBoard({ params }: { params: Promise<{ id: s
                       )}
                       <div className="flex flex-wrap items-center gap-1">
                         <StageMover id={p.id} stage={p.stage} />
+                        <DraftDialog post={p} ready={ready} personName={person.name} />
                         <PostDialog post={p} personId={person.id} members={team} trigger="Edit" triggerClass="btn-ghost btn-sm" />
                         <DeleteBin path={`/api/content/posts/${p.id}`} label="Delete post" title="Delete this post?" description={p.topic} />
                       </div>

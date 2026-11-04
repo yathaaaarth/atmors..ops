@@ -1,0 +1,44 @@
+// Content, AI calls: Gemini writes a post in the person's voice (fixing it at
+// most twice if it breaks a rule) and suggests ideas. Server only; the key
+// stays in Vercel. Waiting on Gemini is not billed as Vercel CPU.
+// Tags: CONTENT SEC-SECRETS SEC-ERRORS
+import 'server-only'
+import { z } from 'zod'
+import { ask, type Turn } from '@/lib/linkedin/ai'
+import {
+  buildIdeasPrompt, buildWritePrompt, cleanPost, CONTENT_MODELS, IDEAS_PROMPT, postProblem, WRITE_PROMPT,
+  type PostInput, type VoiceInput,
+} from '@/lib/content/ai'
+
+const MAX_FIXES = 2
+type Fail = { ok: false; status: number; message: string }
+
+export async function writePost(person: VoiceInput, post: PostInput, instructions = ''): Promise<{ ok: true; text: string } | Fail> {
+  const turns: Turn[] = [{ role: 'user', text: buildWritePrompt(person, post, instructions) }]
+  for (let attempt = 0; attempt <= MAX_FIXES; attempt++) {
+    const res = await ask(CONTENT_MODELS.writer.id, WRITE_PROMPT, turns, { maxTokens: 6000, timeoutMs: 60_000 })
+    if (!res.ok) return res
+    const text = cleanPost(res.text)
+    const problem = postProblem(text)
+    if (!problem) return { ok: true, text }
+    turns.push({ role: 'assistant', text: res.text }, { role: 'user', text: `${problem} Output only the post text.` })
+  }
+  return { ok: false, status: 422, message: 'Gemini couldn’t get the post right. Try again or write it yourself.' }
+}
+
+const Ideas = z.object({ ideas: z.array(z.object({ topic: z.string(), angle: z.string() })) })
+const { $schema: _ignored, ...IDEAS_SCHEMA } = z.toJSONSchema(Ideas) as Record<string, unknown>
+
+export async function suggestIdeas(person: VoiceInput, recentTopics: string[], count: number): Promise<{ ok: true; ideas: { topic: string; angle: string }[] } | Fail> {
+  const res = await ask(CONTENT_MODELS.ideas.id, IDEAS_PROMPT, [{ role: 'user', text: buildIdeasPrompt(person, recentTopics, count) }],
+    { json: IDEAS_SCHEMA, maxTokens: 4000, timeoutMs: 60_000 })
+  if (!res.ok) return res
+  let parsed: unknown
+  try { parsed = JSON.parse(res.text.replace(/^```(?:json)?\s*|\s*```$/g, '')) } catch { parsed = null }
+  const out = Ideas.safeParse(parsed)
+  if (!out.success) return { ok: false, status: 422, message: 'Gemini’s ideas didn’t come back in the right shape. Try again.' }
+  const tidy = (s: string, max: number) => s.replace(/\s*—\s*/g, ', ').replace(/\s+/g, ' ').trim().slice(0, max)
+  const ideas = out.data.ideas.map((i) => ({ topic: tidy(i.topic, 300), angle: tidy(i.angle, 600) })).filter((i) => i.topic).slice(0, count)
+  if (ideas.length === 0) return { ok: false, status: 422, message: 'Gemini didn’t suggest any ideas. Try again.' }
+  return { ok: true, ideas }
+}

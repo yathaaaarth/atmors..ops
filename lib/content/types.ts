@@ -14,10 +14,12 @@ export type PersonStatus = (typeof PERSON_STATUSES)[number]
 export type ContentPerson = {
   id: string; kind: Kind; name: string; linkedin_url: string; role: string; posts_per_week: number
   status: PersonStatus; start_date: string | null; writer_id: string | null; designer_id: string | null; notes: string
+  voice: string; pillars: string; audience: string; avoid: string; sample_posts: string
 }
 export type ContentPost = {
   id: string; person_id: string; topic: string; stage: Stage; due_date: string | null; owner_id: string | null
   notes: string; post_url: string; media_url: string; posted_at: string | null; created_at: string
+  draft: string; draft_source: 'ai' | 'manual' | null; angle: string
 }
 
 /** Monday..Sunday (YYYY-MM-DD) of the week that contains `date`. */
