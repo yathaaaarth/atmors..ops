@@ -138,8 +138,9 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
                         <p className="muted break-words">
                           {[l.company, l.outreach_id ? `from ${codeOf.get(l.outreach_id) ?? 'unknown ID'}` : null].filter(Boolean).join(' · ') || '—'}
                           {' · '}
-                          <a href={link.href} target="_blank" rel="noopener noreferrer" className="link">{link.direct ? 'Profile ↗' : 'Find on LinkedIn ↗'}</a>
-                          {isSalesNav && <>{' · '}<a href={l.profile_url} target="_blank" rel="noopener noreferrer" className="link">Sales Navigator ↗</a></>}
+                          {isSalesNav
+                            ? <a href={l.profile_url} target="_blank" rel="noopener noreferrer" className="link">Sales Navigator ↗</a>
+                            : <a href={link.href} target="_blank" rel="noopener noreferrer" className="link">Profile ↗</a>}
                         </p>
                         <p className="mt-1 text-sm"><span className="font-medium">Signal:</span> {l.buying_signal}</p>
                       </div>
