@@ -1,4 +1,4 @@
-// POST /api/leads/linkedin/steps — mark up to 25 ticked people as requested or
+// POST /api/leads/linkedin/steps — mark up to 100 ticked people as requested or
 // accepted at once. Each goes through set_linkedin_step (same checks as one at
 // a time); returns which ones moved so the browser can have Lincoln write
 // first DMs for the accepted.  Tags: LEADS SEC-AUTHZ

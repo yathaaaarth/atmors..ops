@@ -256,7 +256,7 @@ export const linkedinLeadSchema = z.object({
   niche_id: uuid.nullable().default(null),
 })
 export const linkedinStepSchema = z.object({ step: z.enum(['request', 'unrequest', 'accept', 'unaccept', 'interested', 'not_interested', 'skip', 'restore']) })
-export const linkedinBulkStepSchema = z.object({ step: z.enum(['request', 'accept']), ids: z.array(uuid).min(1, 'Pick at least one person').max(25) })
+export const linkedinBulkStepSchema = z.object({ step: z.enum(['request', 'accept']), ids: z.array(uuid).min(1, 'Pick at least one person').max(100) })
 export const linkedinSendSchema = z.object({ body: z.string().trim().min(1, 'The message is empty').max(4000) })
 export const linkedinDraftSchema = z.object({ draft: z.string().trim().min(1, 'The message is empty').max(2000) })
 // "Paste from Sales Navigator": the copied page, then the people picked from it.

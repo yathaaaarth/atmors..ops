@@ -88,8 +88,8 @@ describe('input schemas', () => {
   it('steps, bulk steps and sent messages are checked', () => {
     expect(linkedinStepSchema.safeParse({ step: 'accept' }).success).toBe(true)
     expect(linkedinStepSchema.safeParse({ step: 'approve' }).success).toBe(false)
-    const ids = Array.from({ length: 26 }, () => crypto.randomUUID())
-    expect(linkedinBulkStepSchema.safeParse({ step: 'request', ids: ids.slice(0, 25) }).success).toBe(true)
+    const ids = Array.from({ length: 101 }, () => crypto.randomUUID())
+    expect(linkedinBulkStepSchema.safeParse({ step: 'request', ids: ids.slice(0, 100) }).success).toBe(true)
     expect(linkedinBulkStepSchema.safeParse({ step: 'request', ids }).success).toBe(false)
     expect(linkedinBulkStepSchema.safeParse({ step: 'skip', ids: ids.slice(0, 1) }).success).toBe(false)
     expect(linkedinSendSchema.safeParse({ body: '  ' }).success).toBe(false)

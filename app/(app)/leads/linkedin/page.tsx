@@ -88,6 +88,7 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
     }
   }
   const people = pageRows.map((l) => ({ id: l.id, name: l.name }))
+  const everyone = shown.map((l) => ({ id: l.id, name: l.name }))
   const pageHref = (n: number) => `${q(view, nicheKey)}${n > 1 ? `&page=${n}` : ''}`
 
   return (
@@ -155,9 +156,9 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
 
       {(view === 'connect' || view === 'requested') && people.length > 0 && (
         <div className="mb-3 flex flex-wrap items-start gap-2">
-          {view === 'connect' && <BulkMove people={pageRows.map((l) => ({ id: l.id, name: l.name, sender: l.outreach_id }))} senders={senders} />}
-          {view === 'connect' && <BulkStep people={people} step="request" label="Mark several as requested" aiReady={canWrite} />}
-          {view === 'requested' && <BulkStep people={people} step="accept" label="Mark several as accepted" aiReady={canWrite} />}
+          {view === 'connect' && <BulkMove people={shown.map((l) => ({ id: l.id, name: l.name, sender: l.outreach_id }))} senders={senders} startPage={page} />}
+          {view === 'connect' && <BulkStep people={everyone} step="request" label="Mark several as requested" aiReady={canWrite} startPage={page} />}
+          {view === 'requested' && <BulkStep people={everyone} step="accept" label="Mark several as accepted" aiReady={canWrite} startPage={page} />}
         </div>
       )}
       {view === 'accepted' && canWrite && <div className="mb-3"><WriteAll ids={pageRows.filter((l) => !l.draft).map((l) => l.id)} /></div>}

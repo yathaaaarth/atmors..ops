@@ -245,8 +245,66 @@ export function LeadActions({ lead, isAdmin, aiReady }: { lead: ActionLead; isAd
   )
 }
 
-/** Tick people on this tab and move them all at once (request sent / accepted). */
-export function BulkStep({ people, step, label, aiReady }: { people: { id: string; name: string }[]; step: 'request' | 'accept'; label: string; aiReady: boolean }) {
+const PANEL_PAGE = 25
+const MAX_PICK = 100
+
+type Person = { id: string; name: string; sender?: string | null }
+
+/** The people in a bulk panel, in pages of 25, with ticks that carry across pages. */
+function PagedTicks({ people, picked, setPicked, busy, startPage, tag }: {
+  people: Person[]; picked: Set<string>; setPicked: (s: Set<string>) => void; busy: boolean; startPage: number; tag?: (p: Person) => string
+}) {
+  const pages = Math.max(1, Math.ceil(people.length / PANEL_PAGE))
+  const [page, setPage] = useState(Math.min(Math.max(1, startPage), pages))
+  const rows = people.slice((page - 1) * PANEL_PAGE, page * PANEL_PAGE)
+  const pageAll = rows.length > 0 && rows.every((p) => picked.has(p.id))
+  const toggle = (id: string, on: boolean) => { const n = new Set(picked); if (on) n.add(id); else n.delete(id); setPicked(n) }
+  function tickPage() {
+    const n = new Set(picked)
+    if (pageAll) rows.forEach((p) => n.delete(p.id))
+    else for (const p of rows) { if (n.size >= MAX_PICK) break; n.add(p.id) }
+    setPicked(n)
+  }
+  return (
+    <div className="space-y-2">
+      {pages > 1 && (
+        <nav aria-label="Panel pages" className="flex flex-wrap items-center gap-1 text-sm">
+          {Array.from({ length: pages }, (_, i) => i + 1).map((n) => {
+            const ticked = people.slice((n - 1) * PANEL_PAGE, n * PANEL_PAGE).filter((p) => picked.has(p.id)).length
+            return (
+              <button key={n} type="button" disabled={busy} onClick={() => setPage(n)} aria-current={n === page ? 'page' : undefined}
+                className={`rounded-md px-2 py-1 tabular-nums ${n === page ? 'bg-brand text-white' : 'text-ink-soft hover:bg-canvas hover:text-ink'}`}>
+                Page {n}{ticked ? ` · ${ticked}✓` : ''}
+              </button>
+            )
+          })}
+        </nav>
+      )}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <button type="button" className="btn-ghost btn-sm" disabled={busy || (!pageAll && picked.size >= MAX_PICK)} onClick={tickPage}>
+          {pageAll ? 'Untick this page' : `Tick this page (${rows.length})`}
+        </button>
+        <span className="text-ink-soft">{picked.size} ticked{picked.size >= MAX_PICK ? ` (max ${MAX_PICK})` : ''}</span>
+        {picked.size > 0 && <button type="button" className="link text-sm" disabled={busy} onClick={() => setPicked(new Set())}>Clear</button>}
+      </div>
+      <ul className="grid max-h-64 gap-1 overflow-y-auto sm:grid-cols-2">
+        {rows.map((p) => (
+          <li key={p.id}>
+            <label className="flex cursor-pointer items-center gap-2 text-sm">
+              <input type="checkbox" checked={picked.has(p.id)} disabled={busy || (!picked.has(p.id) && picked.size >= MAX_PICK)}
+                onChange={(e) => toggle(p.id, e.target.checked)} />
+              <span className="truncate">{p.name}</span>
+              {tag && <span className="shrink-0 text-xs text-ink-soft">{tag(p)}</span>}
+            </label>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** Tick people on this tab (any page) and move them all at once (request sent / accepted). */
+export function BulkStep({ people, step, label, aiReady, startPage = 1 }: { people: Person[]; step: 'request' | 'accept'; label: string; aiReady: boolean; startPage?: number }) {
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [phase, setPhase] = useState<'idle' | 'saving' | 'writing'>('idle')
   const [written, setWritten] = useState(0)
@@ -257,7 +315,7 @@ export function BulkStep({ people, step, label, aiReady }: { people: { id: strin
 
   async function go() {
     setPhase('saving')
-    const res = await api<{ moved: string[]; failed: number }>('/api/leads/linkedin/steps', 'POST', { step, ids: [...picked].slice(0, 25) })
+    const res = await api<{ moved: string[]; failed: number }>('/api/leads/linkedin/steps', 'POST', { step, ids: [...picked].slice(0, MAX_PICK) }, { timeoutMs: 60_000 })
     if (!res.ok) { setPhase('idle'); return toast(res.message, 'error') }
     let note = `${res.data.moved.length} marked ${step === 'request' ? 'requested' : 'accepted'}${res.data.failed ? `, ${res.data.failed} couldn’t be` : ''}.`
     if (step === 'accept' && aiReady && res.data.moved.length) {
@@ -271,27 +329,13 @@ export function BulkStep({ people, step, label, aiReady }: { people: { id: strin
     refresh()
   }
 
-  const all = picked.size === people.length
   return (
     <details className="group open:basis-full">
       <summary className="btn-secondary btn-sm cursor-pointer list-none [&::-webkit-details-marker]:hidden">
         {label} <IconChevronDown className="size-4 transition-transform group-open:rotate-180" />
       </summary>
       <div className="card mt-2 space-y-2">
-        <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => setPicked(all ? new Set() : new Set(people.slice(0, 25).map((p) => p.id)))}>
-          {all ? 'Untick all' : `Tick ${Math.min(people.length, 25)}`}
-        </button>
-        <ul className="grid max-h-64 gap-1 overflow-y-auto sm:grid-cols-2">
-          {people.map((p) => (
-            <li key={p.id}>
-              <label className="flex cursor-pointer items-center gap-2 text-sm">
-                <input type="checkbox" checked={picked.has(p.id)} disabled={busy || (!picked.has(p.id) && picked.size >= 25)}
-                  onChange={(e) => { const n = new Set(picked); if (e.target.checked) n.add(p.id); else n.delete(p.id); setPicked(n) }} />
-                <span className="truncate">{p.name}</span>
-              </label>
-            </li>
-          ))}
-        </ul>
+        <PagedTicks people={people} picked={picked} setPicked={setPicked} busy={busy} startPage={startPage} />
         <button type="button" className="btn-primary btn-sm" disabled={busy || picked.size === 0} onClick={go}>
           {phase === 'saving' ? 'Saving…' : phase === 'writing' ? `Writing ${Math.min(written + 1, toWrite)} of ${toWrite}…`
             : `Mark ${picked.size || ''} ${step === 'request' ? 'requested' : 'accepted'}`.replace('  ', ' ')}
@@ -390,61 +434,45 @@ export function RememberSender({ current, valid }: { current: string | null; val
   return null
 }
 
-/** Tick people who haven't been sent a request yet and move them to a sending ID. */
-export function BulkMove({ people, senders }: { people: { id: string; name: string; sender: string | null }[]; senders: Sender[] }) {
+/** Tick people (any page) who haven't been sent a request yet and move them to a sending ID. */
+export function BulkMove({ people, senders, startPage = 1 }: { people: Person[]; senders: Sender[]; startPage?: number }) {
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [to, setTo] = useState(senders[0]?.id ?? '')
   const [working, setWorking] = useState(false)
   const [refreshing, refresh] = useRefresh()
   const busy = working || refreshing
   const fid = useId()
-  const codeOf = new Map(senders.map((s) => [s.id, s.person]))
+  const nameOf = new Map(senders.map((s) => [s.id, s.person]))
   if (!people.length || !senders.length) return null
 
   async function go() {
     setWorking(true)
-    const res = await api<{ moved: number; failed: number; reason: string }>('/api/leads/linkedin/move', 'POST', { outreach_id: to || null, ids: [...picked] })
+    const res = await api<{ moved: number; failed: number; reason: string }>('/api/leads/linkedin/move', 'POST', { outreach_id: to || null, ids: [...picked] }, { timeoutMs: 60_000 })
     setWorking(false)
     if (!res.ok) return toast(res.message, 'error')
-    const name = to ? senders.find((s) => s.id === to)?.person ?? 'that ID' : 'No ID'
+    const name = to ? nameOf.get(to) ?? 'that ID' : 'No ID'
     toast(`${res.data.moved} moved to ${name}${res.data.failed ? `; ${res.data.failed} couldn’t be (${res.data.reason})` : ''}`, res.data.failed ? 'error' : 'success')
     setPicked(new Set())
     refresh()
   }
 
-  const all = picked.size === Math.min(people.length, 100)
   return (
     <details className="group open:basis-full">
       <summary className="btn-secondary btn-sm cursor-pointer list-none [&::-webkit-details-marker]:hidden">
         Move to a sending ID <IconChevronDown className="size-4 transition-transform group-open:rotate-180" />
       </summary>
       <div className="card mt-2 space-y-2">
-        <div className="flex flex-wrap items-end gap-2">
-          <div>
-            <label htmlFor={`${fid}-to`} className="label">Move to</label>
-            <select id={`${fid}-to`} className="input" value={to} onChange={(e) => setTo(e.target.value)} disabled={busy}>
-              {senders.map((s) => <option key={s.id} value={s.id}>{s.person}</option>)}
-              <option value="">— No ID —</option>
-            </select>
-          </div>
-          <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => setPicked(all ? new Set() : new Set(people.slice(0, 100).map((p) => p.id)))}>
-            {all ? 'Untick all' : `Tick ${Math.min(people.length, 100)}`}
-          </button>
+        <div>
+          <label htmlFor={`${fid}-to`} className="label">Move to</label>
+          <select id={`${fid}-to`} className="input sm:w-auto" value={to} onChange={(e) => setTo(e.target.value)} disabled={busy}>
+            {senders.map((s) => <option key={s.id} value={s.id}>{s.person}</option>)}
+            <option value="">— No ID —</option>
+          </select>
         </div>
-        <ul className="grid max-h-64 gap-1 overflow-y-auto sm:grid-cols-2">
-          {people.map((p) => (
-            <li key={p.id}>
-              <label className="flex cursor-pointer items-center gap-2 text-sm">
-                <input type="checkbox" checked={picked.has(p.id)} disabled={busy || (!picked.has(p.id) && picked.size >= 100)}
-                  onChange={(e) => { const n = new Set(picked); if (e.target.checked) n.add(p.id); else n.delete(p.id); setPicked(n) }} />
-                <span className="truncate">{p.name}</span>
-                <span className="shrink-0 text-xs text-ink-soft">{p.sender ? codeOf.get(p.sender) ?? '' : 'No ID'}</span>
-              </label>
-            </li>
-          ))}
-        </ul>
+        <PagedTicks people={people} picked={picked} setPicked={setPicked} busy={busy} startPage={startPage}
+          tag={(p) => (p.sender ? nameOf.get(p.sender) ?? '' : 'No ID')} />
         <button type="button" className="btn-primary btn-sm" disabled={busy || picked.size === 0} onClick={go}>
-          {working ? 'Moving…' : refreshing ? 'Loading…' : `Move ${picked.size || ''} to ${to ? codeOf.get(to) ?? '' : 'No ID'}`.replace('  ', ' ')}
+          {working ? 'Moving…' : refreshing ? 'Loading…' : `Move ${picked.size || ''} to ${to ? nameOf.get(to) ?? '' : 'No ID'}`.replace('  ', ' ')}
         </button>
       </div>
     </details>
