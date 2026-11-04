@@ -2,7 +2,7 @@
 // Built in, so there is nothing to set up. Update this file when the site
 // changes. Only facts the site states; nothing about prices or guarantees,
 // which the site doesn't publish.  Tags: LEADS
-export const BOOKING_URL = 'https://calendly.com/30minswithatmors/30min'
+export const BOOKING_URL = 'https://calendly.com/meet-atmors/20min'
 
 export const ATMORS_KNOWLEDGE = `Atmors (atmors.com) — LinkedIn personal branding for founders, executives and AI leaders. Founder & CEO: Yazan Khan. Clients across the US, UK, UAE and India.
 
@@ -27,4 +27,4 @@ Proof (as published on atmors.com):
 
 Not published: prices, packages, guarantees, contract terms. Never state or guess any of these; say we cover them on a short call.
 
-Booking: a 30-minute call at ${BOOKING_URL}.`
+Booking: a 20-minute call at ${BOOKING_URL}.`
