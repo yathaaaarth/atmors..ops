@@ -71,7 +71,7 @@ export const SIGNAL_SUGGESTIONS = [
 export function profileLink(l: Pick<LinkedinLead, 'name' | 'company' | 'profile_url' | 'public_url'>): { href: string; direct: boolean } {
   const direct = l.public_url || (/^https:\/\/([a-z0-9-]+\.)?linkedin\.com\/in\//.test(l.profile_url) ? l.profile_url : '')
   if (direct) return { href: direct, direct: true }
-  const q = `${l.name} ${l.company}`.replace(/\s+/g, ' ').trim()
+  const q = `${l.name} ${l.company.replace(/\s*\(\+\d+\)/g, '')}`.replace(/\s+/g, ' ').trim()
   return { href: `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(q)}`, direct: false }
 }
 

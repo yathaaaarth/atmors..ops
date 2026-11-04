@@ -24,6 +24,8 @@ export function normalizeProfileUrl(raw: string): string | null {
 }
 
 const cut = (s: unknown, max: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
+/** Sales Navigator writes "Acme (+1)" for people with more than one current company. */
+export const cleanCompany = (s: unknown) => cut(String(s ?? '').replace(/\s*\(\+\d+\)/g, ''), 200)
 
 /** Keep real people with a LinkedIn link: trimmed, de-duplicated, at most 25. */
 export function cleanPastedLeads(raw: { name?: unknown; profile_url?: unknown; title?: unknown; company?: unknown; signal?: unknown }[]): PastedLead[] {
@@ -34,7 +36,7 @@ export function cleanPastedLeads(raw: { name?: unknown; profile_url?: unknown; t
     const name = cut(r.name, 120)
     if (!url || !name || seen.has(url)) continue
     seen.add(url)
-    out.push({ name, profile_url: url, title: cut(r.title, 300), company: cut(r.company, 200), signal: cut(r.signal, 300) })
+    out.push({ name, profile_url: url, title: cut(r.title, 300), company: cleanCompany(r.company), signal: cut(r.signal, 300) })
     if (out.length === PASTE_MAX_LEADS) break
   }
   return out

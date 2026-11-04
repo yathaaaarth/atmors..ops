@@ -52,10 +52,9 @@ Sales Navigator links only open in a Sales Navigator account, so for those
 prospects the sender's buttons say **Find on LinkedIn**: a LinkedIn people
 search for "Name Company" in whatever account is logged in (e.g. Ajit's).
 This puts the prospect's name and company in that search link (agreed
-2026-11-05; LinkedIn shows them publicly anyway). Once found, paste their
-normal profile link (`linkedin.com/in/…`) in **Their profile link** on the
-card; from then on every button opens that profile directly in any account.
-The Sales Navigator link stays on the card for whoever does the research.
+2026-11-05; LinkedIn shows them publicly anyway). Sales Navigator's "(+1)"
+after a company (more than one current company) is stripped. The Sales
+Navigator link stays on the card for whoever does the research.
 
 ## Models
 
@@ -101,4 +100,4 @@ replies) to improve its products. The paid tier doesn't.
   (`set_linkedin_step`, `save_linkedin_draft`, `send_linkedin_message`,
   `unsend_linkedin_message`, `add_linkedin_reply`, …).
 
-Migrations: `20261105000100`–`20261105000600` (500 switches to the DM flow; 600 adds the normal profile link).
+Migrations: `20261105000100`–`20261105000600` (500 switches to the DM flow; 600 adds a profile-link column, unused since; 700 strips "(+1)" from companies).

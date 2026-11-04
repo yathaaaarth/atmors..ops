@@ -304,31 +304,3 @@ export function BulkStep({ people, step, label, aiReady }: { people: { id: strin
     </details>
   )
 }
-
-/**
- * Save the person's normal profile link once found with "Find on LinkedIn",
- * so every button opens their profile directly in any account.
- */
-export function PublicUrlForm({ id, url }: { id: string; url: string }) {
-  const { busy, run } = useAction()
-  const [value, setValue] = useState(url)
-  const [error, setError] = useState<string | null>(null)
-  const fid = useId()
-  async function save(e: React.FormEvent) {
-    e.preventDefault()
-    setError(null)
-    const err = await run('save', `/api/leads/linkedin/${id}/profile`, 'POST', { url: value }, value ? 'Profile link saved' : 'Profile link removed')
-    if (err) setError(err)
-  }
-  return (
-    <form onSubmit={save} className="flex flex-wrap items-end gap-2 text-sm">
-      <div className="min-w-0 flex-1">
-        <label htmlFor={`${fid}-u`} className="label">Their profile link <span className="font-normal text-ink-soft">(optional — once found, buttons open it directly in any account)</span></label>
-        <input id={`${fid}-u`} className="input" value={value} onChange={(e) => setValue(e.target.value)} maxLength={500}
-          placeholder="https://www.linkedin.com/in/…" inputMode="url" autoComplete="off" disabled={busy} />
-        {error && <p role="alert" className="field-error">{error}</p>}
-      </div>
-      <button type="submit" className="btn-secondary btn-sm" disabled={busy || value.trim() === url}>{busy ? 'Saving…' : 'Save link'}</button>
-    </form>
-  )
-}

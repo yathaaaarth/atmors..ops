@@ -13,7 +13,7 @@ import { countByView, DAILY_SOFT_CAP, LINCOLN_MODELS, pickView, profileLink, STA
 import { dateInZone } from '@/lib/dates'
 import { EmptyState, Notice } from '@/components/ui/states'
 import { Pill, PlainText } from '../ui'
-import { BulkStep, DmBox, LeadActions, PitchForm, ProspectDialog, PublicUrlForm } from './controls'
+import { BulkStep, DmBox, LeadActions, PitchForm, ProspectDialog } from './controls'
 import { PasteDialog, WriteAll } from './paste-dialog'
 import { PasteReplyDialog } from './reply-dialog'
 
@@ -170,8 +170,6 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
                           label={l.status === 'accepted' ? 'First DM (Lincoln’s draft — edit freely)' : 'Your reply (Lincoln’s draft — edit freely)'} />
                       : <DmBox key={`empty-${l.id}`} id={l.id} draft="" profileUrl={link.href} direct={link.direct}
                           label={l.status === 'accepted' ? 'First DM (write it, or press “Write with Lincoln”)' : 'Your reply'} />)}
-
-                    {isSalesNav && l.status !== 'skipped' && <PublicUrlForm key={l.public_url} id={l.id} url={l.public_url} />}
 
                     {(l.about || l.recent_posts || l.notes) && (
                       <details className="text-sm">
