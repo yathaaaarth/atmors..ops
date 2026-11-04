@@ -129,7 +129,7 @@ export function PasteDialog({ senders, canRead, niches, defaultNiche, defaultSen
                   <label htmlFor={`${fid}-o`} className="label">Sending from</label>
                   <select id={`${fid}-o`} className="input" value={sender} onChange={(e) => setSender(e.target.value)} disabled={busy}>
                     <option value="">— not set —</option>
-                    {senders.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.person}</option>)}
+                    {senders.map((s) => <option key={s.id} value={s.id}>{s.person}</option>)}
                   </select>
                 </div>
                 <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => setPicked(picked.size ? new Set() : fresh(found))}>

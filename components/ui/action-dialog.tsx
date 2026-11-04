@@ -9,6 +9,7 @@ type Field = { name: string; label: string; type?: 'textarea' | 'url' | 'date' |
 
 export function ActionDialog({
   trigger,
+  triggerLabel,
   triggerClass = 'btn-secondary',
   title,
   description,
@@ -18,7 +19,9 @@ export function ActionDialog({
   onConfirm,
   refresh = true,
 }: {
-  trigger: string
+  trigger: React.ReactNode
+  /** Accessible name when the trigger is only an icon. */
+  triggerLabel?: string
   triggerClass?: string
   title: string
   description?: string
@@ -63,7 +66,7 @@ export function ActionDialog({
 
   return (
     <>
-      <button type="button" className={triggerClass} onClick={() => { setError(null); ref.current?.showModal() }}>
+      <button type="button" className={triggerClass} aria-label={triggerLabel} title={triggerLabel} onClick={() => { setError(null); ref.current?.showModal() }}>
         {trigger}
       </button>
       <dialog ref={ref} aria-labelledby={`${id}-t`} className="sheet">

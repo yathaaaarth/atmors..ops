@@ -10,6 +10,7 @@ import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { useRefresh } from '@/lib/client/use-refresh'
 import { ActionDialog } from '@/components/ui/action-dialog'
+import { IconChevronDown, IconTrash } from '@/components/ui/icons'
 import { MAX_DM_CHARS, profileLink, SIGNAL_SUGGESTIONS, type LinkedinLead, type Niche } from '@/lib/linkedin/message'
 
 type Sender = { id: string; code: string; person: string }
@@ -112,7 +113,7 @@ export function ProspectDialog({ lead, senders, niches, defaultNiche, defaultSen
               <label htmlFor={`${fid}-o`} className="label">Sending from</label>
               <select id={`${fid}-o`} name="outreach_id" className="input" defaultValue={lead ? lead.outreach_id ?? '' : defaultSender ?? ''} disabled={sentAlready}>
                 <option value="">— not set —</option>
-                {senders.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.person}</option>)}
+                {senders.map((s) => <option key={s.id} value={s.id}>{s.person}</option>)}
               </select>
               {sentAlready && <input type="hidden" name="outreach_id" value={lead?.outreach_id ?? ''} />}
               <p className="hint">Requests, accepts, DMs and replies are added to this ID’s numbers in Outreach.</p>
@@ -235,7 +236,7 @@ export function LeadActions({ lead, isAdmin, aiReady }: { lead: ActionLead; isAd
       {(s === 'new' || s === 'requested' || s === 'accepted') && b('skip', 'Skip', 'Skipping…', () => step('skip', 'Skipped'), 'btn-ghost btn-sm')}
       {s === 'skipped' && b('restore', 'Restore', 'Restoring…', () => step('restore', 'Restored'))}
       {isAdmin && (
-        <ActionDialog trigger="Delete" triggerClass="btn-ghost btn-sm text-danger" title={`Delete ${lead.name}?`}
+        <ActionDialog trigger={<IconTrash className="size-4" />} triggerLabel={`Delete ${lead.name}`} triggerClass="icon-btn text-danger hover:text-danger" title={`Delete ${lead.name}?`}
           description="Removes them and their conversation from Lincoln. Numbers already added to Outreach stay as they are."
           confirmLabel="Delete" confirmClass="btn-danger"
           onConfirm={async () => { const r = await api(base, 'DELETE'); return r.ok ? null : r.message }} />
@@ -272,9 +273,11 @@ export function BulkStep({ people, step, label, aiReady }: { people: { id: strin
 
   const all = picked.size === people.length
   return (
-    <details className="card mb-3">
-      <summary className="cursor-pointer text-sm font-medium">{label}</summary>
-      <div className="mt-3 space-y-2">
+    <details className="group open:basis-full">
+      <summary className="btn-secondary btn-sm cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+        {label} <IconChevronDown className="size-4 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="card mt-2 space-y-2">
         <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => setPicked(all ? new Set() : new Set(people.slice(0, 25).map((p) => p.id)))}>
           {all ? 'Untick all' : `Tick ${Math.min(people.length, 25)}`}
         </button>
@@ -349,7 +352,7 @@ export function NicheAdmin({ niche }: { niche: Niche }) {
       <ActionDialog trigger="Rename" triggerClass="btn-ghost btn-sm" title={`Rename “${niche.name}”`} confirmLabel="Rename"
         fields={[{ name: 'name', label: 'New name', required: true, defaultValue: niche.name }]}
         onConfirm={async (v) => { const r = await api(`/api/leads/linkedin/niches/${niche.id}`, 'PATCH', { name: v.name ?? '' }); return r.ok ? null : r.message }} />
-      <ActionDialog trigger="Delete niche" triggerClass="btn-ghost btn-sm text-danger" title={`Delete the “${niche.name}” niche?`}
+      <ActionDialog trigger={<IconTrash className="size-4" />} triggerLabel={`Delete the ${niche.name} niche`} triggerClass="icon-btn text-danger hover:text-danger" title={`Delete the “${niche.name}” niche?`}
         description="Its prospects stay in Lincoln, just without a niche." confirmLabel="Delete" confirmClass="btn-danger" refresh={false}
         onConfirm={async () => {
           const r = await api(`/api/leads/linkedin/niches/${niche.id}`, 'DELETE')
@@ -395,7 +398,7 @@ export function BulkMove({ people, senders }: { people: { id: string; name: stri
   const [refreshing, refresh] = useRefresh()
   const busy = working || refreshing
   const fid = useId()
-  const codeOf = new Map(senders.map((s) => [s.id, s.code]))
+  const codeOf = new Map(senders.map((s) => [s.id, s.person]))
   if (!people.length || !senders.length) return null
 
   async function go() {
@@ -403,7 +406,7 @@ export function BulkMove({ people, senders }: { people: { id: string; name: stri
     const res = await api<{ moved: number; failed: number; reason: string }>('/api/leads/linkedin/move', 'POST', { outreach_id: to || null, ids: [...picked] })
     setWorking(false)
     if (!res.ok) return toast(res.message, 'error')
-    const name = to ? senders.find((s) => s.id === to)?.code ?? 'that ID' : 'No ID'
+    const name = to ? senders.find((s) => s.id === to)?.person ?? 'that ID' : 'No ID'
     toast(`${res.data.moved} moved to ${name}${res.data.failed ? `; ${res.data.failed} couldn’t be (${res.data.reason})` : ''}`, res.data.failed ? 'error' : 'success')
     setPicked(new Set())
     refresh()
@@ -411,14 +414,16 @@ export function BulkMove({ people, senders }: { people: { id: string; name: stri
 
   const all = picked.size === Math.min(people.length, 100)
   return (
-    <details className="card mb-3">
-      <summary className="cursor-pointer text-sm font-medium">Move to a sending ID</summary>
-      <div className="mt-3 space-y-2">
+    <details className="group open:basis-full">
+      <summary className="btn-secondary btn-sm cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+        Move to a sending ID <IconChevronDown className="size-4 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="card mt-2 space-y-2">
         <div className="flex flex-wrap items-end gap-2">
           <div>
             <label htmlFor={`${fid}-to`} className="label">Move to</label>
             <select id={`${fid}-to`} className="input" value={to} onChange={(e) => setTo(e.target.value)} disabled={busy}>
-              {senders.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.person}</option>)}
+              {senders.map((s) => <option key={s.id} value={s.id}>{s.person}</option>)}
               <option value="">— No ID —</option>
             </select>
           </div>

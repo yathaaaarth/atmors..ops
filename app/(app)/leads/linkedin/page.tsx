@@ -71,7 +71,7 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
   const threads = await loadThreads(org, shown.filter((l) => !['new', 'requested', 'skipped'].includes(l.status)).map((l) => l.id))
 
   const senders = ids.filter((i) => i.status === 'active').map((i) => ({ id: i.id, code: i.code, person: i.person }))
-  const codeOf = new Map(ids.map((i) => [i.id, `${i.code} · ${i.person}`]))
+  const codeOf = new Map(ids.map((i) => [i.id, i.person]))
   // Connection requests sent today, per sending ID (safe pace is about 20 a day).
   const today = dateInZone(ctx.organization.timezone)
   const requestedToday = new Map<string, number>()
@@ -102,7 +102,7 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
       <RememberSender current={sp.sender ?? null} valid={[...ids.map((i) => i.id), 'none', 'all']} />
       <nav aria-label="Sending IDs" className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1">
         {[{ key: 'all', label: 'All IDs', n: allLeads.filter(inNiche).length },
-          ...ids.filter((i) => i.status === 'active' || (perSender.get(i.id) ?? 0) > 0).map((i) => ({ key: i.id, label: `${i.code} · ${i.person}`, n: perSender.get(i.id) ?? 0 })),
+          ...ids.filter((i) => i.status === 'active' || (perSender.get(i.id) ?? 0) > 0).map((i) => ({ key: i.id, label: i.person, n: perSender.get(i.id) ?? 0 })),
           ...((perSender.get('none') ?? 0) > 0 ? [{ key: 'none', label: 'No ID', n: perSender.get('none') ?? 0 }] : [])].map((x) => {
           const active = x.key === (senderKey || 'all')
           return (
@@ -146,9 +146,13 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
         )}
       </div>
 
-      {view === 'connect' && <BulkMove people={shown.map((l) => ({ id: l.id, name: l.name, sender: l.outreach_id }))} senders={senders} />}
-      {view === 'connect' && <BulkStep people={people} step="request" label="Mark several as requested" aiReady={canWrite} />}
-      {view === 'requested' && <BulkStep people={people} step="accept" label="Mark several as accepted" aiReady={canWrite} />}
+      {(view === 'connect' || view === 'requested') && people.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-start gap-2">
+          {view === 'connect' && <BulkMove people={shown.map((l) => ({ id: l.id, name: l.name, sender: l.outreach_id }))} senders={senders} />}
+          {view === 'connect' && <BulkStep people={people} step="request" label="Mark several as requested" aiReady={canWrite} />}
+          {view === 'requested' && <BulkStep people={people} step="accept" label="Mark several as accepted" aiReady={canWrite} />}
+        </div>
+      )}
       {view === 'accepted' && canWrite && <div className="mb-3"><WriteAll ids={shown.filter((l) => !l.draft).map((l) => l.id)} /></div>}
 
       {shown.length === 0
