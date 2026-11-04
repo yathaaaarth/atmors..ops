@@ -32,6 +32,16 @@ no niche. Paste from Sales Navigator and Add prospect start on the niche being
 viewed; Edit details moves someone to another niche. The first 25 prospects
 were put under Fintech.
 
+## Sending IDs
+
+A second bar lists the sending IDs (ATM-01 Kinza, ATM-03 Ajit, …) with how
+many prospects each has; picking one shows only that ID's prospects in every
+tab (it combines with the niche bar). Each browser remembers the ID it last
+picked, so a Chrome profile logged into Ajit's LinkedIn opens Lincoln on
+Ajit's list. Paste and Add prospect start on the ID being viewed. Links open
+in whichever LinkedIn account that browser is logged into, so work each ID
+from its own Chrome profile (or device).
+
 ## Outreach numbers
 
 Lincoln fills in the sending ID's daily numbers in Outreach as you go:

@@ -13,7 +13,7 @@ import { countByView, DAILY_SOFT_CAP, pickView, profileLink, STATUS_LABEL, VERDI
 import { dateInZone } from '@/lib/dates'
 import { EmptyState, Notice } from '@/components/ui/states'
 import { Pill, PlainText } from '../ui'
-import { AddNiche, BulkStep, DmBox, LeadActions, NicheAdmin, ProspectDialog } from './controls'
+import { AddNiche, BulkStep, DmBox, LeadActions, NicheAdmin, ProspectDialog, RememberSender } from './controls'
 import { PasteDialog, WriteAll } from './paste-dialog'
 import { PasteReplyDialog } from './reply-dialog'
 
@@ -34,22 +34,30 @@ const HOW: Record<ViewKey, string> = {
   skipped: 'People you chose not to contact. Restore anyone to put them back.',
 }
 
-export default async function LinkedinPage({ searchParams }: { searchParams: Promise<{ show?: string; niche?: string }> }) {
+export default async function LinkedinPage({ searchParams }: { searchParams: Promise<{ show?: string; niche?: string; sender?: string }> }) {
   const ctx = await requireContext(['admin', 'reviewer'])
   const org = ctx.organization.id
   const isAdmin = ctx.role === 'admin'
   const [allLeads, ids, niches, sp] = await Promise.all([loadLinkedinLeads(org), loadIds(org), loadNiches(org), searchParams])
-  // Niche filter: ?niche=<id>, ?niche=none (no niche), or all.
+  // Filters: ?niche=<id>|none and ?sender=<sending ID>|none|all (empty = all).
   const niche = niches.find((n) => n.id === sp.niche) ?? null
   const nicheKey = niche ? niche.id : sp.niche === 'none' ? 'none' : ''
-  const leads = nicheKey === '' ? allLeads : allLeads.filter((l) => (nicheKey === 'none' ? l.niche_id === null : l.niche_id === nicheKey))
+  const sender = ids.find((i) => i.id === sp.sender) ?? null
+  const senderKey = sender ? sender.id : sp.sender === 'none' ? 'none' : ''
+  const inNiche = (l: LinkedinLead) => nicheKey === '' || (nicheKey === 'none' ? l.niche_id === null : l.niche_id === nicheKey)
+  const fromSender = (l: LinkedinLead) => senderKey === '' || (senderKey === 'none' ? l.outreach_id === null : l.outreach_id === senderKey)
+  const leads = allLeads.filter((l) => inNiche(l) && fromSender(l))
+  // Each bar counts within the other bar's choice.
   const perNiche = new Map<string, number>()
-  for (const l of allLeads) perNiche.set(l.niche_id ?? 'none', (perNiche.get(l.niche_id ?? 'none') ?? 0) + 1)
+  for (const l of allLeads.filter(fromSender)) perNiche.set(l.niche_id ?? 'none', (perNiche.get(l.niche_id ?? 'none') ?? 0) + 1)
+  const perSender = new Map<string, number>()
+  for (const l of allLeads.filter(inNiche)) perSender.set(l.outreach_id ?? 'none', (perSender.get(l.outreach_id ?? 'none') ?? 0) + 1)
   const nicheName = new Map(niches.map((n) => [n.id, n.name]))
-  const q = (show: string | null, nk: string) => {
+  const q = (show: string | null, nk: string, sk: string = senderKey || 'all') => {
     const u = new URLSearchParams()
     if (show) u.set('show', show)
     if (nk) u.set('niche', nk)
+    if (sk) u.set('sender', sk)
     const s = u.toString()
     return `/leads/linkedin${s ? `?${s}` : ''}`
   }
@@ -79,7 +87,7 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <nav aria-label="Niches" className="flex flex-wrap gap-2">
-          {[{ key: '', label: 'All niches', n: allLeads.length }, ...niches.map((x) => ({ key: x.id, label: x.name, n: perNiche.get(x.id) ?? 0 })),
+          {[{ key: '', label: 'All niches', n: allLeads.filter(fromSender).length }, ...niches.map((x) => ({ key: x.id, label: x.name, n: perNiche.get(x.id) ?? 0 })),
             ...((perNiche.get('none') ?? 0) > 0 ? [{ key: 'none', label: 'No niche', n: perNiche.get('none') ?? 0 }] : [])].map((x) => (
             <Link key={x.key || 'all'} href={q(null, x.key)} aria-current={x.key === nicheKey ? 'page' : undefined}
               className={`whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-medium ${x.key === nicheKey ? 'border-brand bg-brand/10 text-brand' : 'border-line text-ink-soft hover:text-ink'}`}>
@@ -90,6 +98,21 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
         <AddNiche />
         {isAdmin && niche && <NicheAdmin niche={niche} />}
       </div>
+
+      <RememberSender current={sp.sender ?? null} valid={[...ids.map((i) => i.id), 'none', 'all']} />
+      <nav aria-label="Sending IDs" className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1">
+        {[{ key: 'all', label: 'All IDs', n: allLeads.filter(inNiche).length },
+          ...ids.filter((i) => i.status === 'active' || (perSender.get(i.id) ?? 0) > 0).map((i) => ({ key: i.id, label: `${i.code} · ${i.person}`, n: perSender.get(i.id) ?? 0 })),
+          ...((perSender.get('none') ?? 0) > 0 ? [{ key: 'none', label: 'No ID', n: perSender.get('none') ?? 0 }] : [])].map((x) => {
+          const active = x.key === (senderKey || 'all')
+          return (
+            <Link key={x.key} href={q(null, nicheKey, x.key)} aria-current={active ? 'page' : undefined}
+              className={`whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-medium ${active ? 'border-brand bg-brand/10 text-brand' : 'border-line text-ink-soft hover:text-ink'}`}>
+              {x.label} <span className="tabular-nums">{x.n}</span>
+            </Link>
+          )
+        })}
+      </nav>
 
       <nav aria-label="Lincoln" className="-mx-1 flex gap-1 overflow-x-auto border-b border-line px-1">
         {VIEWS.map((v) => (
@@ -103,8 +126,8 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
       <div className="mt-5 mb-3 flex flex-wrap items-center justify-between gap-3">
         <p className="muted max-w-2xl">{HOW[view]}</p>
         <div className="flex flex-wrap gap-2">
-          <PasteDialog senders={senders} canRead={ready} niches={niches} defaultNiche={niche?.id ?? null} />
-          <ProspectDialog senders={senders} niches={niches} defaultNiche={niche?.id ?? null} trigger="Add prospect" />
+          <PasteDialog senders={senders} canRead={ready} niches={niches} defaultNiche={niche?.id ?? null} defaultSender={sender?.id ?? null} />
+          <ProspectDialog senders={senders} niches={niches} defaultNiche={niche?.id ?? null} defaultSender={sender?.id ?? null} trigger="Add prospect" />
         </div>
       </div>
 

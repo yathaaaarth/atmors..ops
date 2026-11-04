@@ -35,13 +35,13 @@ export function WriteAll({ ids }: { ids: string[] }) {
   )
 }
 
-export function PasteDialog({ senders, canRead, niches, defaultNiche }: { senders: Sender[]; canRead: boolean; niches: Niche[]; defaultNiche: string | null }) {
+export function PasteDialog({ senders, canRead, niches, defaultNiche, defaultSender }: { senders: Sender[]; canRead: boolean; niches: Niche[]; defaultNiche: string | null; defaultSender: string | null }) {
   const ref = useRef<HTMLDialogElement>(null)
   const fid = useId()
   const [text, setText] = useState('')
   const [found, setFound] = useState<Found[] | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
-  const [sender, setSender] = useState('')
+  const [sender, setSender] = useState(defaultSender ?? '')
   const [niche, setNiche] = useState(defaultNiche ?? '')
   const [phase, setPhase] = useState<'idle' | 'reading' | 'adding'>('idle')
   const [error, setError] = useState<string | null>(null)
@@ -50,7 +50,7 @@ export function PasteDialog({ senders, canRead, niches, defaultNiche }: { sender
   const links = countLinks(text)
   const fresh = (xs: Found[]) => new Set(xs.filter((l) => !l.already).map((l) => l.profile_url))
 
-  function reset() { setNiche(defaultNiche ?? ''); setText(''); setFound(null); setPicked(new Set()); setError(null); setPhase('idle') }
+  function reset() { setSender(defaultSender ?? ''); setNiche(defaultNiche ?? ''); setText(''); setFound(null); setPicked(new Set()); setError(null); setPhase('idle') }
 
   function onPaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
     const html = e.clipboardData.getData('text/html')

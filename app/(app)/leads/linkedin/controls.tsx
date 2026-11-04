@@ -3,7 +3,7 @@
 // database re-checks the role and the step. Sending happens by hand: "Copy and
 // open LinkedIn" copies the DM and opens their profile in a new tab.
 // Tags: LEADS UX-CONFIRM UX-STATES
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { showNavProgress } from '@/lib/client/nav'
 import { api } from '@/lib/client/api'
@@ -59,7 +59,7 @@ export async function draftMany(ids: string[], onProgress: (done: number) => voi
 }
 
 /** Add a prospect, or (with `lead`) edit their details. */
-export function ProspectDialog({ lead, senders, niches, defaultNiche, trigger, triggerClass = 'btn-primary' }: { lead?: LinkedinLead; senders: Sender[]; niches: Niche[]; defaultNiche?: string | null; trigger: string; triggerClass?: string }) {
+export function ProspectDialog({ lead, senders, niches, defaultNiche, defaultSender, trigger, triggerClass = 'btn-primary' }: { lead?: LinkedinLead; senders: Sender[]; niches: Niche[]; defaultNiche?: string | null; defaultSender?: string | null; trigger: string; triggerClass?: string }) {
   const ref = useRef<HTMLDialogElement>(null)
   const fid = useId()
   const { busy, run } = useAction()
@@ -110,7 +110,7 @@ export function ProspectDialog({ lead, senders, niches, defaultNiche, trigger, t
             </div>
             <div>
               <label htmlFor={`${fid}-o`} className="label">Sending from</label>
-              <select id={`${fid}-o`} name="outreach_id" className="input" defaultValue={lead?.outreach_id ?? ''} disabled={sentAlready}>
+              <select id={`${fid}-o`} name="outreach_id" className="input" defaultValue={lead ? lead.outreach_id ?? '' : defaultSender ?? ''} disabled={sentAlready}>
                 <option value="">— not set —</option>
                 {senders.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.person}</option>)}
               </select>
@@ -360,4 +360,29 @@ export function NicheAdmin({ niche }: { niche: Niche }) {
         }} />
     </div>
   )
+}
+
+const SENDER_KEY = 'ops.lincoln.sender'
+
+/**
+ * Each browser (e.g. the Chrome profile logged into Ajit's LinkedIn) remembers
+ * the sending ID it last picked, and Lincoln opens on it next time.
+ */
+export function RememberSender({ current, valid }: { current: string | null; valid: string[] }) {
+  const router = useRouter()
+  useEffect(() => {
+    try {
+      if (current && valid.includes(current)) {
+        localStorage.setItem(SENDER_KEY, current)
+        return
+      }
+      const saved = localStorage.getItem(SENDER_KEY)
+      if (!current && saved && saved !== 'all' && valid.includes(saved)) {
+        const u = new URL(window.location.href)
+        u.searchParams.set('sender', saved)
+        router.replace(`${u.pathname}${u.search}`)
+      }
+    } catch { /* storage blocked: just show all IDs */ }
+  }, [current, valid.join(","), router]) // eslint-disable-line react-hooks/exhaustive-deps
+  return null
 }
