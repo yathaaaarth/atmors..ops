@@ -4,7 +4,7 @@
 // Tags: UX-RESPONSIVE §8 IA
 'use client'
 import { useEffect, useRef } from 'react'
-import Link from 'next/link'
+import { HoverLink as Link } from '@/components/ui/hover-link'
 import { usePathname } from 'next/navigation'
 import type { Role } from '@/lib/types'
 import { NAV_ITEMS } from './app-nav'

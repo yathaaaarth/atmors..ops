@@ -3,7 +3,7 @@
 // then each reply from the whole conversation. People send everything by hand;
 // OPS never logs in to or sends from LinkedIn. Profile text and their replies
 // are untrusted and shown as plain text only.  Tags: LEADS SEC-XSS UX-RESPONSIVE
-import Link from 'next/link'
+import { HoverLink as Link } from '@/components/ui/hover-link'
 import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
 import { loadLinkedinLeads, loadNiches, loadThreads } from '@/lib/linkedin/load'

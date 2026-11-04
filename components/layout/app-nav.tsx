@@ -2,7 +2,7 @@
 // API re-checks access server-side). Desktop/tablet only; phones get MobileNav.
 // Tags: UX-RESPONSIVE §8 IA
 'use client'
-import Link from 'next/link'
+import { HoverLink as Link } from '@/components/ui/hover-link'
 import { usePathname } from 'next/navigation'
 import type { Role } from '@/lib/types'
 import { IconBell } from '@/components/ui/icons'

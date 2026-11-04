@@ -9,7 +9,10 @@
 // the pop-ups (NotificationPopups) as an 'ops:notification' window event, and
 // ones missed while the socket was down are fetched and handed over too.
 // While the app is in the background nothing is re-fetched; one refresh runs
-// when it comes back.
+// when it comes back. The same goes for a tab left open with nobody using it
+// (no mouse, keys, touch or scroll for IDLE_MS): page re-renders wait until
+// someone is back. Help is never paused, and notifications and pop-ups always
+// arrive straight away; only re-rendering the page behind them waits.
 // Tags: FR-009 AC-08 (PRD §13 "Realtime events are a synchronization mechanism")
 'use client'
 import { useEffect, useRef } from 'react'
@@ -23,6 +26,9 @@ export const NOTIFICATION_EVENT = 'ops:notification'
 
 const MIN_GAP_MS = 2000 // a catch-up refresh right after another one is wasted work
 const ECHO_MS = 1500 // events right after this tab's own change are its echo; the action already refreshed
+const IDLE_MS = 5 * 60_000 // nobody has touched the tab for this long: hold page re-renders
+const ACTIVITY = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel', 'scroll'] as const
+const neverPaused = () => window.location.pathname.startsWith('/help')
 
 export function RealtimeRefresh({ organizationId, userId }: { organizationId: string; userId: string }) {
   const router = useRouter()
@@ -37,6 +43,8 @@ export function RealtimeRefresh({ organizationId, userId }: { organizationId: st
     let joinedOnce = false
     let stale = false // something changed while the app was in the background
     let lastRefresh = Date.now() // the page was just rendered by the server
+    let lastActive = Date.now()
+    const idle = () => Date.now() - lastActive > IDLE_MS && !neverPaused()
     // Newest notification this tab knows about (server time); anything newer
     // missed while the socket was down is fetched on rejoin.
     let since = -1 // not known yet: the first fetch only sets the baseline
@@ -44,7 +52,7 @@ export function RealtimeRefresh({ organizationId, userId }: { organizationId: st
 
     const refresh = (force = true) => {
       if (force && Date.now() - lastOwnChange() < ECHO_MS) return
-      if (document.visibilityState !== 'visible') { stale = true; return }
+      if (document.visibilityState !== 'visible' || idle()) { stale = true; return }
       if (!force && Date.now() - lastRefresh < MIN_GAP_MS) return
       if (timer.current) clearTimeout(timer.current)
       timer.current = setTimeout(() => { lastRefresh = Date.now(); stale = false; router.refresh() }, 300) // debounce bursts
@@ -99,18 +107,27 @@ export function RealtimeRefresh({ organizationId, userId }: { organizationId: st
 
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return
+      lastActive = Date.now() // coming back to the tab counts as being here
       if (channel?.state !== 'joined') return void connect() // rejoin refreshes + catches up
       void catchUp() // the socket can look joined yet have slept through events
       refresh(stale)
     }
     const onOnline = () => { void connect() }
+    // Back after a quiet spell: catch up once with whatever changed meanwhile.
+    const onActivity = () => {
+      const wasIdle = idle()
+      lastActive = Date.now()
+      if (wasIdle && stale) refresh(false)
+    }
     // A new sign-in token (hourly) must reach the socket or RLS starts dropping events.
     const { data: auth } = supabase.auth.onAuthStateChange((event: string, session: { access_token: string } | null) => {
       if (event === 'TOKEN_REFRESHED' && session) void supabase.realtime.setAuth(session.access_token)
     })
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('online', onOnline)
+    for (const e of ACTIVITY) window.addEventListener(e, onActivity, { passive: true, capture: true })
     return () => {
+      for (const e of ACTIVITY) window.removeEventListener(e, onActivity, { capture: true })
       stopped = true
       if (timer.current) clearTimeout(timer.current)
       if (retry) clearTimeout(retry)
