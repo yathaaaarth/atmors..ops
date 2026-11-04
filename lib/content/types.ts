@@ -1,0 +1,36 @@
+// Content (LinkedIn content we make for in-house people and clients): row
+// types, stages and the week maths. Pure, so the browser can use it too.  Tags: CONTENT
+export const STAGES = ['idea', 'writing', 'design', 'review', 'scheduled', 'posted'] as const
+export type Stage = (typeof STAGES)[number]
+export const STAGE_LABEL: Record<Stage, string> = {
+  idea: 'Idea', writing: 'Writing', design: 'Design', review: 'Review', scheduled: 'Scheduled', posted: 'Posted',
+}
+export const KINDS = ['inhouse', 'client'] as const
+export type Kind = (typeof KINDS)[number]
+export const KIND_LABEL: Record<Kind, string> = { inhouse: 'In-house', client: 'Clients' }
+export const PERSON_STATUSES = ['active', 'paused', 'ended'] as const
+export type PersonStatus = (typeof PERSON_STATUSES)[number]
+
+export type ContentPerson = {
+  id: string; kind: Kind; name: string; linkedin_url: string; role: string; posts_per_week: number
+  status: PersonStatus; start_date: string | null; writer_id: string | null; designer_id: string | null; notes: string
+}
+export type ContentPost = {
+  id: string; person_id: string; topic: string; stage: Stage; due_date: string | null; owner_id: string | null
+  notes: string; post_url: string; media_url: string; posted_at: string | null; created_at: string
+}
+
+/** Monday..Sunday (YYYY-MM-DD) of the week that contains `date`. */
+export function weekOf(date: string) {
+  const d = new Date(`${date}T00:00:00Z`)
+  const dow = (d.getUTCDay() + 6) % 7 // Monday = 0
+  const mon = new Date(d.getTime() - dow * 86_400_000)
+  const sun = new Date(mon.getTime() + 6 * 86_400_000)
+  return { from: mon.toISOString().slice(0, 10), to: sun.toISOString().slice(0, 10) }
+}
+
+/** Next / previous stage along the board. */
+export function stepStage(s: Stage, dir: 1 | -1): Stage | null {
+  const i = STAGES.indexOf(s) + dir
+  return i >= 0 && i < STAGES.length ? STAGES[i]! : null
+}

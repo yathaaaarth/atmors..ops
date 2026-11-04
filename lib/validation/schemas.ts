@@ -276,3 +276,32 @@ export const linkedinReplySchema = z.object({ reply: z.string().trim().min(1, 'P
 export const linkedinNicheSchema = z.object({ name: z.string().trim().min(1, 'Name the niche').max(40) })
 export const linkedinMoveSchema = z.object({ outreach_id: uuid.nullable(), ids: z.array(uuid).min(1, 'Pick at least one person').max(100) })
 export const linkedinRetrySchema = z.object({ outreach_id: uuid, ids: z.array(uuid).min(1, 'Pick at least one person').max(100) })
+// Content.  Tags: CONTENT
+const linkedinOrEmpty = z.string().trim().max(500)
+  .refine((v) => v === '' || /^(https?:\/\/)?([a-z0-9-]+\.)?linkedin\.com\/\S+$/i.test(v), 'Paste their LinkedIn profile link')
+const httpsOrEmpty = z.string().trim().max(1000).refine((v) => v === '' || /^https:\/\/\S+$/.test(v), 'Must start with https://')
+export const contentPersonSchema = z.object({
+  id: uuid.nullable().default(null),
+  kind: z.enum(['inhouse', 'client']),
+  name: z.string().trim().min(1, 'Name is required').max(120),
+  linkedin_url: linkedinOrEmpty.default(''),
+  role: text(200).default(''),
+  posts_per_week: z.number().int().min(0).max(21),
+  status: z.enum(['active', 'paused', 'ended']).default('active'),
+  start_date: isoDate.nullable().default(null),
+  writer_id: uuid.nullable().default(null),
+  designer_id: uuid.nullable().default(null),
+  notes: text(2000).default(''),
+})
+export const contentPostSchema = z.object({
+  id: uuid.nullable().default(null),
+  person_id: uuid,
+  topic: z.string().trim().min(1, 'What is the post about?').max(300),
+  stage: z.enum(['idea', 'writing', 'design', 'review', 'scheduled', 'posted']).default('idea'),
+  due_date: isoDate.nullable().default(null),
+  owner_id: uuid.nullable().default(null),
+  notes: text(4000).default(''),
+  post_url: httpsOrEmpty.default(''),
+  media_url: httpsOrEmpty.default(''),
+})
+export const contentStageSchema = z.object({ stage: z.enum(['idea', 'writing', 'design', 'review', 'scheduled', 'posted']) })

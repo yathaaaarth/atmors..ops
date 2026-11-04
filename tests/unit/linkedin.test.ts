@@ -211,3 +211,21 @@ describe('profile links for senders', () => {
       .toBe('https://www.linkedin.com/search/results/people/?keywords=Sam%20Lee%20Acme')
   })
 })
+
+describe('content helpers', () => {
+  it('weeks run Monday to Sunday and stages step along the board', async () => {
+    const { weekOf, stepStage } = await import('@/lib/content/types')
+    expect(weekOf('2026-11-05')).toEqual({ from: '2026-11-02', to: '2026-11-08' }) // Thursday
+    expect(weekOf('2026-11-02')).toEqual({ from: '2026-11-02', to: '2026-11-08' }) // Monday
+    expect(weekOf('2026-11-08')).toEqual({ from: '2026-11-02', to: '2026-11-08' }) // Sunday
+    expect(stepStage('idea', 1)).toBe('writing')
+    expect(stepStage('idea', -1)).toBeNull()
+    expect(stepStage('posted', 1)).toBeNull()
+  })
+  it('post and person inputs are checked', async () => {
+    const { contentPersonSchema, contentPostSchema } = await import('@/lib/validation/schemas')
+    expect(contentPersonSchema.safeParse({ kind: 'client', name: 'Jeff', posts_per_week: 3, linkedin_url: 'https://evil.test/x' }).success).toBe(false)
+    expect(contentPersonSchema.safeParse({ kind: 'client', name: 'Jeff', posts_per_week: 3 }).success).toBe(true)
+    expect(contentPostSchema.safeParse({ person_id: crypto.randomUUID(), topic: 'x', post_url: 'javascript:alert(1)' }).success).toBe(false)
+  })
+})
