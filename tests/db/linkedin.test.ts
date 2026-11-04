@@ -281,3 +281,25 @@ describe('niches', () => {
     expect(left.niche_id).toBeNull()
   })
 })
+
+describe('moving to a sending ID', () => {
+  const move = (who: Who, id: string, to: string | null) =>
+    db.as<Lead>(who, `select * from public.set_linkedin_sender($1, $2)`, [id, to]).then((r) => r[0])
+
+  it('works before the request is sent, only to IDs of the same organization', async () => {
+    const a = await add(s.admin, { outreach: null })
+    expect((await move(s.reviewer, a.id, senderId)).outreach_id).toBe(senderId)
+    expect((await move(s.admin, a.id, null)).outreach_id).toBeNull()
+    const [theirs] = await db.as<{ id: string }>(other.admin,
+      `select * from public.save_outreach_id($1, null, 'Zed', '', '', '', 'UK', 'AI', '', 20, '')`, [other.orgId])
+    await expectCode(move(s.admin, a.id, theirs.id), 'OT422')
+    await expectCode(move(s.member, a.id, senderId), 'OT404')
+    await expectCode(move(other.admin, a.id, senderId), 'OT404')
+  })
+
+  it('is refused once the request is sent, so the numbers stay with that ID', async () => {
+    const a = await add(s.admin)
+    await step(s.admin, a.id, 'request')
+    await expectCode(move(s.admin, a.id, null), 'OT409')
+  })
+})

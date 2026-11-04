@@ -274,3 +274,4 @@ export const linkedinPasteAddSchema = z.object({
 })
 export const linkedinReplySchema = z.object({ reply: z.string().trim().min(1, 'Paste their reply').max(4000) })
 export const linkedinNicheSchema = z.object({ name: z.string().trim().min(1, 'Name the niche').max(40) })
+export const linkedinMoveSchema = z.object({ outreach_id: uuid.nullable(), ids: z.array(uuid).min(1, 'Pick at least one person').max(100) })

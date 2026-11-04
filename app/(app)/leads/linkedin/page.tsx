@@ -13,7 +13,7 @@ import { countByView, DAILY_SOFT_CAP, pickView, profileLink, STATUS_LABEL, VERDI
 import { dateInZone } from '@/lib/dates'
 import { EmptyState, Notice } from '@/components/ui/states'
 import { Pill, PlainText } from '../ui'
-import { AddNiche, BulkStep, DmBox, LeadActions, NicheAdmin, ProspectDialog, RememberSender } from './controls'
+import { AddNiche, BulkMove, BulkStep, DmBox, LeadActions, NicheAdmin, ProspectDialog, RememberSender } from './controls'
 import { PasteDialog, WriteAll } from './paste-dialog'
 import { PasteReplyDialog } from './reply-dialog'
 
@@ -146,6 +146,7 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
         )}
       </div>
 
+      {view === 'connect' && <BulkMove people={shown.map((l) => ({ id: l.id, name: l.name, sender: l.outreach_id }))} senders={senders} />}
       {view === 'connect' && <BulkStep people={people} step="request" label="Mark several as requested" aiReady={canWrite} />}
       {view === 'requested' && <BulkStep people={people} step="accept" label="Mark several as accepted" aiReady={canWrite} />}
       {view === 'accepted' && canWrite && <div className="mb-3"><WriteAll ids={shown.filter((l) => !l.draft).map((l) => l.id)} /></div>}

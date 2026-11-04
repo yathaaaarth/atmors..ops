@@ -386,3 +386,62 @@ export function RememberSender({ current, valid }: { current: string | null; val
   }, [current, valid.join(","), router]) // eslint-disable-line react-hooks/exhaustive-deps
   return null
 }
+
+/** Tick people who haven't been sent a request yet and move them to a sending ID. */
+export function BulkMove({ people, senders }: { people: { id: string; name: string; sender: string | null }[]; senders: Sender[] }) {
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [to, setTo] = useState(senders[0]?.id ?? '')
+  const [working, setWorking] = useState(false)
+  const [refreshing, refresh] = useRefresh()
+  const busy = working || refreshing
+  const fid = useId()
+  const codeOf = new Map(senders.map((s) => [s.id, s.code]))
+  if (!people.length || !senders.length) return null
+
+  async function go() {
+    setWorking(true)
+    const res = await api<{ moved: number; failed: number; reason: string }>('/api/leads/linkedin/move', 'POST', { outreach_id: to || null, ids: [...picked] })
+    setWorking(false)
+    if (!res.ok) return toast(res.message, 'error')
+    const name = to ? senders.find((s) => s.id === to)?.code ?? 'that ID' : 'No ID'
+    toast(`${res.data.moved} moved to ${name}${res.data.failed ? `; ${res.data.failed} couldn’t be (${res.data.reason})` : ''}`, res.data.failed ? 'error' : 'success')
+    setPicked(new Set())
+    refresh()
+  }
+
+  const all = picked.size === Math.min(people.length, 100)
+  return (
+    <details className="card mb-3">
+      <summary className="cursor-pointer text-sm font-medium">Move to a sending ID</summary>
+      <div className="mt-3 space-y-2">
+        <div className="flex flex-wrap items-end gap-2">
+          <div>
+            <label htmlFor={`${fid}-to`} className="label">Move to</label>
+            <select id={`${fid}-to`} className="input" value={to} onChange={(e) => setTo(e.target.value)} disabled={busy}>
+              {senders.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.person}</option>)}
+              <option value="">— No ID —</option>
+            </select>
+          </div>
+          <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => setPicked(all ? new Set() : new Set(people.slice(0, 100).map((p) => p.id)))}>
+            {all ? 'Untick all' : `Tick ${Math.min(people.length, 100)}`}
+          </button>
+        </div>
+        <ul className="grid max-h-64 gap-1 overflow-y-auto sm:grid-cols-2">
+          {people.map((p) => (
+            <li key={p.id}>
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <input type="checkbox" checked={picked.has(p.id)} disabled={busy || (!picked.has(p.id) && picked.size >= 100)}
+                  onChange={(e) => { const n = new Set(picked); if (e.target.checked) n.add(p.id); else n.delete(p.id); setPicked(n) }} />
+                <span className="truncate">{p.name}</span>
+                <span className="shrink-0 text-xs text-ink-soft">{p.sender ? codeOf.get(p.sender) ?? '' : 'No ID'}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="btn-primary btn-sm" disabled={busy || picked.size === 0} onClick={go}>
+          {working ? 'Moving…' : refreshing ? 'Loading…' : `Move ${picked.size || ''} to ${to ? codeOf.get(to) ?? '' : 'No ID'}`.replace('  ', ' ')}
+        </button>
+      </div>
+    </details>
+  )
+}
