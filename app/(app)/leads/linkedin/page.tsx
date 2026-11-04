@@ -169,7 +169,8 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
         : (
           <>
             <Pager page={page} pages={pages} total={shown.length} href={pageHref} />
-            <ul className="space-y-3">
+            {/* Same cards, side by side on wide screens; on big monitors the list uses almost the full width. */}
+            <ul className="grid items-start gap-3 lg:grid-cols-2 2xl:grid-cols-3 xl:relative xl:left-1/2 xl:w-[calc(100vw-4rem)] xl:max-w-[112rem] xl:-translate-x-1/2">
               {pageRows.map((l) => {
                 const thread = threads.get(l.id) ?? []
                 const link = profileLink(l)
