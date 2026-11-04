@@ -16,7 +16,6 @@ import { Pill, PlainText } from '../ui'
 import { AddNiche, BulkMove, BulkStep, DmBox, LeadActions, NicheAdmin, ProspectDialog, RememberSender } from './controls'
 import { PasteDialog, WriteAll } from './paste-dialog'
 import { PasteReplyDialog } from './reply-dialog'
-import { LeadRow } from './row'
 
 export const metadata: Metadata = { title: 'Lincoln · LinkedIn' }
 
@@ -170,76 +169,75 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
         : (
           <>
             <Pager page={page} pages={pages} total={shown.length} href={pageHref} />
-            <ul className="card overflow-hidden p-0 sm:p-0">
+            <ul className="space-y-3">
               {pageRows.map((l) => {
                 const thread = threads.get(l.id) ?? []
                 const link = profileLink(l)
                 const isSalesNav = l.profile_url.includes('/sales/')
                 const dmDue = l.status === 'accepted' || l.status === 'replied' || l.status === 'interested'
-                const tags = [l.outreach_id ? codeOf.get(l.outreach_id) : null, !niche && l.niche_id ? nicheName.get(l.niche_id) : null].filter(Boolean).join(' · ')
                 return (
-                  <LeadRow key={l.id}
-                    hint={dmDue ? (l.draft ? 'Message ready ▸' : 'Write message ▸') : thread.length ? 'Conversation ▸' : undefined}
-                    name={<>
-                      <span className="block truncate font-semibold">{l.name}</span>
-                      {l.headline && <span className="block truncate text-xs text-ink-soft">{l.headline}</span>}
-                    </>}
-                    cells={
-                      <div className="grid gap-0.5 text-sm md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] md:items-center md:gap-3">
-                        <span className="truncate">{l.company || '—'}{tags && <span className="text-xs text-ink-soft"> · {tags}</span>}</span>
-                        <span className="truncate text-ink-soft" title={l.buying_signal}>{l.buying_signal}</span>
-                        <span className="flex flex-wrap gap-1">
+                  <li key={l.id}>
+                    <article className="card space-y-3" aria-label={l.name}>
+                      <header className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h2 className="font-semibold break-words">
+                            {l.name}{l.headline && <span className="font-normal text-ink-soft"> · {l.headline}</span>}
+                          </h2>
+                          <p className="muted break-words">
+                            {[l.company, l.outreach_id ? `from ${codeOf.get(l.outreach_id) ?? 'unknown ID'}` : null].filter(Boolean).join(' · ') || '—'}
+                            {' · '}
+                            {isSalesNav
+                              ? <a href={l.profile_url} target="_blank" rel="noopener noreferrer" className="link">Sales Navigator ↗</a>
+                              : <a href={link.href} target="_blank" rel="noopener noreferrer" className="link">Profile ↗</a>}
+                          </p>
+                          <p className="mt-1 text-sm"><span className="font-medium">Signal:</span> {l.buying_signal}{!niche && l.niche_id && nicheName.get(l.niche_id) ? <span className="text-ink-soft"> · {nicheName.get(l.niche_id)}</span> : null}</p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
                           <Pill tone={TONE[l.status]}>{STATUS_LABEL[l.status]}</Pill>
                           {l.reply_verdict && <Pill tone={VERDICT_TONE[l.reply_verdict]}>{VERDICT_LABEL[l.reply_verdict]}</Pill>}
-                        </span>
-                      </div>
-                    }
-                    actions={<>
-                      {(l.status === 'messaged' || l.status === 'replied' || l.status === 'interested') && (
-                        <PasteReplyDialog id={l.id} name={l.name} again={l.status !== 'messaged'} ready={ready} />
-                      )}
-                      <LeadActions lead={l} isAdmin={isAdmin} aiReady={canWrite} />
-                    </>}
-                  >
-                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                      {isSalesNav
-                        ? <a href={l.profile_url} target="_blank" rel="noopener noreferrer" className="link">Sales Navigator ↗</a>
-                        : <a href={link.href} target="_blank" rel="noopener noreferrer" className="link">Profile ↗</a>}
-                      <span><span className="font-medium">Signal:</span> {l.buying_signal}</span>
-                      <ProspectDialog lead={l} senders={senders} niches={niches} trigger="Edit details" triggerClass="btn-ghost btn-sm" />
-                    </p>
-
-                    {thread.length > 0 && (
-                      <section aria-label="Conversation" className="space-y-2">
-                        {l.reply_reason && <p className="text-sm text-ink-soft">Lincoln: {l.reply_reason}</p>}
-                        <ol className="max-h-96 space-y-2 overflow-y-auto">
-                          {thread.map((m, i) => (
-                            <li key={i} className={`rounded-lg p-2.5 text-sm ${m.direction === 'out' ? 'ml-6 bg-brand/5' : 'mr-6 bg-surface'}`}>
-                              <p className="mb-1 text-xs font-medium text-ink-soft">{m.direction === 'out' ? 'You' : l.name}</p>
-                              <PlainText text={m.body} />
-                            </li>
-                          ))}
-                        </ol>
-                      </section>
-                    )}
-
-                    {dmDue && (l.draft
-                      ? <DmBox key={l.draft} id={l.id} draft={l.draft} profileUrl={link.href} direct={link.direct}
-                          label={l.status === 'accepted' ? 'First DM (Lincoln’s draft — edit freely)' : 'Your reply (Lincoln’s draft — edit freely)'} />
-                      : <DmBox key={`empty-${l.id}`} id={l.id} draft="" profileUrl={link.href} direct={link.direct}
-                          label={l.status === 'accepted' ? 'First DM (write it, or press “Write with Lincoln”)' : 'Your reply'} />)}
-
-                    {(l.about || l.recent_posts || l.notes) && (
-                      <details className="text-sm">
-                        <summary className="cursor-pointer text-ink-soft">What we know about them</summary>
-                        <div className="mt-2 space-y-2">
-                          {l.about && <div><p className="font-medium">About</p><PlainText text={l.about} className="max-h-48 overflow-y-auto" /></div>}
-                          {l.recent_posts && <div><p className="font-medium">Recent posts</p><PlainText text={l.recent_posts} className="max-h-48 overflow-y-auto" /></div>}
-                          {l.notes && <div><p className="font-medium">Notes</p><PlainText text={l.notes} /></div>}
+                          <ProspectDialog lead={l} senders={senders} niches={niches} trigger="Edit details" triggerClass="btn-ghost btn-sm" />
                         </div>
-                      </details>
-                    )}
-                  </LeadRow>
+                      </header>
+
+                      {thread.length > 0 && (
+                        <section aria-label="Conversation" className="space-y-2">
+                          {l.reply_reason && <p className="text-sm text-ink-soft">Lincoln: {l.reply_reason}</p>}
+                          <ol className="max-h-96 space-y-2 overflow-y-auto">
+                            {thread.map((m, i) => (
+                              <li key={i} className={`rounded-lg p-2.5 text-sm ${m.direction === 'out' ? 'ml-6 bg-brand/5' : 'mr-6 bg-canvas'}`}>
+                                <p className="mb-1 text-xs font-medium text-ink-soft">{m.direction === 'out' ? 'You' : l.name}</p>
+                                <PlainText text={m.body} />
+                              </li>
+                            ))}
+                          </ol>
+                        </section>
+                      )}
+
+                      {dmDue && (l.draft
+                        ? <DmBox key={l.draft} id={l.id} draft={l.draft} profileUrl={link.href} direct={link.direct}
+                            label={l.status === 'accepted' ? 'First DM (Lincoln’s draft — edit freely)' : 'Your reply (Lincoln’s draft — edit freely)'} />
+                        : <DmBox key={`empty-${l.id}`} id={l.id} draft="" profileUrl={link.href} direct={link.direct}
+                            label={l.status === 'accepted' ? 'First DM (write it, or press “Write with Lincoln”)' : 'Your reply'} />)}
+
+                      {(l.about || l.recent_posts || l.notes) && (
+                        <details className="text-sm">
+                          <summary className="cursor-pointer text-ink-soft">What we know about them</summary>
+                          <div className="mt-2 space-y-2">
+                            {l.about && <div><p className="font-medium">About</p><PlainText text={l.about} className="max-h-48 overflow-y-auto" /></div>}
+                            {l.recent_posts && <div><p className="font-medium">Recent posts</p><PlainText text={l.recent_posts} className="max-h-48 overflow-y-auto" /></div>}
+                            {l.notes && <div><p className="font-medium">Notes</p><PlainText text={l.notes} /></div>}
+                          </div>
+                        </details>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {(l.status === 'messaged' || l.status === 'replied' || l.status === 'interested') && (
+                          <PasteReplyDialog id={l.id} name={l.name} again={l.status !== 'messaged'} ready={ready} />
+                        )}
+                        <LeadActions lead={l} isAdmin={isAdmin} aiReady={canWrite} />
+                      </div>
+                    </article>
+                  </li>
                 )
               })}
             </ul>
