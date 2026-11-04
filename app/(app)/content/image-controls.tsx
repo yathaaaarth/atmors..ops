@@ -1,5 +1,6 @@
 'use client'
-// Content images (Muapi.ai): "Make image" and the post's image strip. Talks to
+// Content images: "Make image" (free Cloudflare Flux, or Muapi), "Upload
+// image" (e.g. made in the Gemini app) and the post's image strip. Talks to
 // Supabase straight from the browser (the content-image Edge Function, the
 // content_media table under RLS, the private bucket), so none of it uses
 // Vercel. The database re-checks that the caller is an admin.
@@ -64,9 +65,10 @@ export function ImageDialog({ postId, hasText }: { postId: string; hasText: bool
       setError(message)
       return
     }
-    if (!(data as { id?: string })?.id) { setError('Couldn’t start the image. Try again.'); return }
+    const started = data as { id?: string; ready?: boolean } | null
+    if (!started?.id) { setError('Couldn’t start the image. Try again.'); return }
     ref.current?.close()
-    toast('Making the image; it appears on the post in about a minute')
+    toast(started.ready ? 'Image ready' : 'Making the image; it appears on the post in about a minute')
     refresh()
   }
 
@@ -76,7 +78,7 @@ export function ImageDialog({ postId, hasText }: { postId: string; hasText: bool
       <dialog ref={ref} aria-labelledby={`${fid}-h`} className="sheet sm:w-[min(32rem,calc(100vw-2rem))]">
         <form onSubmit={submit} className="space-y-3 p-4">
           <h2 id={`${fid}-h`} className="h2">Make an image for this post</h2>
-          <p className="muted">{hasText ? 'Made from the post text with Muapi.' : 'Made from the topic with Muapi. Writing the post first gives a better image.'} Paid per image from your Muapi credit.</p>
+          <p className="muted">{hasText ? 'Made from the post text.' : 'Made from the topic. Writing the post first gives a better image.'} The free model has a daily allowance; the others are paid per image from your Muapi credit.</p>
           <fieldset>
             <legend className="label">Model</legend>
             <div className="space-y-1.5">
@@ -97,7 +99,7 @@ export function ImageDialog({ postId, hasText }: { postId: string; hasText: bool
                 </label>
               ))}
             </div>
-            <p className="mt-1 text-xs text-ink-soft">Portrait 4:5 takes the most room in the LinkedIn feed.</p>
+            <p className="mt-1 text-xs text-ink-soft">Portrait 4:5 takes the most room in the LinkedIn feed. The free model always makes squares.</p>
           </fieldset>
           <div>
             <label htmlFor={`${fid}-s`} className="label">What to show (optional)</label>
@@ -111,6 +113,45 @@ export function ImageDialog({ postId, hasText }: { postId: string; hasText: bool
           </div>
         </form>
       </dialog>
+    </>
+  )
+}
+
+const UPLOAD_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
+const MAX_UPLOAD = 20 * 1024 * 1024
+
+/** Upload an image made elsewhere (e.g. the Gemini app) straight to the private bucket. */
+export function UploadImage({ orgId, postId }: { orgId: string; postId: string }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const [, refresh] = useRefresh()
+
+  async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const ext = UPLOAD_TYPES[file.type]
+    if (!ext) { toast('Pick a PNG, JPG or WebP image', 'error'); return }
+    if (file.size > MAX_UPLOAD) { toast('That image is over 20 MB', 'error'); return }
+    setBusy(true)
+    const supabase = getBrowserClient()
+    const path = `${orgId}/${postId}/${crypto.randomUUID()}.${ext}`
+    const up = await supabase.storage.from('content-media').upload(path, file, { contentType: file.type, upsert: false })
+    const reg = up.error ? null : await supabase.rpc('register_content_upload', { p_post_id: postId, p_path: path })
+    setBusy(false)
+    if (up.error || reg?.error) {
+      if (!up.error) await supabase.storage.from('content-media').remove([path])
+      toast('Couldn’t upload the image. Try again.', 'error')
+      return
+    }
+    toast('Image added')
+    refresh()
+  }
+
+  return (
+    <>
+      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} aria-hidden onChange={onPick} />
+      <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Uploading…' : '⬆ Upload image'}</button>
     </>
   )
 }
@@ -144,7 +185,7 @@ export function MediaStrip({ media }: { media: MediaWithUrl[] }) {
             <div className="group relative">
               <a href={m.url} target="_blank" rel="noopener noreferrer" title="Open full size (link works for an hour)">
                 {/* eslint-disable-next-line @next/next/no-img-element -- signed URL from our private bucket */}
-                <img src={m.url} alt="AI-made image for this post" className="size-20 rounded-md border border-line object-cover" loading="lazy" />
+                <img src={m.url} alt={m.model === 'upload' ? 'Uploaded image for this post' : 'AI-made image for this post'} className="size-20 rounded-md border border-line object-cover" loading="lazy" />
               </a>
               <span className="absolute right-0.5 top-0.5">{bin(m, 'icon-btn size-6 bg-surface/90 text-danger', <IconTrash className="size-3.5" />)}</span>
             </div>

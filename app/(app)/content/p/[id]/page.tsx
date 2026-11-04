@@ -12,7 +12,7 @@ import { uuid } from '@/lib/validation/schemas'
 import { Pill, PlainText } from '../../../leads/ui'
 import { DeleteBin, PersonDialog, PostDialog, StageMover } from '../../controls'
 import { DraftDialog, IdeasButton, VoiceDialog } from '../../ai-controls'
-import { ImageDialog, MediaStrip } from '../../image-controls'
+import { ImageDialog, MediaStrip, UploadImage } from '../../image-controls'
 import { voiceComplete } from '@/lib/content/ai'
 
 export const metadata: Metadata = { title: 'Board · Content' }
@@ -93,6 +93,7 @@ export default async function ContentBoard({ params }: { params: Promise<{ id: s
                         <StageMover id={p.id} stage={p.stage} />
                         <DraftDialog post={p} ready={ready} personName={person.name} />
                         <ImageDialog postId={p.id} hasText={Boolean(p.draft)} />
+                        <UploadImage orgId={org} postId={p.id} />
                         <PostDialog post={p} personId={person.id} members={team} trigger="Edit" triggerClass="btn-ghost btn-sm" />
                         <DeleteBin path={`/api/content/posts/${p.id}`} label="Delete post" title="Delete this post?" description={p.topic} />
                       </div>

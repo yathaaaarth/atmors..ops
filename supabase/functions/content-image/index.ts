@@ -16,7 +16,11 @@ const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 const MUAPI = 'https://api.muapi.ai/api/v1'
 const SELF = `${SUPABASE_URL}/functions/v1/content-image`
-const MODELS = ['gpt-image-2-text-to-image', 'nano-banana-pro', 'flux-schnell-image'] as const
+const MODELS = ['cf-flux-1-schnell', 'gpt-image-2-text-to-image', 'nano-banana-pro', 'flux-schnell-image'] as const
+// Cloudflare Workers AI (free 10,000 neurons/day): square only, prompt <= 2048
+// chars, steps <= 8, returns base64 JPEG straight away.
+const CF_MODEL = '@cf/black-forest-labs/flux-1-schnell'
+const CF_STEPS = 6
 const SHAPES = ['1:1', '4:5', '16:9'] as const
 type Model = (typeof MODELS)[number]
 type Shape = (typeof SHAPES)[number]
@@ -71,10 +75,13 @@ function buildPrompt(p: { name: string; role: string; topic: string; draft: stri
 async function start(req: Request) {
   const auth = req.headers.get('authorization') ?? ''
   if (!auth.startsWith('Bearer ')) return json({ error: 'Sign in required.' }, 401)
-  if (!Deno.env.get('MUAPI_API_KEY')) return json({ error: 'Muapi isn’t set up yet: add the MUAPI_API_KEY secret in Supabase.' }, 503)
   const body = await req.json().catch(() => ({})) as { post_id?: string; model?: string; aspect_ratio?: string; show?: string }
   if (!body.post_id || !/^[0-9a-f-]{36}$/i.test(body.post_id)) return json({ error: 'Unknown post.' }, 422)
   const model = MODELS.find((m) => m === body.model) ?? MODELS[0]
+  if (model === 'cf-flux-1-schnell' && !(Deno.env.get('CLOUDFLARE_ACCOUNT_ID') && Deno.env.get('CLOUDFLARE_API_TOKEN'))) {
+    return json({ error: 'The free model isn’t set up yet: add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Supabase.' }, 503)
+  }
+  if (model !== 'cf-flux-1-schnell' && !Deno.env.get('MUAPI_API_KEY')) return json({ error: 'Muapi isn’t set up yet: add the MUAPI_API_KEY secret in Supabase.' }, 503)
   const shape = SHAPES.find((s) => s === body.aspect_ratio) ?? '1:1'
 
   // Read and start the job with the caller's own session: RLS and the
@@ -86,6 +93,8 @@ async function start(req: Request) {
   const prompt = buildPrompt({ name: person?.name ?? 'the author', role: person?.role ?? '', topic: post.topic, draft: post.draft ?? '', show: String(body.show ?? ''), shape })
   const { data: job, error } = await user.rpc('start_content_image', { p_post_id: post.id, p_model: model, p_aspect_ratio: shape, p_prompt: prompt })
   if (error || !job) return json({ error: error?.message ?? 'Could not start.' }, error?.message?.includes('limit') ? 429 : 403)
+
+  if (model === 'cf-flux-1-schnell') return await runCloudflare(job, post.id, prompt)
 
   const hook = encodeURIComponent(`${SELF}?cb=${job.id}&t=${job.callback_token}`)
   const created = await muapi<{ request_id?: string; detail?: unknown; error?: string }>(`/${model}?webhook=${hook}`, {
@@ -103,6 +112,35 @@ async function start(req: Request) {
   }
   await admin.rpc('set_content_image_task', { p_id: job.id, p_task_id: requestId, p_error: null })
   return json({ id: job.id })
+}
+
+/** Free model: Cloudflare answers with the image itself, so save it now. */
+async function runCloudflare(job: { id: string; organization_id: string }, postId: string, prompt: string) {
+  const fail = async (why: string, status = 502) => {
+    await admin.rpc('finish_content_image', { p_id: job.id, p_ok: false, p_storage_path: null, p_error: why, p_credits: null })
+    return json({ error: why }, status)
+  }
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${Deno.env.get('CLOUDFLARE_ACCOUNT_ID')}/ai/run/${CF_MODEL}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${Deno.env.get('CLOUDFLARE_API_TOKEN')}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt: prompt.slice(0, 2048), steps: CF_STEPS }),
+    signal: AbortSignal.timeout(60_000),
+  }).catch(() => null)
+  if (!res) return await fail('Cloudflare didn’t answer in time. Try again.')
+  const out = await res.json().catch(() => null) as { result?: { image?: string }; image?: string; errors?: { message?: string }[] } | null
+  const b64 = out?.result?.image ?? out?.image ?? ''
+  if (!res.ok || !b64) {
+    const msg = out?.errors?.[0]?.message ?? ''
+    if (res.status === 401 || res.status === 403) return await fail('Cloudflare rejected the token. Check CLOUDFLARE_API_TOKEN in Supabase.')
+    if (res.status === 429 || /limit|quota|neuron/i.test(msg)) return await fail('Today’s free Cloudflare images are used up (resets 05:30 IST). Try a Muapi model or tomorrow.', 429)
+    return await fail(`Cloudflare couldn’t make the image (${res.status}${msg ? `: ${msg.slice(0, 120)}` : ''}).`)
+  }
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+  const path = `${job.organization_id}/${postId}/${job.id}.jpg`
+  const up = await admin.storage.from('content-media').upload(path, bytes, { contentType: 'image/jpeg', upsert: true })
+  if (up.error) return await fail('Couldn’t save the image. Try again.')
+  await admin.rpc('finish_content_image', { p_id: job.id, p_ok: true, p_storage_path: path, p_error: null, p_credits: 0 })
+  return json({ id: job.id, ready: true })
 }
 
 type Result = { status?: string; outputs?: string[]; error?: string; cost?: { amount_usd?: number } }
