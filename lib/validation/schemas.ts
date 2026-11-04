@@ -316,3 +316,7 @@ export const contentVoiceSchema = z.object({
 export const contentWriteSchema = z.object({ instructions: text(500).default('') })
 export const contentDraftSchema = z.object({ draft: text(3000) })
 export const contentIdeasSchema = z.object({ count: z.union([z.literal(3), z.literal(5), z.literal(10)]).default(5) })
+export const contentVoiceDraftSchema = z.object({
+  mode: z.enum(['posts', 'interview']),
+  text: z.string().trim().min(80, 'Paste a bit more so there’s something to go on.').max(40_000, 'That’s too long; paste fewer posts.'),
+})

@@ -26,6 +26,8 @@ type Options<S extends z.ZodType | undefined> = {
   body?: S
   /** Requests per minute per user for this route (default 120). */
   limit?: number
+  /** Largest request body in bytes (default 64 KB). */
+  maxBytes?: number
 }
 
 export function route<P extends Record<string, string>, S extends z.ZodType | undefined = undefined>(
@@ -56,7 +58,7 @@ export function route<P extends Record<string, string>, S extends z.ZodType | un
 
       let body: unknown = undefined
       if (options.body) {
-        const raw = MUTATING.has(req.method) ? await readBody(req) : Object.fromEntries(new URL(req.url).searchParams)
+        const raw = MUTATING.has(req.method) ? await readBody(req, options.maxBytes ?? MAX_BODY_BYTES) : Object.fromEntries(new URL(req.url).searchParams)
         const parsed = options.body.safeParse(raw)
         if (!parsed.success) {
           throw new ApiError(422, 'validation', 'Some input is invalid.', parsed.error.issues.map((i) => ({
@@ -90,11 +92,11 @@ export function route<P extends Record<string, string>, S extends z.ZodType | un
   }
 }
 
-async function readBody(req: NextRequest): Promise<unknown> {
+async function readBody(req: NextRequest, maxBytes: number): Promise<unknown> {
   const declared = Number(req.headers.get('content-length') ?? '0')
-  if (declared > MAX_BODY_BYTES) throw new ApiError(413, 'bad_request', 'Request body too large.')
+  if (declared > maxBytes) throw new ApiError(413, 'bad_request', 'Request body too large.')
   const text = await req.text()
-  if (text.length > MAX_BODY_BYTES) throw new ApiError(413, 'bad_request', 'Request body too large.')
+  if (text.length > maxBytes) throw new ApiError(413, 'bad_request', 'Request body too large.')
   if (!text) return {}
   try {
     return JSON.parse(text)

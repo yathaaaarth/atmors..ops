@@ -7,7 +7,7 @@ import { useId, useRef, useState } from 'react'
 import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { useRefresh } from '@/lib/client/use-refresh'
-import { IDEA_COUNTS, MAX_POST_CHARS } from '@/lib/content/ai'
+import { IDEA_COUNTS, MAX_POST_CHARS, MAX_VOICE_SOURCE, VOICE_QUESTIONS, voiceQuestionsText, type VoiceMode } from '@/lib/content/ai'
 import type { ContentPerson, ContentPost } from '@/lib/content/types'
 
 function useCall() {
@@ -36,11 +36,75 @@ const VOICE_FIELDS = [
     hint: 'Paste 3–5 of their best posts (one after another). This is the strongest guide to their voice.' },
 ] as const
 
+type VoiceDraft = Record<(typeof VOICE_FIELDS)[number]['name'], string>
+
+/** "Fill with AI": paste their LinkedIn posts, or answer 8 questions; Gemini fills the form below (not saved yet). */
+function VoiceFiller({ person, onFill }: { person: ContentPerson; onFill: (v: VoiceDraft) => void }) {
+  const fid = useId()
+  const [mode, setMode] = useState<VoiceMode>(person.kind === 'client' ? 'posts' : 'interview')
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function fill() {
+    setBusy(true)
+    setError(null)
+    const res = await api<VoiceDraft>(`/api/content/people/${person.id}/voice/draft`, 'POST', { mode, text })
+    setBusy(false)
+    if (!res.ok) { setError(res.message); return }
+    onFill(res.data)
+    toast('Filled in below. Check it, edit anything, then Save.')
+  }
+  async function copyQuestions() {
+    try { await navigator.clipboard.writeText(voiceQuestionsText()); toast('Questions copied: send them on WhatsApp or email') } catch { toast('Couldn’t copy', 'error') }
+  }
+
+  return (
+    <section aria-labelledby={`${fid}-h`} className="space-y-2 rounded-xl border border-brand/30 bg-brand/5 p-3">
+      <h3 id={`${fid}-h`} className="text-sm font-semibold">✦ Fill with AI</h3>
+      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Fill from">
+        {([['posts', 'From their LinkedIn posts'], ['interview', 'Answer a few questions']] as const).map(([m, label]) => (
+          <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}
+            className={`rounded-full border px-3 py-1.5 text-[13px] font-medium ${mode === m ? 'border-ink bg-ink text-surface' : 'border-line bg-surface text-ink-soft hover:text-ink'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {mode === 'posts' ? (
+        <p className="text-xs text-ink-soft">
+          Open their LinkedIn profile → <b>Activity</b> → <b>Posts</b>, scroll down a little so 5–10 posts load, press <b>Ctrl+A</b> then <b>Ctrl+C</b>, and paste here. The clutter is fine; Gemini picks out their own posts.
+        </p>
+      ) : (
+        <div className="space-y-1.5 text-xs text-ink-soft">
+          <p>Answer these in the box, the way you normally type (short, messy and Hinglish are all fine; how you write is part of your voice):</p>
+          <ol className="list-decimal space-y-0.5 pl-5">{VOICE_QUESTIONS.map((q) => <li key={q}>{q}</li>)}</ol>
+          <button type="button" className="link" onClick={copyQuestions}>Copy the questions</button> to send to a client or teammate, then paste their answers back here.
+        </div>
+      )}
+      <label htmlFor={`${fid}-t`} className="sr-only">{mode === 'posts' ? 'Pasted LinkedIn posts' : 'Your answers'}</label>
+      <textarea id={`${fid}-t`} className="input" rows={6} maxLength={MAX_VOICE_SOURCE} value={text} onChange={(e) => setText(e.target.value)}
+        placeholder={mode === 'posts' ? 'Paste their LinkedIn activity page here…' : '1. I run… 2. …'} />
+      {error && <p role="alert" className="field-error">{error}</p>}
+      <button type="button" className="btn-primary" disabled={busy || text.trim().length < 80} onClick={fill}>
+        {busy ? 'Reading… (up to a minute)' : '✦ Fill the profile'}
+      </button>
+    </section>
+  )
+}
+
 export function VoiceDialog({ person, trigger = 'Voice profile', triggerClass = 'btn-secondary' }: { person: ContentPerson; trigger?: string; triggerClass?: string }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const form = useRef<HTMLFormElement>(null)
   const fid = useId()
   const { busy, call } = useCall()
   const [error, setError] = useState<string | null>(null)
+
+  function fillForm(v: VoiceDraft) {
+    for (const x of VOICE_FIELDS) {
+      const el = form.current?.elements.namedItem(x.name)
+      if (el instanceof HTMLTextAreaElement && v[x.name]) el.value = v[x.name]
+    }
+  }
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -56,9 +120,10 @@ export function VoiceDialog({ person, trigger = 'Voice profile', triggerClass = 
     <>
       <button type="button" className={triggerClass} onClick={() => { setError(null); ref.current?.showModal() }}>{trigger}</button>
       <dialog ref={ref} aria-labelledby={`${fid}-h`} className="sheet sm:w-[min(44rem,calc(100vw-2rem))]">
-        <form onSubmit={submit} className="space-y-3 p-4">
+        <form ref={form} onSubmit={submit} className="space-y-3 p-4">
           <h2 id={`${fid}-h`} className="h2">{person.name}’s voice</h2>
           <p className="muted">The AI writes every post and idea from this. The more specific, the more it sounds like them.</p>
+          <VoiceFiller person={person} onFill={fillForm} />
           {VOICE_FIELDS.map((x) => (
             <div key={x.name}>
               <label htmlFor={`${fid}-${x.name}`} className="label">{x.label}</label>

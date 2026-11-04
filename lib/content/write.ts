@@ -6,12 +6,32 @@ import 'server-only'
 import { z } from 'zod'
 import { ask, type Turn } from '@/lib/linkedin/ai'
 import {
-  buildIdeasPrompt, buildWritePrompt, cleanPost, CONTENT_MODELS, IDEAS_PROMPT, postProblem, WRITE_PROMPT,
-  type PostInput, type VoiceInput,
+  buildIdeasPrompt, buildVoicePrompt, buildWritePrompt, cleanPost, CONTENT_MODELS, IDEAS_PROMPT, postProblem, VOICE_PROMPT, WRITE_PROMPT,
+  type PostInput, type VoiceInput, type VoiceMode,
 } from '@/lib/content/ai'
 
 const MAX_FIXES = 2
 type Fail = { ok: false; status: number; message: string }
+
+const Voice = z.object({ voice: z.string(), pillars: z.string(), audience: z.string(), avoid: z.string(), sample_posts: z.string() })
+const { $schema: _ignoredVoice, ...VOICE_SCHEMA } = z.toJSONSchema(Voice) as Record<string, unknown>
+export type VoiceDraft = z.infer<typeof Voice>
+
+/** Gemini drafts a voice profile from pasted LinkedIn posts or interview answers. Nothing is saved here. */
+export async function draftVoice(person: Pick<VoiceInput, 'name' | 'role' | 'kind'>, mode: VoiceMode, text: string): Promise<{ ok: true; voice: VoiceDraft } | Fail> {
+  const res = await ask(CONTENT_MODELS.writer.id, VOICE_PROMPT, [{ role: 'user', text: buildVoicePrompt(person, mode, text) }],
+    { json: VOICE_SCHEMA, maxTokens: 8000, timeoutMs: 90_000 })
+  if (!res.ok) return res
+  let parsed: unknown
+  try { parsed = JSON.parse(res.text.replace(/^```(?:json)?\s*|\s*```$/g, '')) } catch { parsed = null }
+  const out = Voice.safeParse(parsed)
+  if (!out.success) return { ok: false, status: 422, message: 'Gemini’s profile didn’t come back in the right shape. Try again.' }
+  const clip = (s: string, max: number) => s.replace(/\s*—\s*/g, ', ').trim().slice(0, max)
+  const v = out.data
+  const voice = { voice: clip(v.voice, 4000), pillars: clip(v.pillars, 2000), audience: clip(v.audience, 1000), avoid: clip(v.avoid, 1000), sample_posts: v.sample_posts.trim().slice(0, 15000) }
+  if (!voice.voice && !voice.pillars) return { ok: false, status: 422, message: 'There wasn’t enough to go on. Paste more posts or longer answers.' }
+  return { ok: true, voice }
+}
 
 export async function writePost(person: VoiceInput, post: PostInput, instructions = ''): Promise<{ ok: true; text: string } | Fail> {
   const turns: Turn[] = [{ role: 'user', text: buildWritePrompt(person, post, instructions) }]
