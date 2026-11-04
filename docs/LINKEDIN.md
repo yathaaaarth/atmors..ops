@@ -60,6 +60,12 @@ Outreach still replaces the totals.
 
 The page warns at 20 connection requests from one ID in a day.
 
+Outreach → Daily log shows a one-line summary for the day ("4 Nov: 15 IDs used ·
+225 requests · 40 DMs · …", from the Outreach numbers) and, for admins and
+reviewers, **Who, from Lincoln**: per sending ID, the names behind that day's
+requests, accepts, DMs, follow-ups and replies (`lib/linkedin/day.ts`).
+Prospects without a sending ID aren't counted in Outreach.
+
 ## Paste from Sales Navigator (up to 25 at once)
 
 1. In Sales Navigator open a search or lead list and scroll to the bottom so

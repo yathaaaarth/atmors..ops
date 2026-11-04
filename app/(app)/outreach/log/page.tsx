@@ -2,12 +2,14 @@
 import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
 import { getMembers, nameMap } from '@/lib/data/members'
-import { addDays } from '@/lib/dates'
+import { addDays, formatDate } from '@/lib/dates'
+import { loadLincolnDay } from '@/lib/linkedin/day'
 import { loadIds, loadLogs, pickDate } from '@/lib/outreach/load'
 import { dayData, type OutreachLog } from '@/lib/outreach/metrics'
 import { EmptyState } from '@/components/ui/states'
 import { Bar, Chip, DateBar } from '../ui'
 import { LogBoard } from '../controls'
+import { DaySummary, LincolnWho } from '../lincoln-day'
 
 export const metadata: Metadata = { title: 'Daily log · Outreach tracker' }
 
@@ -19,7 +21,9 @@ export default async function OutreachLogPage({ searchParams }: { searchParams: 
   const sp = await searchParams
   const { date, today } = pickDate(sp.date, ctx.organization.timezone)
   const filter: Filter = sp.f === 'done' || sp.f === 'all' ? sp.f : 'todo'
-  const [ids, logs, members] = await Promise.all([loadIds(org), loadLogs(org, addDays(date, -30), date), getMembers(org)])
+  const canSeeLeads = ctx.role === 'admin' || ctx.role === 'reviewer'
+  const [ids, logs, members, who] = await Promise.all([loadIds(org), loadLogs(org, addDays(date, -30), date), getMembers(org),
+    canSeeLeads ? loadLincolnDay(org, date, ctx.organization.timezone) : Promise.resolve(new Map())])
   if (!ids.length) return <EmptyState title="No outreach IDs yet." action={ctx.role === 'admin' ? { href: '/outreach/ids', label: 'Add the first ID' } : undefined} />
 
   const d = dayData(ids, logs, date)
@@ -34,6 +38,8 @@ export default async function OutreachLogPage({ searchParams }: { searchParams: 
   return (
     <>
       <DateBar base="/outreach/log" date={date} today={today} params={{ f: filter }} />
+      <DaySummary dateLabel={formatDate(date)} logs={[...d.by.values()]} />
+      {canSeeLeads && <LincolnWho by={who} ids={ids.map((i) => ({ id: i.id, person: i.person }))} />}
       <div className="mb-3 flex items-center gap-3">
         <Bar className="flex-1" value={d.rows.length ? (done / d.rows.length) * 100 : 0} />
         <span className="text-sm"><b>{done}</b> <span className="text-ink-soft">of {d.rows.length} logged</span></span>
