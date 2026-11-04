@@ -1,6 +1,6 @@
 'use client'
 // Sub-navigation for Harvey (cold email) in Leads.  Tags: LEADS UX-RESPONSIVE
-import Link from 'next/link'
+import { HoverLink as Link } from '@/components/ui/hover-link'
 import { usePathname } from 'next/navigation'
 
 const TABS = [

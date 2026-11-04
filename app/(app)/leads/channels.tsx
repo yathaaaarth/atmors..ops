@@ -2,7 +2,7 @@
 // The two Leads channels as big buttons: Harvey (cold email) and Lincoln
 // (LinkedIn). Counts are "waiting on you"; colour is never the only signal.
 // Tags: LEADS UX-RESPONSIVE UX-A11Y
-import Link from 'next/link'
+import { HoverLink as Link } from '@/components/ui/hover-link'
 import { usePathname } from 'next/navigation'
 
 export function ChannelSwitch({ harvey, lincoln }: { harvey: number; lincoln: number }) {

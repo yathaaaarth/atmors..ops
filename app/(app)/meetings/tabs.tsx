@@ -1,6 +1,6 @@
 'use client'
 // Sub-navigation for Meetings.  Tags: MEETINGS UX-RESPONSIVE
-import Link from 'next/link'
+import { HoverLink as Link } from '@/components/ui/hover-link'
 import { usePathname, useSearchParams } from 'next/navigation'
 
 export function MeetingsTabs({ today }: { today: string }) {

@@ -1,5 +1,5 @@
 // Small shared pieces for the outreach tracker pages (server-safe).  Tags: OUTREACH
-import Link from 'next/link'
+import { HoverLink as Link } from '@/components/ui/hover-link'
 import { addDays } from '@/lib/dates'
 import { fmtLong, STATUS_META, type IdStatus } from '@/lib/outreach/metrics'
 import { DateJump } from './controls'

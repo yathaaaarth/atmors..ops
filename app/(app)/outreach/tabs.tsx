@@ -1,6 +1,6 @@
 'use client'
 // Sub-navigation for the outreach tracker.  Tags: OUTREACH UX-RESPONSIVE
-import Link from 'next/link'
+import { HoverLink as Link } from '@/components/ui/hover-link'
 import { usePathname } from 'next/navigation'
 
 const TABS = [

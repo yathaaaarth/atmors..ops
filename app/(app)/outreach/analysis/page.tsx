@@ -1,7 +1,7 @@
 // Analysis: daily / weekly / monthly results vs the previous period, highlights,
 // a requests-and-accepts chart, ID ranking by potential score and a breakdown
 // by market or niche.  Tags: OUTREACH
-import Link from 'next/link'
+import { HoverLink as Link } from '@/components/ui/hover-link'
 import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
 import { loadIds, loadLogs, pickDate } from '@/lib/outreach/load'

@@ -18,11 +18,14 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // No remote image optimization surface (see GHSA-2464-fhr4-w9xw class of issues).
   images: { unoptimized: true },
-  // Revisiting a page (tabs, back button) within 30s shows it instantly from
-  // the browser instead of waiting on the server. Live updates (RealtimeRefresh)
-  // and every action call router.refresh(), which drops these copies, so what
-  // you see never lags a real change.
-  experimental: { staleTimes: { dynamic: 30 } },
+  // Revisiting a page (main sections, tabs, back button) within 2 min shows it
+  // instantly from the browser with no server work at all; so does a page
+  // loaded on hover (HoverLink, prefetch true -> `static`). Live updates
+  // (RealtimeRefresh: tasks, help, every new notification) and every action
+  // call router.refresh(), which drops these copies, so a real change shows at
+  // once. Leads/Meetings/Outreach data that changes without a notification can
+  // be up to 2 min old on a revisit (the Refresh button fetches it now).
+  experimental: { staleTimes: { dynamic: 120, static: 120 } },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
