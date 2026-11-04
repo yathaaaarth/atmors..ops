@@ -303,3 +303,88 @@ describe('moving to a sending ID', () => {
     await expectCode(move(s.admin, a.id, null), 'OT409')
   })
 })
+
+describe('follow-ups and second tries', () => {
+  const ago = (id: string, days: number) => db.sql(`update public.linkedin_leads set first_dm_at = now() - ($2 || ' days')::interval where id = $1`, [id, String(days)])
+  const row = (id: string) => db.sql<Lead & { followups_sent: number; attempt: number; cooldown_until: string | null; tried_ids: string[] }>(
+    `select * from public.linkedin_leads where id = $1`, [id]).then((r) => r[0])
+  const followupsToday = () => db.sql<{ followups: number }>(
+    `select followups from public.outreach_logs where outreach_id = $1 and log_date = (now() at time zone 'UTC')::date`, [senderId]).then((r) => r[0]?.followups ?? 0)
+  async function messaged() {
+    const a = await accepted()
+    await send(s.admin, a.id, 'First DM')
+    return a
+  }
+
+  it('follow-ups are due on days 3, 7 and 14 after the first DM, then a 15-day break', async () => {
+    const a = await messaged()
+    const before = await followupsToday()
+    await expectCode(send(s.admin, a.id, 'Too soon'), 'OT409')
+    await expectCode(draft(s.admin, a.id, 'Too soon'), 'OT409')
+
+    await ago(a.id, 3)
+    expect((await draft(s.admin, a.id, 'Just checking in')).draft).toBe('Just checking in')
+    expect((await send(s.reviewer, a.id, 'Just checking in')).status).toBe('messaged')
+    await expectCode(send(s.admin, a.id, 'Again'), 'OT409') // follow-up 2 not due until day 7
+
+    await ago(a.id, 7)
+    expect((await send(s.admin, a.id, 'Second nudge')).status).toBe('messaged')
+    await ago(a.id, 13)
+    await expectCode(send(s.admin, a.id, 'Early'), 'OT409')
+    await ago(a.id, 14)
+    const last = await send(s.admin, a.id, 'Last one')
+    expect(last.status).toBe('no_reply')
+    const r = await row(a.id)
+    expect(r.followups_sent).toBe(3)
+    expect(new Date(r.cooldown_until!).getTime()).toBeGreaterThan(Date.now() + 14 * 86400_000)
+    expect(await followupsToday()).toBe(before + 3)
+    expect((await thread(a.id)).map((m) => m.body)).toEqual(['First DM', 'Just checking in', 'Second nudge', 'Last one'])
+  })
+
+  it('a reply stops follow-ups, even during the break', async () => {
+    const a = await messaged()
+    await ago(a.id, 3)
+    await reply(s.admin, a.id, 'maybe', 'Busy, ping me later')
+    await db.sql(`update public.linkedin_leads set status = 'messaged' where id = $1`, [a.id]) // we answered; waiting again
+    await ago(a.id, 30)
+    await expectCode(send(s.admin, a.id, 'Nudge'), 'OT409') // they've replied this try: no follow-ups
+
+    const b = await messaged()
+    for (const d of [3, 7, 14]) { await ago(b.id, d); await send(s.admin, b.id, `nudge ${d}`) }
+    expect((await reply(s.admin, b.id, 'qualified', 'Sorry, was away — yes let’s talk')).status).toBe('interested')
+    expect((await row(b.id)).cooldown_until).toBeNull()
+  })
+
+  it('undo takes back a follow-up (and the break)', async () => {
+    const a = await messaged()
+    for (const d of [3, 7, 14]) { await ago(a.id, d); await send(s.admin, a.id, `nudge ${d}`) }
+    const before = await followupsToday()
+    const u = await unsend(s.admin, a.id)
+    expect(u).toMatchObject({ status: 'messaged', draft: 'nudge 14' })
+    expect((await row(a.id)).followups_sent).toBe(2)
+    expect(await followupsToday()).toBe(before - 1)
+  })
+
+  it('after the break, one second try from a different ID', async () => {
+    const [ajit] = await db.as<{ id: string }>(s.admin,
+      `select * from public.save_outreach_id($1, null, 'Ajit', 'https://linkedin.com/in/ajit', '', '', 'UK', 'AI', '', 20, '')`, [s.orgId])
+    const a = await messaged()
+    for (const d of [3, 7, 14]) { await ago(a.id, d); await send(s.admin, a.id, `nudge ${d}`) }
+    const retry = (to: string) => db.as<Lead>(s.reviewer, `select * from public.retry_linkedin_lead($1, $2)`, [a.id, to]).then((r) => r[0])
+    await expectCode(retry(ajit.id), 'OT409') // still in the break
+    await db.sql(`update public.linkedin_leads set cooldown_until = now() - interval '1 minute' where id = $1`, [a.id])
+    await expectCode(retry(senderId), 'OT422') // same ID again
+    const r = await retry(ajit.id)
+    expect(r).toMatchObject({ status: 'new', outreach_id: ajit.id, draft: '' })
+    const full = await row(a.id)
+    expect(full).toMatchObject({ attempt: 2, followups_sent: 0, tried_ids: [senderId] })
+    // The old conversation stays; the first ID can't be picked again.
+    expect(await thread(a.id)).toHaveLength(4)
+    await expectCode(db.as(s.admin, `select * from public.set_linkedin_sender($1, $2)`, [a.id, senderId]), 'OT422')
+    // No third try.
+    await step(s.admin, a.id, 'request'); await step(s.admin, a.id, 'accept'); await draft(s.admin, a.id, 'Hi again'); await send(s.admin, a.id, 'Hi again')
+    for (const d of [3, 7, 14]) { await ago(a.id, d); await send(s.admin, a.id, `again ${d}`) }
+    await db.sql(`update public.linkedin_leads set cooldown_until = now() - interval '1 minute' where id = $1`, [a.id])
+    await expectCode(retry(ajit.id), 'OT409')
+  })
+})

@@ -190,7 +190,7 @@ export function DmBox({ id, draft, profileUrl, direct, label }: { id: string; dr
 
 type ActionLead = Pick<LinkedinLead, 'id' | 'status' | 'draft' | 'profile_url' | 'public_url' | 'name' | 'company'>
 
-export function LeadActions({ lead, isAdmin, aiReady }: { lead: ActionLead; isAdmin: boolean; aiReady: boolean }) {
+export function LeadActions({ lead, isAdmin, aiReady, followupDue = false }: { lead: ActionLead; isAdmin: boolean; aiReady: boolean; followupDue?: boolean }) {
   const { pending, busy, run } = useAction()
   const base = `/api/leads/linkedin/${lead.id}`
   const link = profileLink(lead)
@@ -227,10 +227,10 @@ export function LeadActions({ lead, isAdmin, aiReady }: { lead: ActionLead; isAd
         </>
       )}
       {pending === 'write' && <span className="muted" aria-live="polite">Lincoln is writing…</span>}
-      {(s === 'accepted' || s === 'replied' || s === 'interested') && aiReady &&
+      {(s === 'accepted' || s === 'replied' || s === 'interested' || followupDue) && aiReady &&
         b('write', lead.draft ? 'Rewrite with Lincoln' : 'Write with Lincoln', 'Lincoln is writing…', write, lead.draft ? 'btn-ghost btn-sm' : 'btn-primary btn-sm')}
       {s === 'accepted' && b('unaccept', 'Undo accepted', 'Undoing…', () => step('unaccept', 'Moved back to Requested'), 'btn-ghost btn-sm')}
-      {s === 'messaged' && b('unsend', 'Undo last DM', 'Undoing…', () => run('unsend', `${base}/send`, 'DELETE', {}, 'Last DM taken back'), 'btn-ghost btn-sm')}
+      {(s === 'messaged' || s === 'no_reply') && b('unsend', 'Undo last DM', 'Undoing…', () => run('unsend', `${base}/send`, 'DELETE', {}, 'Last message taken back'), 'btn-ghost btn-sm')}
       {s === 'replied' && b('interested', 'Mark interested', 'Saving…', () => step('interested', 'Marked interested'), 'btn-ghost btn-sm')}
       {s === 'interested' && b('not_interested', 'Not interested after all', 'Saving…', () => step('not_interested', 'No longer marked interested'), 'btn-ghost btn-sm')}
       {(s === 'new' || s === 'requested' || s === 'accepted') && b('skip', 'Skip', 'Skipping…', () => step('skip', 'Skipped'), 'btn-ghost btn-sm')}
@@ -473,6 +473,52 @@ export function BulkMove({ people, senders, startPage = 1 }: { people: Person[];
           tag={(p) => (p.sender ? nameOf.get(p.sender) ?? '' : 'No ID')} />
         <button type="button" className="btn-primary btn-sm" disabled={busy || picked.size === 0} onClick={go}>
           {working ? 'Moving…' : refreshing ? 'Loading…' : `Move ${picked.size || ''} to ${to ? nameOf.get(to) ?? '' : 'No ID'}`.replace('  ', ' ')}
+        </button>
+      </div>
+    </details>
+  )
+}
+
+/** After the break: tick people and give them a second try from a different sending ID. */
+export function BulkRetry({ people, senders, startPage = 1 }: { people: (Person & { tried: string[] })[]; senders: Sender[]; startPage?: number }) {
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [to, setTo] = useState(senders[0]?.id ?? '')
+  const [working, setWorking] = useState(false)
+  const [refreshing, refresh] = useRefresh()
+  const busy = working || refreshing
+  const fid = useId()
+  const nameOf = new Map(senders.map((s) => [s.id, s.person]))
+  if (!people.length || !senders.length) return null
+  // Ticked people this ID already tried (the database refuses them too).
+  const clash = people.filter((p) => picked.has(p.id) && p.tried.includes(to)).length
+
+  async function go() {
+    setWorking(true)
+    const res = await api<{ moved: number; failed: number; reason: string }>('/api/leads/linkedin/retry', 'POST', { outreach_id: to, ids: [...picked] }, { timeoutMs: 60_000 })
+    setWorking(false)
+    if (!res.ok) return toast(res.message, 'error')
+    toast(`${res.data.moved} back in To connect for ${nameOf.get(to) ?? 'that ID'}${res.data.failed ? `; ${res.data.failed} couldn’t be (${res.data.reason})` : ''}`, res.data.failed ? 'error' : 'success')
+    setPicked(new Set())
+    refresh()
+  }
+
+  return (
+    <details className="group open:basis-full" open>
+      <summary className="btn-secondary btn-sm cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+        Second try from another ID <IconChevronDown className="size-4 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="card mt-2 space-y-2">
+        <div>
+          <label htmlFor={`${fid}-to`} className="label">New sending ID</label>
+          <select id={`${fid}-to`} className="input sm:w-auto" value={to} onChange={(e) => setTo(e.target.value)} disabled={busy}>
+            {senders.map((s) => <option key={s.id} value={s.id}>{s.person}</option>)}
+          </select>
+          {clash > 0 && <p className="hint font-medium text-warn">{clash} ticked {clash === 1 ? 'person was' : 'people were'} already tried by {nameOf.get(to)}; pick another ID for them.</p>}
+        </div>
+        <PagedTicks people={people} picked={picked} setPicked={setPicked} busy={busy} startPage={startPage}
+          tag={(p) => `tried by ${p.sender ? nameOf.get(p.sender) ?? '?' : 'no ID'}`} />
+        <button type="button" className="btn-primary btn-sm" disabled={busy || picked.size === 0 || !to} onClick={go}>
+          {working ? 'Saving…' : refreshing ? 'Loading…' : `Second try for ${picked.size || ''} from ${nameOf.get(to) ?? ''}`.replace('  ', ' ')}
         </button>
       </div>
     </details>

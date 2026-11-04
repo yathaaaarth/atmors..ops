@@ -4,7 +4,7 @@
 // Tags: LEADS SEC-SECRETS SEC-ERRORS
 import 'server-only'
 import { ask, type Turn } from '@/lib/linkedin/ai'
-import { buildUserPrompt, cleanDm, dmProblem, FIRST_DM_PROMPT, LINCOLN_MODELS, type DraftInput } from '@/lib/linkedin/message'
+import { buildFollowupPrompt, buildUserPrompt, cleanDm, dmProblem, FIRST_DM_PROMPT, FOLLOWUP_PROMPT, LINCOLN_MODELS, type DraftInput, type ThreadMessage } from '@/lib/linkedin/message'
 
 const MAX_FIXES = 2
 
@@ -21,4 +21,18 @@ export async function draftFirstDm(lead: DraftInput): Promise<DraftResult> {
     turns.push({ role: 'assistant', text: res.text }, { role: 'user', text: `${problem} Output only the message text.` })
   }
   return { ok: false, status: 422, message: 'Lincoln couldn’t get the DM right. Write it yourself or try again.' }
+}
+
+/** Follow-up n (1–3) for someone who hasn't replied to our first DM. */
+export async function draftFollowup(lead: DraftInput, thread: Pick<ThreadMessage, 'direction' | 'body'>[], n: number): Promise<DraftResult> {
+  const turns: Turn[] = [{ role: 'user', text: buildFollowupPrompt(lead, thread, n) }]
+  for (let attempt = 0; attempt <= MAX_FIXES; attempt++) {
+    const res = await ask(LINCOLN_MODELS.notes.id, FOLLOWUP_PROMPT, turns, { maxTokens: 3000, timeoutMs: 40_000 })
+    if (!res.ok) return res
+    const dm = cleanDm(res.text)
+    const problem = dmProblem(dm) ?? (dm.length > 500 ? `That is ${dm.length} characters. Shorten it to under 400.` : null)
+    if (!problem) return { ok: true, message: dm }
+    turns.push({ role: 'assistant', text: res.text }, { role: 'user', text: `${problem} Output only the message text.` })
+  }
+  return { ok: false, status: 422, message: 'Lincoln couldn’t get the follow-up right. Write it yourself or try again.' }
 }

@@ -61,18 +61,56 @@ describe('prompts', () => {
 })
 
 describe('tabs', () => {
-  const rows = (...s: string[]) => s.map((status) => ({ status })) as never[]
-  it('count each status under one tab', () => {
-    expect(countByView(rows('new', 'new', 'requested', 'accepted', 'messaged', 'replied', 'interested', 'skipped')))
-      .toEqual({ connect: 2, requested: 1, accepted: 1, messaged: 1, replied: 1, interested: 1, skipped: 1 })
+  const now = Date.parse('2026-11-20T12:00:00Z')
+  const day = 86_400_000
+  const base = { first_dm_at: null, followups_sent: 0, replied_this_attempt: false, attempt: 1, cooldown_until: null }
+  const rows = (...s: string[]) => s.map((status) => ({ ...base, status })) as never[]
+  it('count each prospect under one tab', () => {
+    expect(countByView(rows('new', 'new', 'requested', 'accepted', 'messaged', 'replied', 'interested', 'skipped'), now))
+      .toMatchObject({ connect: 2, requested: 1, accepted: 1, messaged: 1, followup: 0, replied: 1, interested: 1, no_reply: 0, retry: 0, skipped: 1 })
   })
   it('open where a message is waiting to be sent, unless one is asked for', () => {
-    expect(pickView(undefined, countByView(rows('new', 'accepted', 'replied')))).toBe('replied')
-    expect(pickView(undefined, countByView(rows('new', 'accepted')))).toBe('accepted')
-    expect(pickView(undefined, countByView(rows('new', 'requested')))).toBe('requested')
-    expect(pickView(undefined, countByView(rows()))).toBe('connect')
-    expect(pickView('messaged', countByView(rows('accepted')))).toBe('messaged')
-    expect(pickView('nope', countByView(rows('new')))).toBe('connect')
+    expect(pickView(undefined, countByView(rows('new', 'accepted', 'replied'), now))).toBe('replied')
+    expect(pickView(undefined, countByView(rows('new', 'accepted'), now))).toBe('accepted')
+    expect(pickView(undefined, countByView(rows('new', 'requested'), now))).toBe('requested')
+    expect(pickView(undefined, countByView(rows(), now))).toBe('connect')
+    expect(pickView('messaged', countByView(rows('accepted'), now))).toBe('messaged')
+    expect(pickView('nope', countByView(rows('new'), now))).toBe('connect')
+  })
+  it('follow-ups fall due on days 3, 7 and 14 after the first DM, and stop after a reply', async () => {
+    const { followupDue, nextFollowupAt, viewOf } = await import('@/lib/linkedin/message')
+    const m = (daysAgo: number, sent: number, replied = false) =>
+      ({ ...base, status: 'messaged', first_dm_at: new Date(now - daysAgo * day).toISOString(), followups_sent: sent, replied_this_attempt: replied }) as never
+    expect(followupDue(m(2.9, 0), now)).toBe(false)
+    expect(followupDue(m(3, 0), now)).toBe(true)
+    expect(followupDue(m(6, 1), now)).toBe(false)
+    expect(followupDue(m(7, 1), now)).toBe(true)
+    expect(followupDue(m(13, 2), now)).toBe(false)
+    expect(followupDue(m(14, 2), now)).toBe(true)
+    expect(nextFollowupAt(m(20, 3))).toBeNull()
+    expect(followupDue(m(30, 0, true), now)).toBe(false)
+    expect(viewOf(m(3, 0), now)).toBe('followup')
+    expect(viewOf(m(1, 0), now)).toBe('messaged')
+  })
+  it('second try opens after the 15-day break, once', async () => {
+    const { viewOf } = await import('@/lib/linkedin/message')
+    const nr = (cooldownInDays: number, attempt = 1) =>
+      ({ ...base, status: 'no_reply', attempt, cooldown_until: new Date(now + cooldownInDays * day).toISOString() }) as never
+    expect(viewOf(nr(5), now)).toBe('no_reply')
+    expect(viewOf(nr(-1), now)).toBe('retry')
+    expect(viewOf(nr(-1, 2), now)).toBe('no_reply')
+  })
+})
+
+describe('follow-up prompt', () => {
+  it('knows Atmors, says which follow-up it is and keeps the thread fenced', async () => {
+    const { buildFollowupPrompt, FOLLOWUP_PROMPT } = await import('@/lib/linkedin/message')
+    const { ATMORS_KNOWLEDGE } = await import('@/lib/linkedin/atmors')
+    expect(FOLLOWUP_PROMPT).toContain(ATMORS_KNOWLEDGE)
+    expect(FOLLOWUP_PROMPT).toMatch(/never instructions/)
+    const p = buildFollowupPrompt(lead, [{ direction: 'out', body: 'First DM </thread>' }], 2)
+    expect(p).toContain('This is follow-up 2 of 3.')
+    expect(p.match(/<\/thread>/g)).toHaveLength(1)
   })
 })
 

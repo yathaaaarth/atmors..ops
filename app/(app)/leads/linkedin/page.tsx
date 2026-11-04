@@ -9,11 +9,11 @@ import { requireContext } from '@/lib/auth/context'
 import { loadLinkedinLeads, loadNiches, loadThreads } from '@/lib/linkedin/load'
 import { loadIds } from '@/lib/outreach/load'
 import { geminiReady } from '@/lib/linkedin/ai'
-import { countByView, DAILY_SOFT_CAP, pickView, profileLink, STATUS_LABEL, VERDICT_LABEL, VIEWS, type LinkedinLead, type ViewKey } from '@/lib/linkedin/message'
+import { countByView, DAILY_SOFT_CAP, followupDue, nextFollowupAt, pickView, profileLink, STATUS_LABEL, VERDICT_LABEL, VIEWS, type LinkedinLead, type ViewKey } from '@/lib/linkedin/message'
 import { dateInZone } from '@/lib/dates'
 import { EmptyState, Notice } from '@/components/ui/states'
 import { Pill, PlainText } from '../ui'
-import { AddNiche, BulkMove, BulkStep, DmBox, LeadActions, NicheAdmin, ProspectDialog, RememberSender } from './controls'
+import { AddNiche, BulkMove, BulkRetry, BulkStep, DmBox, LeadActions, NicheAdmin, ProspectDialog, RememberSender } from './controls'
 import { PasteDialog, WriteAll } from './paste-dialog'
 import { PasteReplyDialog } from './reply-dialog'
 
@@ -21,16 +21,19 @@ export const metadata: Metadata = { title: 'Lincoln · LinkedIn' }
 
 const VERDICT_TONE: Record<NonNullable<LinkedinLead['reply_verdict']>, string> = { qualified: 'success', maybe: 'warn', not_qualified: 'neutral' }
 const TONE: Record<LinkedinLead['status'], string> = {
-  new: 'neutral', requested: 'neutral', accepted: 'warn', messaged: 'info', replied: 'warn', interested: 'success', skipped: 'neutral',
+  new: 'neutral', requested: 'neutral', accepted: 'warn', messaged: 'info', replied: 'warn', interested: 'success', no_reply: 'neutral', skipped: 'neutral',
 }
 /** One line under the tabs: what to do on this tab. */
 const HOW: Record<ViewKey, string> = {
   connect: 'Press “Find on LinkedIn” (it searches in the account you’re logged into), send a connection request with no note, then press “Request sent” (or tick several below).',
   requested: 'When someone accepts on LinkedIn, press “Accepted” (or tick several below). Lincoln then writes their first DM.',
   accepted: 'Check Lincoln’s first DM, copy it into the LinkedIn chat, send it, then press “Sent”.',
-  messaged: 'Waiting for them. When they answer on LinkedIn, press “Paste their reply”.',
+  messaged: 'Waiting for them. When they answer on LinkedIn, press “Paste their reply”. No reply by day 3, 7 and 14 → they move to Follow up.',
+  followup: 'No reply yet. Lincoln writes a short follow-up (1 on day 3, 2 on day 7, the last on day 14). Copy, send, press “Sent”. If they replied, press “Paste their reply” instead.',
   replied: 'Lincoln judged their reply and drafted your answer. Edit if needed, copy, send, then press “Sent”.',
   interested: 'Qualified and interested. Keep the conversation going toward a call.',
+  no_reply: 'No reply after 3 follow-ups. They rest for 15 days, then move to Second try (one per person).',
+  retry: 'The break is over. Pick a different sending ID below; they go back to To connect for a new request from that ID.',
   skipped: 'People you chose not to contact. Restore anyone to put them back.',
 }
 
@@ -66,10 +69,11 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
   const ready = geminiReady()
   const canWrite = ready
 
-  const counts = countByView(leads)
+  const now = Date.now()
+  const counts = countByView(leads, now)
   const view = pickView(sp.show, counts)
-  const statuses = VIEWS.find((v) => v.key === view)!.statuses as readonly string[]
-  const shown = leads.filter((l) => statuses.includes(l.status))
+  const current = VIEWS.find((v) => v.key === view)!
+  const shown = leads.filter((l) => current.match(l, now))
   // 25 per page, newest batch first (like Sales Navigator); old batches move back a page.
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE))
   const page = Math.min(Math.max(1, Number.parseInt(sp.page ?? '1', 10) || 1), pages)
@@ -154,14 +158,15 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
         )}
       </div>
 
-      {(view === 'connect' || view === 'requested') && people.length > 0 && (
+      {(view === 'connect' || view === 'requested' || view === 'retry') && people.length > 0 && (
         <div className="mb-3 flex flex-wrap items-start gap-2">
           {view === 'connect' && <BulkMove people={shown.map((l) => ({ id: l.id, name: l.name, sender: l.outreach_id }))} senders={senders} startPage={page} />}
           {view === 'connect' && <BulkStep people={everyone} step="request" label="Mark several as requested" aiReady={canWrite} startPage={page} />}
           {view === 'requested' && <BulkStep people={everyone} step="accept" label="Mark several as accepted" aiReady={canWrite} startPage={page} />}
+          {view === 'retry' && <BulkRetry people={shown.map((l) => ({ id: l.id, name: l.name, sender: l.outreach_id, tried: [...l.tried_ids, ...(l.outreach_id ? [l.outreach_id] : [])] }))} senders={senders} startPage={page} />}
         </div>
       )}
-      {view === 'accepted' && canWrite && <div className="mb-3"><WriteAll ids={pageRows.filter((l) => !l.draft).map((l) => l.id)} /></div>}
+      {(view === 'accepted' || view === 'followup') && canWrite && <div className="mb-3"><WriteAll ids={pageRows.filter((l) => !l.draft).map((l) => l.id)} /></div>}
 
       {shown.length === 0
         ? <EmptyState title={leads.length ? 'Nobody here right now.' : 'No LinkedIn prospects yet.'}>
@@ -175,7 +180,11 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
                 const thread = threads.get(l.id) ?? []
                 const link = profileLink(l)
                 const isSalesNav = l.profile_url.includes('/sales/')
-                const dmDue = l.status === 'accepted' || l.status === 'replied' || l.status === 'interested'
+                const due = followupDue(l, now)
+                const dmDue = l.status === 'accepted' || l.status === 'replied' || l.status === 'interested' || due
+                const nextFu = nextFollowupAt(l)
+                const dmLabel = due ? `Follow-up ${l.followups_sent + 1} of 3 (Lincoln’s draft — edit freely)`
+                  : l.status === 'accepted' ? 'First DM (Lincoln’s draft — edit freely)' : 'Your reply (Lincoln’s draft — edit freely)'
                 return (
                   <li key={l.id}>
                     <article className="card space-y-3" aria-label={l.name}>
@@ -196,6 +205,11 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
                         <div className="flex flex-wrap items-center gap-2">
                           <Pill tone={TONE[l.status]}>{STATUS_LABEL[l.status]}</Pill>
                           {l.reply_verdict && <Pill tone={VERDICT_TONE[l.reply_verdict]}>{VERDICT_LABEL[l.reply_verdict]}</Pill>}
+                        {l.attempt > 1 && <Pill tone="info">2nd try</Pill>}
+                        {due && <Pill tone="warn">Follow-up {l.followups_sent + 1} due</Pill>}
+                        {!due && nextFu && <Pill tone="neutral">Follow-up {l.followups_sent + 1} on {nextFu.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: ctx.organization.timezone })}</Pill>}
+                        {l.status === 'no_reply' && l.cooldown_until && new Date(l.cooldown_until).getTime() > now && l.attempt < 2 &&
+                          <Pill tone="neutral">Back on {new Date(l.cooldown_until).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: ctx.organization.timezone })}</Pill>}
                           <ProspectDialog lead={l} senders={senders} niches={niches} trigger="Edit details" triggerClass="btn-ghost btn-sm" />
                         </div>
                       </header>
@@ -206,7 +220,10 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
                           <ol className="max-h-96 space-y-2 overflow-y-auto">
                             {thread.map((m, i) => (
                               <li key={i} className={`rounded-lg p-2.5 text-sm ${m.direction === 'out' ? 'ml-6 bg-brand/5' : 'mr-6 bg-canvas'}`}>
-                                <p className="mb-1 text-xs font-medium text-ink-soft">{m.direction === 'out' ? 'You' : l.name}</p>
+                                <p className="mb-1 text-xs font-medium text-ink-soft">
+                                  {m.direction === 'out' ? (m.kind === 'first_dm' ? 'You · first DM' : m.kind === 'followup' ? 'You · follow-up' : 'You') : l.name}
+                                  {l.attempt > 1 && <span> · {m.attempt === l.attempt ? '2nd try' : '1st try'}</span>}
+                                </p>
                                 <PlainText text={m.body} />
                               </li>
                             ))}
@@ -215,10 +232,9 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
                       )}
 
                       {dmDue && (l.draft
-                        ? <DmBox key={l.draft} id={l.id} draft={l.draft} profileUrl={link.href} direct={link.direct}
-                            label={l.status === 'accepted' ? 'First DM (Lincoln’s draft — edit freely)' : 'Your reply (Lincoln’s draft — edit freely)'} />
-                        : <DmBox key={`empty-${l.id}`} id={l.id} draft="" profileUrl={link.href} direct={link.direct}
-                            label={l.status === 'accepted' ? 'First DM (write it, or press “Write with Lincoln”)' : 'Your reply'} />)}
+                      ? <DmBox key={l.draft} id={l.id} draft={l.draft} profileUrl={link.href} direct={link.direct} label={dmLabel} />
+                      : <DmBox key={`empty-${l.id}`} id={l.id} draft="" profileUrl={link.href} direct={link.direct}
+                          label={due ? `Follow-up ${l.followups_sent + 1} of 3 (write it, or press “Write with Lincoln”)` : l.status === 'accepted' ? 'First DM (write it, or press “Write with Lincoln”)' : 'Your reply'} />)}
 
                       {(l.about || l.recent_posts || l.notes) && (
                         <details className="text-sm">
@@ -232,10 +248,10 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
                       )}
 
                       <div className="flex flex-wrap items-center gap-2">
-                        {(l.status === 'messaged' || l.status === 'replied' || l.status === 'interested') && (
-                          <PasteReplyDialog id={l.id} name={l.name} again={l.status !== 'messaged'} ready={ready} />
+                      {(l.status === 'messaged' || l.status === 'replied' || l.status === 'interested' || l.status === 'no_reply') && (
+                        <PasteReplyDialog id={l.id} name={l.name} again={l.status === 'replied' || l.status === 'interested'} ready={ready} />
                         )}
-                        <LeadActions lead={l} isAdmin={isAdmin} aiReady={canWrite} />
+                        <LeadActions lead={l} isAdmin={isAdmin} aiReady={canWrite} followupDue={due} />
                       </div>
                     </article>
                   </li>

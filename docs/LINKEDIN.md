@@ -20,7 +20,15 @@ Lincoln's drafts. **Sent** records the text actually sent (after any edits), so
 the conversation on the card is exactly what went out. Every step has an undo
 (Undo request, Undo accepted, Undo last DM, Not interested after all).
 
-Follow-ups (DMs when they don't answer) are not built yet.
+### Follow-ups and second tries
+
+If they never answer the first DM, they move to **Follow up** on day 3, 7 and
+14 after it (Gemini 3.6 Flash writes each: a light nudge, then one with a
+relevant result, then a gracious last one). After follow-up 3 they rest in
+**No reply** for 15 days, then appear in **Second try**: pick a different
+sending ID and they go back to **To connect** for a new blank request from that
+ID (the ID that tried is refused). One second try per person. A reply at any
+point stops the follow-ups. Each follow-up counts in Outreach as a follow-up.
 
 ## Niches
 
@@ -131,4 +139,4 @@ There is no pitch or settings box any more.
   (`set_linkedin_step`, `save_linkedin_draft`, `send_linkedin_message`,
   `unsend_linkedin_message`, `add_linkedin_reply`, …).
 
-Migrations: `20261105000100`–`20261105000600` (500 switches to the DM flow; 600 adds a profile-link column, unused since; 700 strips "(+1)" from companies; 800 adds niches).
+Migrations: `20261105000100`–`20261105000600` (500 switches to the DM flow; 600 adds a profile-link column, unused since; 700 strips "(+1)" from companies; 800 adds niches; 900 moving to an ID; 1000 follow-ups and second tries).

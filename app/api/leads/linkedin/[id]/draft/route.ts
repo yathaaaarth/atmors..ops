@@ -7,9 +7,9 @@
 import { route, unwrap } from '@/lib/api/handler'
 import { ApiError } from '@/lib/api/errors'
 import { requireUuid } from '@/lib/api/params'
-import { draftFirstDm } from '@/lib/linkedin/draft'
+import { draftFirstDm, draftFollowup } from '@/lib/linkedin/draft'
 import { judgeThread } from '@/lib/linkedin/reply'
-import type { LinkedinLead, ThreadMessage } from '@/lib/linkedin/message'
+import { followupDue, type LinkedinLead, type ThreadMessage } from '@/lib/linkedin/message'
 import { linkedinDraftSchema } from '@/lib/validation/schemas'
 
 export const maxDuration = 120
@@ -19,10 +19,11 @@ const fail = (r: { status: number; message: string }) =>
 
 export const POST = route<{ id: string }>({ limit: 60 }, async ({ params, supabase }) => {
   const id = requireUuid(params.id)
-  const { data: lead } = await supabase.from('linkedin_leads').select('id, organization_id, name, headline, company, about, recent_posts, buying_signal, status')
-    .eq('id', id).maybeSingle<Pick<LinkedinLead, 'id' | 'organization_id' | 'name' | 'headline' | 'company' | 'about' | 'recent_posts' | 'buying_signal' | 'status'>>()
+  const { data: lead } = await supabase.from('linkedin_leads').select('id, organization_id, name, headline, company, about, recent_posts, buying_signal, status, first_dm_at, followups_sent, replied_this_attempt, attempt')
+    .eq('id', id).maybeSingle<Pick<LinkedinLead, 'id' | 'organization_id' | 'name' | 'headline' | 'company' | 'about' | 'recent_posts' | 'buying_signal' | 'status' | 'first_dm_at' | 'followups_sent' | 'replied_this_attempt' | 'attempt'>>()
   if (!lead) throw new ApiError(404, 'not_found', 'Prospect not found.')
-  if (!['accepted', 'replied', 'interested'].includes(lead.status)) throw new ApiError(409, 'conflict', 'No DM is due for this person.')
+  const isFollowup = followupDue(lead, Date.now())
+  if (!['accepted', 'replied', 'interested'].includes(lead.status) && !isFollowup) throw new ApiError(409, 'conflict', 'No DM is due for this person.')
 
   let text: string
   if (lead.status === 'accepted') {
@@ -30,8 +31,13 @@ export const POST = route<{ id: string }>({ limit: 60 }, async ({ params, supaba
     if (!r.ok) throw fail(r)
     text = r.message
   } else {
-    const { data: thread } = await supabase.from('linkedin_messages').select('direction, body').eq('lead_id', id)
+    const { data: thread } = await supabase.from('linkedin_messages').select('direction, body').eq('lead_id', id).eq('attempt', lead.attempt)
       .order('created_at').limit(200).returns<Pick<ThreadMessage, 'direction' | 'body'>[]>()
+    if (isFollowup) {
+      const f = await draftFollowup(lead, thread ?? [], lead.followups_sent + 1)
+      if (!f.ok) throw fail(f)
+      return unwrap(await supabase.rpc('save_linkedin_draft', { p_id: id, p_draft: f.message, p_source: 'claude' }))
+    }
     const r = await judgeThread(lead, thread ?? [])
     if (!r.ok) throw fail(r)
     text = r.reply
