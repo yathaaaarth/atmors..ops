@@ -21,7 +21,7 @@ export async function judgeThread(lead: DraftInput, thread: Pick<ThreadMessage, 
   try { parsed = JSON.parse(res.text.replace(/^```(?:json)?\s*|\s*```$/g, '')) } catch { parsed = null }
   const out = Output.safeParse(parsed)
   if (!out.success) return { ok: false, status: 422, message: 'Gemini’s answer didn’t come back in the right shape. Try again.' }
-  const reply = cleanReply(out.data.reply)
+  const reply = cleanReply(out.data.reply, lead.name)
   if (!reply) return { ok: false, status: 422, message: 'Gemini didn’t draft an answer. Try again.' }
   return { ok: true, verdict: out.data.verdict, reason: out.data.reason.replace(/\s+/g, ' ').trim().slice(0, 300), reply }
 }

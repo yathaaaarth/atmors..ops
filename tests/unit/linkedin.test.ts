@@ -1,7 +1,7 @@
 // Lincoln (DM flow): DM checks, the prompts' data fences, the tabs and the
 // input schemas.  Tags: LEADS SEC-INPUT
 import { describe, expect, it } from 'vitest'
-import { buildReplyPrompt, buildUserPrompt, cleanDm, cleanReply, countByView, dmProblem, FIRST_DM_PROMPT, LINCOLN_MODELS, MAX_DM_CHARS, pickView, REPLY_SYSTEM_PROMPT } from '@/lib/linkedin/message'
+import { buildReplyPrompt, buildUserPrompt, capitalizeSentences, cleanDm, cleanReply, countByView, dmProblem, FIRST_DM_PROMPT, firstNameOf, greetingFor, polishDm, LINCOLN_MODELS, MAX_DM_CHARS, pickView, REPLY_SYSTEM_PROMPT } from '@/lib/linkedin/message'
 import { linkedinBulkStepSchema, linkedinLeadSchema, linkedinSendSchema, linkedinStepSchema } from '@/lib/validation/schemas'
 
 const lead = { name: 'Sam Lee', headline: 'Founder at Acme', company: 'Acme', about: 'I build things.', recent_posts: 'Hiring is hard.', buying_signal: 'Posted about the problem we solve' }
@@ -11,7 +11,8 @@ describe('cleanDm', () => {
     expect(cleanDm('  Hi Sam,\n\n\n\nyour post   landed. ')).toBe('Hi Sam,\n\nyour post landed.')
     expect(cleanDm('"Your post on hiring landed."')).toBe('Your post on hiring landed.')
     expect(cleanDm('Message: Your post landed.')).toBe('Your post landed.')
-    expect(cleanReply('x'.repeat(MAX_DM_CHARS + 5))).toHaveLength(MAX_DM_CHARS)
+    expect(cleanReply('x'.repeat(MAX_DM_CHARS + 5), 'Sam Lee')).toHaveLength(MAX_DM_CHARS)
+    expect(cleanReply('sure, here is the link.', 'Sam Lee')).toBe('Hey Sam,\n\nSure, here is the link.')
   })
 })
 
@@ -227,5 +228,37 @@ describe('content helpers', () => {
     expect(contentPersonSchema.safeParse({ kind: 'client', name: 'Jeff', posts_per_week: 3, linkedin_url: 'https://evil.test/x' }).success).toBe(false)
     expect(contentPersonSchema.safeParse({ kind: 'client', name: 'Jeff', posts_per_week: 3 }).success).toBe(true)
     expect(contentPostSchema.safeParse({ person_id: crypto.randomUUID(), topic: 'x', post_url: 'javascript:alert(1)' }).success).toBe(false)
+  })
+})
+
+describe('greeting and capitals', () => {
+  it('finds a first name people would use', () => {
+    expect(firstNameOf('Sam Lee')).toBe('Sam')
+    expect(firstNameOf('Dr. jane DOE, PhD 🚀')).toBe('Jane')
+    expect(firstNameOf('ANTHONY SMITH')).toBe('Anthony')
+    expect(firstNameOf('mary-jane watson')).toBe('Mary-Jane')
+    expect(firstNameOf('DeShawn (DJ) Hall')).toBe('DeShawn')
+    expect(firstNameOf('')).toBe('')
+    expect(greetingFor('')).toBe('Hey there,')
+  })
+  it('puts "Hey <name>," on top and capitalizes every sentence', () => {
+    expect(polishDm('sam, your post on hiring landed. how are you handling it?', 'Sam Lee'))
+      .toBe('Hey Sam,\n\nYour post on hiring landed. How are you handling it?')
+    for (const opener of ['Hi Sam,\n\n', 'Hey there, ', 'Hello Sam.\n', 'Dear Sam Lee,\n'])
+      expect(polishDm(opener + 'a quick thought.', 'Sam Lee')).toBe('Hey Sam,\n\nA quick thought.')
+  })
+  it('is safe to run twice', () => {
+    const once = polishDm('one thing. two things.', 'Sam Lee')
+    expect(polishDm(once, 'Sam Lee')).toBe(once)
+  })
+  it('leaves links, brands and abbreviations alone', () => {
+    expect(capitalizeSentences('we help, e.g. the posts, i.e. yours. see calendly.com/meet-atmors/20min. iPhone teams? i think so.\nthe team'))
+      .toBe('We help, e.g. the posts, i.e. yours. See calendly.com/meet-atmors/20min. iPhone teams? I think so.\nThe team')
+  })
+  it('tells the model its greeting and capitals rules', () => {
+    expect(FIRST_DM_PROMPT).toMatch(/Hey <first name>,/)
+    expect(FIRST_DM_PROMPT).toMatch(/Start every sentence with a capital letter/)
+    expect(REPLY_SYSTEM_PROMPT).toMatch(/Hey <first name>,/)
+    expect(buildUserPrompt(lead)).toMatch(/First name: Sam/)
   })
 })
