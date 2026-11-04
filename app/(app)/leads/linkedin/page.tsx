@@ -6,14 +6,14 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
-import { loadLinkedinLeads, loadNiches, loadSettings, loadThreads } from '@/lib/linkedin/load'
+import { loadLinkedinLeads, loadNiches, loadThreads } from '@/lib/linkedin/load'
 import { loadIds } from '@/lib/outreach/load'
 import { geminiReady } from '@/lib/linkedin/ai'
-import { countByView, DAILY_SOFT_CAP, LINCOLN_MODELS, pickView, profileLink, STATUS_LABEL, VERDICT_LABEL, VIEWS, type LinkedinLead, type ViewKey } from '@/lib/linkedin/message'
+import { countByView, DAILY_SOFT_CAP, pickView, profileLink, STATUS_LABEL, VERDICT_LABEL, VIEWS, type LinkedinLead, type ViewKey } from '@/lib/linkedin/message'
 import { dateInZone } from '@/lib/dates'
 import { EmptyState, Notice } from '@/components/ui/states'
 import { Pill, PlainText } from '../ui'
-import { AddNiche, BulkStep, DmBox, LeadActions, NicheAdmin, PitchForm, ProspectDialog } from './controls'
+import { AddNiche, BulkStep, DmBox, LeadActions, NicheAdmin, ProspectDialog } from './controls'
 import { PasteDialog, WriteAll } from './paste-dialog'
 import { PasteReplyDialog } from './reply-dialog'
 
@@ -38,7 +38,7 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
   const ctx = await requireContext(['admin', 'reviewer'])
   const org = ctx.organization.id
   const isAdmin = ctx.role === 'admin'
-  const [allLeads, { pitch }, ids, niches, sp] = await Promise.all([loadLinkedinLeads(org), loadSettings(org), loadIds(org), loadNiches(org), searchParams])
+  const [allLeads, ids, niches, sp] = await Promise.all([loadLinkedinLeads(org), loadIds(org), loadNiches(org), searchParams])
   // Niche filter: ?niche=<id>, ?niche=none (no niche), or all.
   const niche = niches.find((n) => n.id === sp.niche) ?? null
   const nicheKey = niche ? niche.id : sp.niche === 'none' ? 'none' : ''
@@ -54,7 +54,7 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
     return `/leads/linkedin${s ? `?${s}` : ''}`
   }
   const ready = geminiReady()
-  const canWrite = ready && Boolean(pitch)
+  const canWrite = ready
 
   const counts = countByView(leads)
   const view = pickView(sp.show, counts)
@@ -109,7 +109,6 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
       </div>
 
       <div className="mb-4 space-y-2">
-        {!pitch && <Notice tone="warn">Lincoln needs to know what you offer before it can write DMs.{isAdmin ? ' Add it in Lincoln settings below.' : ' An admin adds it.'}</Notice>}
         {!ready && <Notice tone="info">Gemini isn’t connected yet (GEMINI_API_KEY in Vercel). Until then, write DMs yourself; pasting pages and judging replies need it.</Notice>}
         {requestedToday.size > 0 && (
           <ul className="flex flex-wrap gap-2 text-sm" aria-label="Requests sent today">
@@ -122,22 +121,6 @@ export default async function LinkedinPage({ searchParams }: { searchParams: Pro
             ))}
           </ul>
         )}
-        <details className="card" open={!pitch && isAdmin}>
-          <summary className="cursor-pointer text-sm font-medium">
-            Lincoln settings <span className="font-normal text-ink-soft">{pitch ? '' : '· pitch missing'}</span>
-          </summary>
-          <div className="mt-3 grid gap-5 md:grid-cols-2">
-            <div>
-              <h3 className="label">What you offer <span className="font-normal text-ink-soft">(used in every DM)</span></h3>
-              {isAdmin ? <PitchForm pitch={pitch} /> : <p className="text-sm">{pitch || 'Not set yet.'}</p>}
-            </div>
-            <ul className="space-y-1.5 text-sm md:pt-6" aria-label="Models">
-              {Object.values(LINCOLN_MODELS).map((m) => (
-                <li key={m.id}><span className="font-medium">{m.label}</span> <span className="text-ink-soft">· {m.job}</span></li>
-              ))}
-            </ul>
-          </div>
-        </details>
       </div>
 
       {view === 'connect' && <BulkStep people={people} step="request" label="Mark several as requested" aiReady={canWrite} />}

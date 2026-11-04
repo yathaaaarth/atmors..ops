@@ -13,8 +13,8 @@ const { $schema: _ignored, ...SCHEMA } = z.toJSONSchema(Output) as Record<string
 
 export type JudgeResult = { ok: true; verdict: ReplyVerdict; reason: string; reply: string } | { ok: false; status: number; message: string }
 
-export async function judgeThread(lead: DraftInput, thread: Pick<ThreadMessage, 'direction' | 'body'>[], pitch: string): Promise<JudgeResult> {
-  const res = await ask(LINCOLN_MODELS.replies.id, REPLY_SYSTEM_PROMPT, [{ role: 'user', text: buildReplyPrompt(lead, thread, pitch) }],
+export async function judgeThread(lead: DraftInput, thread: Pick<ThreadMessage, 'direction' | 'body'>[]): Promise<JudgeResult> {
+  const res = await ask(LINCOLN_MODELS.replies.id, REPLY_SYSTEM_PROMPT, [{ role: 'user', text: buildReplyPrompt(lead, thread) }],
     { json: SCHEMA, maxTokens: 4000, timeoutMs: 60_000 })
   if (!res.ok) return res
   let parsed: unknown

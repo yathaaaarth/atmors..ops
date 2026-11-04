@@ -29,12 +29,6 @@ export async function loadNiches(orgId: string) {
   return data ?? []
 }
 
-export async function loadSettings(orgId: string) {
-  const supabase = await createClient()
-  const { data } = await supabase.from('linkedin_settings').select('pitch').eq('organization_id', orgId).maybeSingle<{ pitch: string }>()
-  return { pitch: data?.pitch ?? '' }
-}
-
 /** Messages waiting to be sent (the Lincoln button's count): first DMs and replies. */
 export async function linkedinWaiting(orgId: string) {
   const supabase = await createClient()

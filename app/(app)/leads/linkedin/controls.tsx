@@ -58,22 +58,6 @@ export async function draftMany(ids: string[], onProgress: (done: number) => voi
   return { failed, lastError }
 }
 
-export function PitchForm({ pitch }: { pitch: string }) {
-  const { busy, run } = useAction()
-  const id = useId()
-  return (
-    <form
-      className="space-y-2"
-      onSubmit={(e) => { e.preventDefault(); void run('pitch', '/api/leads/linkedin/pitch', 'POST', { pitch: String(new FormData(e.currentTarget).get('pitch') ?? '') }, 'Pitch saved') }}
-    >
-      <label htmlFor={id} className="sr-only">What you offer</label>
-      <textarea id={id} name="pitch" className="input min-h-20" maxLength={1000} defaultValue={pitch}
-        placeholder="e.g. Done-for-you LinkedIn personal branding for founders: content, growth and profile optimization." />
-      <button type="submit" className="btn-secondary btn-sm" disabled={busy}>{busy ? 'Saving…' : 'Save pitch'}</button>
-    </form>
-  )
-}
-
 /** Add a prospect, or (with `lead`) edit their details. */
 export function ProspectDialog({ lead, senders, niches, defaultNiche, trigger, triggerClass = 'btn-primary' }: { lead?: LinkedinLead; senders: Sender[]; niches: Niche[]; defaultNiche?: string | null; trigger: string; triggerClass?: string }) {
   const ref = useRef<HTMLDialogElement>(null)

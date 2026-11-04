@@ -10,8 +10,8 @@ const MAX_FIXES = 2
 
 export type DraftResult = { ok: true; message: string } | { ok: false; status: number; message: string }
 
-export async function draftFirstDm(lead: DraftInput, pitch: string): Promise<DraftResult> {
-  const turns: Turn[] = [{ role: 'user', text: buildUserPrompt(lead, pitch) }]
+export async function draftFirstDm(lead: DraftInput): Promise<DraftResult> {
+  const turns: Turn[] = [{ role: 'user', text: buildUserPrompt(lead) }]
   for (let attempt = 0; attempt <= MAX_FIXES; attempt++) {
     const res = await ask(LINCOLN_MODELS.notes.id, FIRST_DM_PROMPT, turns, { maxTokens: 4000, timeoutMs: 40_000 })
     if (!res.ok) return res

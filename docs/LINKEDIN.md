@@ -80,19 +80,30 @@ Free tier: $0, but with daily request limits (Lincoln shows "limit reached";
 continue later), and Google may use what is sent (prospects' names, posts and
 replies) to improve its products. The paid tier doesn't.
 
+## What Lincoln knows about Atmors
+
+Built in, from atmors.com (`lib/linkedin/atmors.ts`): what Atmors does, the
+three services, the four-step process, why Atmors, the published results
+(180,000+ followers, 187% average growth, Jeff Ryan, Derek White, …) and the
+30-minute booking link. DMs speak as "we" at Atmors so they work from any
+sender's account. Lincoln never states prices, packages or guarantees (the
+site doesn't publish them); it offers a short call instead. Only qualified
+prospects get the booking link. Update `atmors.ts` when the site changes.
+There is no pitch or settings box any more.
+
 ## Who can do what
 
 | | Admin | Reviewer | Member |
 |---|---|---|---|
 | See Lincoln and work the whole flow (steps, DMs, replies) | yes | yes | no |
-| Delete prospects, set the pitch | yes | no | no |
+| Delete prospects, rename or delete niches | yes | no | no |
 
 ## Setup
 
 - Vercel → Settings → Environment Variables: `GEMINI_API_KEY` (from
   aistudio.google.com → Get API key), then redeploy. Without it, DMs are
   written by hand, and pasting pages and judging replies are off.
-- Lincoln settings: an admin fills in **What you offer** (used in every DM).
+- Nothing else: Lincoln already knows Atmors (see below).
 
 ## Safety
 

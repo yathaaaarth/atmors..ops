@@ -23,19 +23,16 @@ export const POST = route<{ id: string }>({ limit: 60 }, async ({ params, supaba
     .eq('id', id).maybeSingle<Pick<LinkedinLead, 'id' | 'organization_id' | 'name' | 'headline' | 'company' | 'about' | 'recent_posts' | 'buying_signal' | 'status'>>()
   if (!lead) throw new ApiError(404, 'not_found', 'Prospect not found.')
   if (!['accepted', 'replied', 'interested'].includes(lead.status)) throw new ApiError(409, 'conflict', 'No DM is due for this person.')
-  const { data: settings } = await supabase.from('linkedin_settings').select('pitch').eq('organization_id', lead.organization_id).maybeSingle<{ pitch: string }>()
-  const pitch = settings?.pitch ?? ''
-  if (!pitch.trim()) throw new ApiError(422, 'validation', 'Add what you offer (Lincoln settings) first.')
 
   let text: string
   if (lead.status === 'accepted') {
-    const r = await draftFirstDm(lead, pitch)
+    const r = await draftFirstDm(lead)
     if (!r.ok) throw fail(r)
     text = r.message
   } else {
     const { data: thread } = await supabase.from('linkedin_messages').select('direction, body').eq('lead_id', id)
       .order('created_at').limit(200).returns<Pick<ThreadMessage, 'direction' | 'body'>[]>()
-    const r = await judgeThread(lead, thread ?? [], pitch)
+    const r = await judgeThread(lead, thread ?? [])
     if (!r.ok) throw fail(r)
     text = r.reply
   }
