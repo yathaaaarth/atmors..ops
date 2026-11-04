@@ -44,3 +44,8 @@ secure_password_change = true
 email_sent = 30
 token_verifications = 30
 sign_in_sign_ups = 30
+
+# Called by pg_cron with the scheduler token from Vault (checked inside the
+# function), not a user JWT.
+[functions.calendly-watch]
+verify_jwt = false
