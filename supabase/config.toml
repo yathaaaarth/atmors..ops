@@ -49,3 +49,8 @@ sign_in_sign_ups = 30
 # function), not a user JWT.
 [functions.calendly-watch]
 verify_jwt = false
+
+# Called by kie.ai (callback, per-job token) and pg_cron (Vault token) as
+# well as admins (their session, checked in the database).
+[functions.content-image]
+verify_jwt = false

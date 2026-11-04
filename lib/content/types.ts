@@ -36,3 +36,18 @@ export function stepStage(s: Stage, dir: 1 | -1): Stage | null {
   const i = STAGES.indexOf(s) + dir
   return i >= 0 && i < STAGES.length ? STAGES[i]! : null
 }
+
+export const IMAGE_MODELS = [
+  { id: 'gpt-image-2-text-to-image', label: 'GPT Image 2', cost: '≈ $0.03', note: 'Best when the image has words in it' },
+  { id: 'nano-banana-pro', label: 'Nano Banana Pro', cost: '≈ $0.09', note: 'Richest, most detailed images' },
+] as const
+export type ImageModel = (typeof IMAGE_MODELS)[number]['id']
+export const IMAGE_SHAPES = [
+  { id: '1:1', label: 'Square 1:1' },
+  { id: '4:5', label: 'Portrait 4:5', hint: 'takes the most room in the feed' },
+  { id: '16:9', label: 'Landscape 16:9' },
+] as const
+export type ContentMedia = {
+  id: string; post_id: string; model: ImageModel; aspect_ratio: '1:1' | '4:5' | '16:9'; status: 'pending' | 'ready' | 'failed'
+  storage_path: string | null; error: string | null; created_at: string
+}

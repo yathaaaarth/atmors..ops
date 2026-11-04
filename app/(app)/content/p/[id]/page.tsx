@@ -5,13 +5,14 @@ import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
 import { getMembers, nameMap } from '@/lib/data/members'
-import { loadPerson, loadPosts } from '@/lib/content/load'
+import { loadMedia, loadPerson, loadPosts } from '@/lib/content/load'
 import { KIND_LABEL, STAGE_LABEL, STAGES } from '@/lib/content/types'
 import { dateInZone, formatDate } from '@/lib/dates'
 import { uuid } from '@/lib/validation/schemas'
 import { Pill, PlainText } from '../../../leads/ui'
 import { DeleteBin, PersonDialog, PostDialog, StageMover } from '../../controls'
 import { DraftDialog, IdeasButton, VoiceDialog } from '../../ai-controls'
+import { ImageDialog, MediaStrip } from '../../image-controls'
 import { voiceComplete } from '@/lib/content/ai'
 
 export const metadata: Metadata = { title: 'Board · Content' }
@@ -23,6 +24,7 @@ export default async function ContentBoard({ params }: { params: Promise<{ id: s
   const org = ctx.organization.id
   const [person, posts, members] = await Promise.all([loadPerson(org, id), loadPosts(org, { personId: id }), getMembers(org)])
   if (!person) notFound()
+  const media = await loadMedia(org, posts.map((p) => p.id))
   const names = nameMap(members)
   const team = members.filter((m) => m.status === 'active' && !m.removed).map((m) => ({ id: m.user_id, name: m.name }))
   const today = dateInZone(ctx.organization.timezone)
@@ -75,6 +77,7 @@ export default async function ContentBoard({ params }: { params: Promise<{ id: s
                       <p className="font-medium break-words">{p.topic}</p>
                       {p.angle && <p className="text-xs text-ink-soft break-words">{p.angle}</p>}
                       {p.draft && <p className="line-clamp-3 whitespace-pre-line rounded-md bg-canvas px-2 py-1.5 text-xs break-words">{p.draft}</p>}
+                      <MediaStrip media={media.filter((m) => m.post_id === p.id)} />
                       <p className="flex flex-wrap gap-1.5 text-xs text-ink-soft">
                         {p.due_date && (late ? <Pill tone="danger">Due {formatDate(p.due_date)}</Pill> : <span>Due {formatDate(p.due_date)}</span>)}
                         {p.owner_id && <span>· {names.get(p.owner_id) ?? '—'}</span>}
@@ -89,6 +92,7 @@ export default async function ContentBoard({ params }: { params: Promise<{ id: s
                       <div className="flex flex-wrap items-center gap-1">
                         <StageMover id={p.id} stage={p.stage} />
                         <DraftDialog post={p} ready={ready} personName={person.name} />
+                        <ImageDialog postId={p.id} hasText={Boolean(p.draft)} />
                         <PostDialog post={p} personId={person.id} members={team} trigger="Edit" triggerClass="btn-ghost btn-sm" />
                         <DeleteBin path={`/api/content/posts/${p.id}`} label="Delete post" title="Delete this post?" description={p.topic} />
                       </div>
