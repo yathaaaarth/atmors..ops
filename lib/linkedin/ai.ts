@@ -73,12 +73,20 @@ async function askOnce(model: string, system: string, turns: Turn[], opts: { jso
 
 /**
  * Ask a Gemini model; `json` asks for JSON matching that JSON Schema (the
- * caller still validates it). Busy or limited models are retried and then
- * swapped for a fallback, all within a budget of about 1.5× `timeoutMs`.
+ * caller still validates it). Busy or limited models are swapped for a
+ * fallback, within a time budget.
+ *
+ * Priority (Lincoln is the business-critical user of Gemini; Content yields):
+ *  - 'high' (default, Lincoln): a busy model is swapped for the next one at
+ *    once, no pause; budget 1.3× `timeoutMs`.
+ *  - 'low' (Content): a busy model gets one more try after a short pause
+ *    before swapping, and a daily-limit error (429) stops instead of moving
+ *    on, so Content never burns through the free quota Lincoln needs.
  */
-export async function ask(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; timeoutMs: number }): Promise<AskResult> {
+export async function ask(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; timeoutMs: number; priority?: 'high' | 'low' }): Promise<AskResult> {
   if (!geminiReady()) return { ok: false, status: 503, message: 'Gemini isn’t set up yet: add GEMINI_API_KEY in Vercel, then redeploy.' }
-  const deadline = Date.now() + Math.round(opts.timeoutMs * 1.5)
+  const low = opts.priority === 'low'
+  const deadline = Date.now() + Math.round(opts.timeoutMs * (low ? 1.5 : 1.3))
   const models = [model, ...(FALLBACKS[model] ?? [])]
   let last: Attempt | null = null
   for (let m = 0; m < models.length; m++) {
@@ -88,8 +96,11 @@ export async function ask(model: string, system: string, turns: Turn[], opts: { 
       const r = await askOnce(models[m]!, system, turns, opts, Math.min(opts.timeoutMs, left))
       if (r.ok || !('next' in r)) return r
       last = r
-      if (r.next === 'other') break // straight to the next model
-      await new Promise((ok) => setTimeout(ok, RETRY_PAUSE_MS)) // busy: one more go on this model
+      if (low && r.status === 429) {
+        return { ok: false, status: 429, message: 'Gemini’s free limit is reached for now. Content waits so Lincoln keeps working; try again later.' }
+      }
+      if (r.next === 'other' || !low) break // next model at once (always, for Lincoln)
+      await new Promise((ok) => setTimeout(ok, RETRY_PAUSE_MS)) // Content: one more go on this model
     }
   }
   const s = last?.status ?? 503
