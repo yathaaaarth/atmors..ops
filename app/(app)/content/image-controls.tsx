@@ -1,5 +1,5 @@
 'use client'
-// Content images: "Make image" (free Cloudflare Flux, or Muapi), "Upload
+// Content images: "Make image" (free Cloudflare Workers AI models), "Upload
 // image" (e.g. made in the Gemini app) and the post's image strip. Talks to
 // Supabase straight from the browser (the content-image Edge Function, the
 // content_media table under RLS, the private bucket), so none of it uses
@@ -78,14 +78,14 @@ export function ImageDialog({ postId, hasText }: { postId: string; hasText: bool
       <dialog ref={ref} aria-labelledby={`${fid}-h`} className="sheet sm:w-[min(32rem,calc(100vw-2rem))]">
         <form onSubmit={submit} className="space-y-3 p-4">
           <h2 id={`${fid}-h`} className="h2">Make an image for this post</h2>
-          <p className="muted">{hasText ? 'Made from the post text.' : 'Made from the topic. Writing the post first gives a better image.'} The free model has a daily allowance; the others are paid per image from your Muapi credit.</p>
+          <p className="muted">{hasText ? 'Made from the post text.' : 'Made from the topic. Writing the post first gives a better image.'} All models are free and share Cloudflare’s daily allowance (it resets at 05:30 IST); heavier models use more of it. If one fails, a quick square draft is made instead.</p>
           <fieldset>
             <legend className="label">Model</legend>
             <div className="space-y-1.5">
               {IMAGE_MODELS.map((m, i) => (
                 <label key={m.id} className="flex items-start gap-2 rounded-lg border border-line p-2.5 text-sm">
                   <input type="radio" name="model" value={m.id} defaultChecked={i === 0} className="mt-0.5" />
-                  <span><b>{m.label}</b> <span className="text-ink-soft">· {m.cost} · {m.note}</span></span>
+                  <span><b>{m.label}</b> <span className="text-ink-soft">· {m.note} · {m.perDay}</span></span>
                 </label>
               ))}
             </div>
@@ -99,7 +99,7 @@ export function ImageDialog({ postId, hasText }: { postId: string; hasText: bool
                 </label>
               ))}
             </div>
-            <p className="mt-1 text-xs text-ink-soft">Portrait 4:5 takes the most room in the LinkedIn feed. If the free model is busy it falls back to an older one that makes squares.</p>
+            <p className="mt-1 text-xs text-ink-soft">Portrait 4:5 takes the most room in the LinkedIn feed. Flux 1 Schnell always makes squares.</p>
           </fieldset>
           <div>
             <label htmlFor={`${fid}-s`} className="label">What to show (optional)</label>

@@ -37,13 +37,17 @@ export function stepStage(s: Stage, dir: 1 | -1): Stage | null {
   return i >= 0 && i < STAGES.length ? STAGES[i]! : null
 }
 
+/** Free Cloudflare Workers AI models. They share 10,000 free neurons a day;
+ *  "a day" is roughly how many 4:5 images that allowance buys with only that model. */
 export const IMAGE_MODELS = [
-  { id: 'cf-flux-2-klein', label: 'Free (FLUX.2, Cloudflare)', cost: 'Free', note: 'Sharp and detailed, any shape; about 60 a day' },
-  { id: 'gpt-image-2-text-to-image', label: 'GPT Image 2', cost: '≈ $0.03', note: 'Best when the image has words in it (portrait is 3:4)' },
-  { id: 'nano-banana-pro', label: 'Nano Banana Pro', cost: '≈ $0.12', note: 'Richest, most detailed images' },
-  { id: 'flux-schnell-image', label: 'Flux Schnell', cost: '≈ $0.003', note: 'Very cheap and fast; for quick drafts, weak at text' },
+  { id: 'cf-flux-2-klein', label: 'FLUX.2 Klein 4B', perDay: '~60 a day', note: 'Sharp and fast. Best everyday choice' },
+  { id: 'cf-flux-2-klein-9b', label: 'FLUX.2 Klein 9B', perDay: '~7 a day', note: 'More detail than 4B' },
+  { id: 'cf-phoenix', label: 'Leonardo Phoenix', perDay: '~3 a day', note: 'Follows the prompt closely, clear text' },
+  { id: 'cf-lucid-origin', label: 'Leonardo Lucid Origin', perDay: '~2 a day', note: 'Best when the image has words in it' },
+  { id: 'cf-flux-2-dev', label: 'FLUX.2 Dev', perDay: '~1 a day', note: 'Most realistic and detailed' },
+  { id: 'cf-flux-1-schnell', label: 'Flux 1 Schnell', perDay: '~200 a day', note: 'Quick drafts, square only, lower quality' },
 ] as const
-export type ImageModel = (typeof IMAGE_MODELS)[number]['id'] | 'cf-flux-1-schnell'
+export type ImageModel = (typeof IMAGE_MODELS)[number]['id'] | 'flux-schnell-image' | 'gpt-image-2-text-to-image' | 'nano-banana-pro'
 export const IMAGE_SHAPES = [
   { id: '1:1', label: 'Square 1:1' },
   { id: '4:5', label: 'Portrait 4:5', hint: 'takes the most room in the feed' },
