@@ -15,6 +15,7 @@ import { EnterToSubmit } from '@/components/layout/enter-to-submit'
 import { OrgSwitcher } from '@/components/layout/org-switcher'
 import { MobileBell, MobileNav } from '@/components/layout/mobile-nav'
 import { LogoMark } from '@/components/ui/icons'
+import { InstallBanner } from '@/components/layout/install-app'
 
 export const dynamic = 'force-dynamic'
 
@@ -56,6 +57,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
         <AppNav role={ctx.role} unread={unread.count ?? 0} pendingReviews={pending.count ?? 0} />
       </header>
+      <InstallBanner />
       <main id="main">{children}</main>
       <MobileNav role={ctx.role} pendingReviews={pending.count ?? 0} account={{ name, role: ctx.role }} />
       <Suspense fallback={null}><NavProgress /></Suspense>

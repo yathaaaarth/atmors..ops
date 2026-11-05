@@ -62,6 +62,54 @@ function Installed({ compact, children }: { compact: boolean; children?: React.R
   )
 }
 
+const BANNER_KEY = 'ops-install-banner-dismissed'
+const BANNER_SNOOZE_MS = 14 * 86_400_000
+
+/**
+ * A slim top banner offering one-tap install, shown only when the browser
+ * itself says the app isn't installed at this address (its install prompt
+ * fired) — e.g. right after OPS moved to a new address and the old app icon
+ * now opens it with an address bar. Hidden inside the installed app and for
+ * two weeks after "Not now".
+ */
+export function InstallBanner() {
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    if (isInstalled()) return
+    let snoozed = false
+    try { snoozed = Date.now() - Number(localStorage.getItem(BANNER_KEY) ?? 0) < BANNER_SNOOZE_MS } catch {}
+    if (snoozed) return
+    const sync = () => setShow(deferred !== null)
+    sync()
+    listeners.add(sync)
+    const onInstalled = () => { remember(true); setShow(false) }
+    window.addEventListener('appinstalled', onInstalled)
+    return () => { listeners.delete(sync); window.removeEventListener('appinstalled', onInstalled) }
+  }, [])
+  if (!show) return null
+
+  async function install() {
+    const p = deferred
+    if (!p) return setShow(false)
+    deferred = null
+    await p.prompt()
+    if ((await p.userChoice).outcome === 'accepted') remember(true)
+    setShow(false)
+  }
+  function later() {
+    try { localStorage.setItem(BANNER_KEY, String(Date.now())) } catch {}
+    setShow(false)
+  }
+  return (
+    <div role="region" aria-label="Install the app" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-brand/30 bg-brand/10 px-3 py-2 text-sm">
+      <IconDownload className="size-4 shrink-0 text-brand" />
+      <span className="min-w-0 flex-1">Install <b>Atmors Ops</b> as an app for a cleaner window and pop-up notifications. If you had the old app, remove it after.</span>
+      <button type="button" className="btn-primary btn-sm" onClick={install}>Install</button>
+      <button type="button" className="btn-ghost btn-sm" onClick={later}>Not now</button>
+    </div>
+  )
+}
+
 export function InstallApp({ compact = false }: { compact?: boolean }) {
   const [state, setState] = useState<'unknown' | 'standalone' | 'installed' | 'ios' | 'android' | 'desktop-site' | 'other'>('unknown')
   const [canPrompt, setCanPrompt] = useState(false)
