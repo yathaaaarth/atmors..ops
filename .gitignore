@@ -17,3 +17,6 @@ supabase/.branches/
 
 # Harvey sync script row fingerprints (local only)
 .harvey-sync/
+
+# Catalyst deploy workspace (holds secrets in app-config.json)
+/deploy/
