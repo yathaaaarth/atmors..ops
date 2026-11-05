@@ -47,3 +47,12 @@ export function serverEnv() {
   })
   return cached
 }
+
+/**
+ * The public address of the app, for redirects and links in emails. Never take
+ * it from the request: behind AppSail the server sees itself as
+ * http://0.0.0.0:9000, and a forged Host header must not steer sign-in links.
+ */
+export function appOrigin() {
+  return new URL(serverEnv().APP_URL).origin
+}

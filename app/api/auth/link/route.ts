@@ -24,7 +24,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { publicEnv } from '@/lib/env'
 import { isSameOrigin } from '@/lib/api/origin'
 import { rateLimit } from '@/lib/api/rate-limit'
-import { serverEnv } from '@/lib/server-env'
+import { appOrigin, serverEnv } from '@/lib/server-env'
 import { safeNextPath } from '@/lib/validation/schemas'
 import { ACCESS_MESSAGE, ACCESS_TITLE, LINK_LIMITS, decideAccess } from '@/lib/auth/access'
 
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
     return reply({ status: access })
   }
 
-  const origin = new URL(req.url).origin
+  const origin = appOrigin()
   const env = serverEnv()
   if (reset && profile && env.RESEND_API_KEY && env.EMAIL_FROM) {
     const sent = await emailResetCode(admin, email, env.RESEND_API_KEY, env.EMAIL_FROM)

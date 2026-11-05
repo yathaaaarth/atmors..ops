@@ -9,11 +9,11 @@ import { route, unwrap } from '@/lib/api/handler'
 import { apiContext } from '@/lib/api/context'
 import { inviteSchema } from '@/lib/validation/schemas'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { serverEnv } from '@/lib/server-env'
+import { appOrigin, serverEnv } from '@/lib/server-env'
 import { publicEnv } from '@/lib/env'
 import { describeSupabaseKey } from '@/lib/supabase/key-info'
 
-export const POST = route({ body: inviteSchema, limit: 20 }, async ({ req, body, supabase }) => {
+export const POST = route({ body: inviteSchema, limit: 20 }, async ({ body, supabase }) => {
   const ctx = await apiContext(['admin'])
   const invitation = unwrap(
     await supabase.rpc('invite_member', { p_organization_id: ctx.organization.id, p_email: body.email, p_role: body.role }),
@@ -25,8 +25,7 @@ export const POST = route({ body: inviteSchema, limit: 20 }, async ({ req, body,
     emailIssue = 'not_configured'
     console.error('[invite] SUPABASE_SERVICE_ROLE_KEY is not set; invitation email not sent')
   } else {
-    // The site the admin is on (same as sign-in links), so a stale APP_URL can't break invites.
-    const redirectTo = `${new URL(req.url).origin}/auth/callback?next=/onboarding`
+    const redirectTo = `${appOrigin()}/auth/callback?next=/onboarding`
     let { error } = await createAdminClient().auth.admin.inviteUserByEmail(body.email, { redirectTo })
     if (error && /already|registered|exists/i.test(error.message)) {
       ;({ error } = await createClient(publicEnv.NEXT_PUBLIC_SUPABASE_URL, publicEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } })

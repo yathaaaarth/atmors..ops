@@ -6,6 +6,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import type { EmailOtpType } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { safeNextPath } from '@/lib/validation/schemas'
+import { appOrigin } from '@/lib/server-env'
 
 const ALLOWED: EmailOtpType[] = ['email', 'magiclink', 'invite', 'recovery', 'email_change']
 
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
   if (tokenHash && type && ALLOWED.includes(type) && tokenHash.length <= 256) {
     const supabase = await createClient()
     const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash })
-    if (!error) return NextResponse.redirect(new URL(type === 'invite' ? '/onboarding' : next, url.origin))
+    if (!error) return NextResponse.redirect(new URL(type === 'invite' ? '/onboarding' : next, appOrigin()))
   }
-  return NextResponse.redirect(new URL('/login?error=link', url.origin))
+  return NextResponse.redirect(new URL('/login?error=link', appOrigin()))
 }

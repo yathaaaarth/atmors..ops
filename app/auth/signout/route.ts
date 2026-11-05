@@ -2,7 +2,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { isSameOrigin } from '@/lib/api/origin'
-import { serverEnv } from '@/lib/server-env'
+import { appOrigin, serverEnv } from '@/lib/server-env'
 
 export async function POST(req: NextRequest) {
   const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host')
@@ -11,5 +11,5 @@ export async function POST(req: NextRequest) {
   }
   const supabase = await createClient()
   await supabase.auth.signOut()
-  return NextResponse.redirect(new URL('/login', req.url), { status: 303 })
+  return NextResponse.redirect(new URL('/login', appOrigin()), { status: 303 })
 }
