@@ -2,5 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": [
     "bom1"
+  ],
+  "redirects": [
+    {
+      "source": "/((?!sw.js$|manifest.webmanifest$|icons/).*)",
+      "destination": "https://ops-50047457982.development.catalystappsail.in/$1",
+      "permanent": false
+    }
   ]
 }
