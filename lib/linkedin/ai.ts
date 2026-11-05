@@ -18,6 +18,8 @@ export const FALLBACKS: Record<string, string[]> = {
   'gemini-3.5-flash-lite': ['gemini-3.6-flash', 'gemini-3.8-flash'],
 }
 const RETRY_PAUSE_MS = 1500
+/** Lighter, lower-quality models: fine for reading pages, never for writing DMs. */
+const LIGHT_MODELS = new Set(['gemini-3.5-flash-lite'])
 const MIN_ATTEMPT_MS = 10_000
 
 let google: GoogleGenAI | undefined
@@ -37,6 +39,11 @@ export function retryKind(status: number, timedOut: boolean): 'same' | 'other' |
 }
 
 type Thinking = 'minimal' | 'low'
+
+/** The model, then its stand-ins; with topOnly the lighter models are left out. */
+export function modelChain(model: string, topOnly: boolean) {
+  return [model, ...(FALLBACKS[model] ?? [])].filter((m, i) => i === 0 || !topOnly || !LIGHT_MODELS.has(m))
+}
 
 async function askOnce(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; thinking?: Thinking }, timeoutMs: number): Promise<Attempt> {
   google ??= new GoogleGenAI({ apiKey: serverEnv().GEMINI_API_KEY! })
@@ -91,11 +98,12 @@ async function askOnce(model: string, system: string, turns: Turn[], opts: { jso
  *    before swapping, and a daily-limit error (429) stops instead of moving
  *    on, so Content never burns through the free quota Lincoln needs.
  */
-export async function ask(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; timeoutMs: number; priority?: 'high' | 'low'; thinking?: Thinking }): Promise<AskResult> {
+export async function ask(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; timeoutMs: number; priority?: 'high' | 'low'; thinking?: Thinking; topModelsOnly?: boolean }): Promise<AskResult> {
   if (!geminiReady()) return { ok: false, status: 503, message: 'Gemini isn’t set up yet: add GEMINI_API_KEY in Vercel, then redeploy.' }
   const low = opts.priority === 'low'
   const deadline = Date.now() + Math.round(opts.timeoutMs * (low ? 1.5 : 1.3))
-  const models = [model, ...(FALLBACKS[model] ?? [])]
+  // Writing that people read (Lincoln's DMs) never falls back to the lighter Flash-Lite model.
+  const models = modelChain(model, opts.topModelsOnly ?? false)
   let last: Attempt | null = null
   for (let m = 0; m < models.length; m++) {
     for (let tryNo = 0; tryNo < 2; tryNo++) {
@@ -114,5 +122,6 @@ export async function ask(model: string, system: string, turns: Turn[], opts: { 
   const s = last?.status ?? 503
   if (s === 429) return { ok: false, status: 429, message: 'Gemini’s free limit is reached on every model for now. Try again in a while.' }
   if (s === 504) return { ok: false, status: 504, message: 'Gemini took too long. Try again.' }
+  if (opts.topModelsOnly) return { ok: false, status: 503, message: 'Gemini’s best models are busy right now, so Lincoln waited instead of writing a weaker message. Try again in a minute.' }
   return { ok: false, status: 503, message: 'Gemini is very busy right now (every model we tried). Try again in a minute.' }
 }

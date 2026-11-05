@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
-const { FALLBACKS, retryKind } = await import('@/lib/linkedin/ai')
+const { FALLBACKS, modelChain, retryKind } = await import('@/lib/linkedin/ai')
 
 describe('retryKind', () => {
   it('retries busy models once, moves on for limits and timeouts, stops otherwise', () => {
@@ -22,5 +22,13 @@ describe('FALLBACKS', () => {
       expect(FALLBACKS[m]).toHaveLength(2)
       expect(FALLBACKS[m]).not.toContain(m)
     }
+  })
+})
+
+describe('modelChain', () => {
+  it('never lets Lincoln’s DMs fall back to the light model', () => {
+    expect(modelChain('gemini-3.8-flash', true)).toEqual(['gemini-3.8-flash', 'gemini-3.6-flash'])
+    expect(modelChain('gemini-3.6-flash', true)).toEqual(['gemini-3.6-flash', 'gemini-3.8-flash'])
+    expect(modelChain('gemini-3.8-flash', false)).toContain('gemini-3.5-flash-lite')
   })
 })
