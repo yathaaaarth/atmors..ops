@@ -17,7 +17,7 @@ import { showNavProgress } from '@/lib/client/nav'
 import { describeNotification } from '@/lib/notifications/format'
 import { forgetPush, pushSupported, syncPush } from '@/lib/client/push'
 import { isIOS, isInstalled } from './install-app'
-import { IconBell, IconCalendar, IconCheck, IconClose } from '@/components/ui/icons'
+import { IconAlert, IconBell, IconCalendar, IconCheck, IconClose } from '@/components/ui/icons'
 import { Swipeable } from '@/components/ui/swipe'
 
 type Row = NotificationRow
@@ -50,18 +50,101 @@ async function showDesktop(t: Toast) {
   }
 }
 
+type Permission = NotificationPermission | 'unsupported'
+
+/**
+ * Live notification permission. A blocked site can't unblock itself — only the
+ * person can, in the browser — so we watch for that change (permission
+ * change event, plus a re-check when the tab regains focus for browsers that
+ * don't fire it) and react the moment it flips, with no reload.
+ */
+function usePermission(): [Permission, (p: Permission) => void] {
+  const [permission, setPermission] = useState<Permission>('unsupported')
+  useEffect(() => {
+    if (!desktopSupported()) return
+    const update = () => setPermission(Notification.permission)
+    update()
+    let status: PermissionStatus | null = null
+    navigator.permissions?.query({ name: 'notifications' as PermissionName })
+      .then((s) => { status = s; s.onchange = update })
+      .catch(() => {})
+    window.addEventListener('focus', update)
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      if (status) status.onchange = null
+      window.removeEventListener('focus', update)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [])
+  return [permission, setPermission]
+}
+
+/** Calls `onGranted` once when permission changes to granted while the page is open. */
+function useOnGranted(permission: Permission, onGranted: () => void) {
+  const prev = useRef<Permission>('unsupported')
+  const cb = useRef(onGranted)
+  cb.current = onGranted
+  useEffect(() => {
+    if (prev.current !== 'unsupported' && prev.current !== 'granted' && permission === 'granted') cb.current()
+    prev.current = permission
+  }, [permission])
+}
+
+/** Exact steps to un-block pop-ups in the browser this person is using. */
+export function BlockedHelp() {
+  const [steps, setSteps] = useState<string[]>([])
+  const [extra, setExtra] = useState<string | null>(null)
+  useEffect(() => {
+    const ua = navigator.userAgent
+    const android = /Android/.test(ua)
+    const windows = /Windows/.test(ua)
+    const brave = 'brave' in navigator
+    const edge = /Edg\//.test(ua)
+    const firefox = /Firefox\//.test(ua)
+    const safari = !/Chrome|Chromium|Edg\//.test(ua) && /Safari\//.test(ua)
+    const settingsUrl = edge ? 'edge://settings/content/notifications' : brave ? 'brave://settings/content/notifications' : 'chrome://settings/content/notifications'
+    if (isIOS()) {
+      setSteps(['Open the iPhone Settings app.', 'Tap Notifications → Ops Tracker.', 'Turn on Allow Notifications, then come back here.'])
+    } else if (android) {
+      setSteps(['Tap the icon at the left of the address bar (or ⋮ → ⓘ in the installed app).', 'Tap Permissions → Notifications.', 'Choose Allow.'])
+    } else if (firefox) {
+      setSteps(['Click the icon at the left of the address bar.', 'Next to “Send notifications: Blocked”, click the ✕.', 'Click Turn on again and choose Allow.'])
+    } else if (safari) {
+      setSteps(['In the menu bar, click Safari → Settings → Websites.', 'Click Notifications on the left.', 'Set this site to Allow.'])
+    } else {
+      setSteps([
+        'Click the icon at the far left of the address bar (a lock or two sliders).',
+        'Switch Notifications on (or click Site settings → Notifications → Allow).',
+      ])
+      setExtra(`Notifications greyed out or missing? Your browser blocks every site. Paste ${settingsUrl} into the address bar, choose “Sites can ask to send notifications”, and remove this site from the blocked list.${windows ? ' Also check Windows Settings → System → Notifications, and make sure your browser is switched on there.' : ''}`)
+    }
+  }, [])
+  return (
+    <div className="space-y-2 text-sm">
+      <ol className="list-decimal space-y-1 pl-5">
+        {steps.map((s) => <li key={s}>{s}</li>)}
+      </ol>
+      <p className="text-ink-soft">This page turns pop-ups on by itself as soon as you allow them. No reload needed.</p>
+      {extra && <p className="hint">{extra}</p>}
+    </div>
+  )
+}
+
 export function NotificationPopups({ vapidKey }: { vapidKey: string | null }) {
   const router = useRouter()
   const [toasts, setToasts] = useState<Toast[]>([])
-  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('unsupported')
+  const [permission, setPermission] = usePermission()
   const [promptHidden, setPromptHidden] = useState(true)
+  const [showHelp, setShowHelp] = useState(false)
   const seen = useRef(new Set<string>())
 
   const dismiss = useCallback((id: string) => setToasts((ts) => ts.filter((t) => t.id !== id)), [])
 
+  // Allowed from the browser's own settings (e.g. after "blocked"): finish the job.
+  useOnGranted(permission, () => { void welcome() })
+
   useEffect(() => {
     if (!desktopSupported()) return
-    setPermission(Notification.permission)
     // "Not now" hides the prompt for a few days, not forever: without it this
     // person only gets alerts while the app is open.
     try { setPromptHidden(Date.now() - Number(localStorage.getItem(DISMISS_KEY) ?? 0) < PROMPT_SNOOZE_MS) } catch { setPromptHidden(false) }
@@ -100,11 +183,14 @@ export function NotificationPopups({ vapidKey }: { vapidKey: string | null }) {
   async function enableDesktop() {
     if (!desktopSupported()) return
     const p = await Notification.requestPermission()
-    setPermission(p)
-    if (p === 'granted') {
-      await syncPush(vapidKey)
-      void showDesktop({ id: 'welcome', title: 'Pop-ups are on', detail: 'You’ll get Atmors Ops alerts on this device, even when the app is closed.', href: '/notifications' })
-    }
+    setPermission(p) // granted → useOnGranted runs welcome()
+    if (p === 'denied') setShowHelp(true) // the browser refused without asking: show how to allow
+  }
+
+  async function welcome() {
+    setShowHelp(false)
+    await syncPush(vapidKey)
+    void showDesktop({ id: 'welcome', title: 'Pop-ups are on', detail: 'You’ll get Atmors Ops alerts on this device, even when the app is closed.', href: '/notifications' })
   }
 
   function hidePrompt() {
@@ -132,13 +218,23 @@ export function NotificationPopups({ vapidKey }: { vapidKey: string | null }) {
             </Swipeable>
           </div>
         ))}
-        {permission === 'default' && !promptHidden && (
+        {(permission === 'default' || permission === 'denied') && (!promptHidden || showHelp) && (
           <div role="region" aria-label="Desktop notifications" className="rise-in pointer-events-auto w-full rounded-xl border border-line bg-surface p-3 shadow-lg">
-            <p className="text-sm font-medium">Get alerts on this device, even when the app is closed?</p>
-            <p className="hint">You’ll be alerted when work is assigned, submitted, approved or sent back.</p>
+            {permission === 'default' ? (
+              <>
+                <p className="text-sm font-medium">Get alerts on this device, even when the app is closed?</p>
+                <p className="hint">You’ll be alerted when work is assigned, submitted, approved or sent back.</p>
+              </>
+            ) : (
+              <>
+                <p className="flex items-center gap-2 text-sm font-medium"><IconAlert className="size-4 text-warn" />Pop-ups are blocked in this browser</p>
+                {showHelp ? <div className="mt-2"><BlockedHelp /></div> : <p className="hint">Without them you only get alerts while the app is open, or by email.</p>}
+              </>
+            )}
             <div className="mt-2 flex gap-2">
-              <button className="btn-primary btn-sm" onClick={enableDesktop}>Turn on</button>
-              <button className="btn-ghost btn-sm" onClick={hidePrompt}>Not now</button>
+              {permission === 'default' && <button className="btn-primary btn-sm" onClick={enableDesktop}>Turn on</button>}
+              {permission === 'denied' && !showHelp && <button className="btn-primary btn-sm" onClick={() => setShowHelp(true)}>Turn on</button>}
+              <button className="btn-ghost btn-sm" onClick={() => { setShowHelp(false); hidePrompt() }}>Not now</button>
             </div>
           </div>
         )}
@@ -149,20 +245,18 @@ export function NotificationPopups({ vapidKey }: { vapidKey: string | null }) {
 
 /** Settings control: shows current state, (re)enables pop-ups + push, sends a test. */
 export function DesktopNotificationSetting({ vapidKey }: { vapidKey: string | null }) {
-  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('unsupported')
+  const [permission, setPermission] = usePermission()
   const [device, setDevice] = useState<'ios' | 'ios-app' | 'other'>('other')
   const [push, setPush] = useState<'checking' | 'on' | 'off'>('checking')
   const [test, setTest] = useState<string | null>(null)
+  useOnGranted(permission, () => { setPush('checking'); void syncPush(vapidKey).then((ok) => setPush(ok ? 'on' : 'off')) })
   useEffect(() => {
-    if (desktopSupported()) setPermission(Notification.permission)
     if (isIOS()) setDevice(isInstalled() ? 'ios-app' : 'ios')
     void syncPush(vapidKey).then((ok) => setPush(ok ? 'on' : 'off'))
   }, [vapidKey])
 
   async function turnOn() {
-    const p = await Notification.requestPermission()
-    setPermission(p)
-    if (p === 'granted') setPush((await syncPush(vapidKey)) ? 'on' : 'off')
+    setPermission(await Notification.requestPermission()) // granted → useOnGranted registers push
   }
 
   async function sendTest() {
@@ -199,10 +293,12 @@ export function DesktopNotificationSetting({ vapidKey }: { vapidKey: string | nu
     )
   }
   if (permission === 'denied') {
-    const how = device !== 'other'
-      ? 'open the iPhone Settings app → Notifications → Ops Tracker → Allow Notifications.'
-      : 'tap the lock/site icon next to the address bar (on Android: ⋮ → Settings → Site settings) → Notifications → Allow, then reload.'
-    return <p className="text-sm">Pop-ups are <strong>blocked</strong>. To allow them, {how}</p>
+    return (
+      <div className="space-y-2">
+        <p className="flex items-center gap-2 text-sm"><IconAlert className="size-4 text-warn" />Pop-ups are <strong>blocked</strong> in this browser. Only you can unblock them:</p>
+        <BlockedHelp />
+      </div>
+    )
   }
   return (
     <button className="btn-secondary" onClick={turnOn}>
