@@ -1,0 +1,67 @@
+# Push to main → build OPS and deploy it to Zoho Catalyst AppSail.
+# Secrets (repo Settings → Secrets and variables → Actions):
+#   CATALYST_TOKEN  — from `catalyst token:generate` (run once on a logged-in PC)
+#   APPSAIL_CONFIG  — the full contents of deploy/catalyst/ops/app-config.json
+#                     (start command, memory and all env vars incl. keys)
+name: Deploy to AppSail
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: deploy-appsail
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Settings from the APPSAIL_CONFIG secret
+        env:
+          APPSAIL_CONFIG: ${{ secrets.APPSAIL_CONFIG }}
+        run: |
+          test -n "$APPSAIL_CONFIG" || { echo "APPSAIL_CONFIG secret is missing"; exit 1; }
+          printf '%s' "$APPSAIL_CONFIG" > "$RUNNER_TEMP/app-config.json"
+          node -e '
+            const c = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))
+            const e = c.env_variables || {}
+            for (const k of ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY"]) {
+              if (!e[k]) { console.error(k + " missing in APPSAIL_CONFIG"); process.exit(1) }
+              console.log("::add-mask::" + e[k])
+              require("fs").appendFileSync(process.env.GITHUB_ENV, k + "=" + e[k] + "\n")
+            }' "$RUNNER_TEMP/app-config.json"
+      - run: npm ci
+      - run: npx next build
+      - name: Package for AppSail
+        run: |
+          D=deploy/catalyst/ops
+          mkdir -p "$D/.next"
+          cp ci/catalyst/.catalystrc ci/catalyst/catalyst.json deploy/catalyst/
+          cp -r .next/standalone/. "$D/"
+          cp -r .next/static "$D/.next/static"
+          cp -r public "$D/public"
+          cp "$RUNNER_TEMP/app-config.json" "$D/app-config.json"
+          cat > "$D/start.cjs" <<'JS'
+          process.env.PORT = process.env.X_ZOHO_CATALYST_LISTEN_PORT || process.env.PORT || '9000'
+          process.env.HOSTNAME = '0.0.0.0'
+          require('./server.js')
+          JS
+      - name: Deploy
+        env:
+          CATALYST_TOKEN: ${{ secrets.CATALYST_TOKEN }}
+        run: |
+          test -n "$CATALYST_TOKEN" || { echo "CATALYST_TOKEN secret is missing"; exit 1; }
+          npm install -g zcatalyst-cli@1.29.1
+          cd deploy/catalyst
+          catalyst deploy --only appsail --org 60094885204 --token "$CATALYST_TOKEN" < /dev/null
+      - name: Check it answers
+        run: |
+          sleep 20
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 https://ops-50047457982.development.catalystappsail.in/login)
+          echo "login page: HTTP $code"
+          test "$code" = "200"
