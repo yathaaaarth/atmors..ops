@@ -4,7 +4,7 @@
 // Tags: LEADS SEC-SECRETS SEC-ERRORS
 import 'server-only'
 import { ask, type Turn } from '@/lib/linkedin/ai'
-import { buildFollowupPrompt, buildUserPrompt, cleanDm, dmProblem, polishDm, stripOpener, FIRST_DM_PROMPT, FOLLOWUP_PROMPT, LINCOLN_MODELS, type DraftInput, type ThreadMessage } from '@/lib/linkedin/message'
+import { buildFollowupPrompt, buildUserPrompt, cleanDm, dmProblem, polishChat, polishDm, stripOpener, FIRST_DM_PROMPT, FOLLOWUP_PROMPT, LINCOLN_MODELS, type DraftInput, type ThreadMessage } from '@/lib/linkedin/message'
 
 const MAX_FIXES = 2
 
@@ -31,7 +31,7 @@ export async function draftFollowup(lead: DraftInput, thread: Pick<ThreadMessage
     if (!res.ok) return res
     const dm = stripOpener(cleanDm(res.text), lead.name)
     const problem = dmProblem(dm) ?? (dm.length > 500 ? `That is ${dm.length} characters. Shorten it to under 400.` : null)
-    if (!problem) return { ok: true, message: polishDm(dm, lead.name) }
+    if (!problem) return { ok: true, message: polishChat(dm, lead.name) }
     turns.push({ role: 'assistant', text: res.text }, { role: 'user', text: `${problem} Output only the message text.` })
   }
   return { ok: false, status: 422, message: 'Lincoln couldn’t get the follow-up right. Write it yourself or try again.' }

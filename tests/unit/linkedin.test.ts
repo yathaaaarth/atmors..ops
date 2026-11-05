@@ -12,7 +12,9 @@ describe('cleanDm', () => {
     expect(cleanDm('"Your post on hiring landed."')).toBe('Your post on hiring landed.')
     expect(cleanDm('Message: Your post landed.')).toBe('Your post landed.')
     expect(cleanReply('x'.repeat(MAX_DM_CHARS + 5), 'Sam Lee')).toHaveLength(MAX_DM_CHARS)
-    expect(cleanReply('sure, here is the link.', 'Sam Lee')).toBe('Hey Sam,\n\nSure, here is the link.')
+    // Replies continue the chat: no greeting, openers dropped, capitals fixed.
+    expect(cleanReply('sure, here is the link.', 'Sam Lee')).toBe('Sure, here is the link.')
+    expect(cleanReply('Hey Sam, sure. here it is.', 'Sam Lee')).toBe('Sure. Here it is.')
   })
 })
 
@@ -258,7 +260,7 @@ describe('greeting and capitals', () => {
   it('tells the model its greeting and capitals rules', () => {
     expect(FIRST_DM_PROMPT).toMatch(/Hey <first name>,/)
     expect(FIRST_DM_PROMPT).toMatch(/Start every sentence with a capital letter/)
-    expect(REPLY_SYSTEM_PROMPT).toMatch(/Hey <first name>,/)
+    expect(REPLY_SYSTEM_PROMPT).toMatch(/ongoing chat/)
     expect(buildUserPrompt(lead)).toMatch(/First name: Sam/)
   })
 })
