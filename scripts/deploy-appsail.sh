@@ -37,5 +37,5 @@ echo "3/3 Deploying to AppSail..."
 cd deploy/catalyst
 TOKEN_ARGS=()
 [ -n "${CATALYST_TOKEN:-}" ] && TOKEN_ARGS=(--token "$CATALYST_TOKEN")
-catalyst deploy --only appsail --org "$ORG" "${TOKEN_ARGS[@]}" < /dev/null
+catalyst deploy --only appsail --org "$ORG" --project 88686000000013023 "${TOKEN_ARGS[@]}" < /dev/null
 echo "Done: https://ops-50047457982.development.catalystappsail.in"

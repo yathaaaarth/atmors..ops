@@ -56,9 +56,9 @@ jobs:
           CATALYST_TOKEN: ${{ secrets.CATALYST_TOKEN }}
         run: |
           test -n "$CATALYST_TOKEN" || { echo "CATALYST_TOKEN secret is missing"; exit 1; }
-          npm install -g zcatalyst-cli@1.29.1
+          npm install -g --allow-scripts=zcatalyst-cli zcatalyst-cli@1.29.1
           cd deploy/catalyst
-          catalyst deploy --only appsail --org 60094885204 --token "$CATALYST_TOKEN" < /dev/null
+          catalyst deploy --only appsail --org 60094885204 --project 88686000000013023 --token "$CATALYST_TOKEN" < /dev/null
       - name: Check it answers
         run: |
           sleep 20
