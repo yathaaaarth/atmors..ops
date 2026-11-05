@@ -39,7 +39,7 @@ export type ExtractResult = { ok: true; leads: PastedLead[] } | { ok: false; sta
 
 export async function extractLeads(page: string): Promise<ExtractResult> {
   const res = await ask(LINCOLN_MODELS.scraper.id, SYSTEM, [{ role: 'user', text: `<page>\n${page.replace(/<\/?\s*page\b[^>]*>/gi, '')}\n</page>` }],
-    { json: SCHEMA, maxTokens: 16000, timeoutMs: 100_000 })
+    { json: SCHEMA, maxTokens: 16000, timeoutMs: 100_000, thinking: 'minimal' })
   if (!res.ok) return res
   let parsed: unknown
   try { parsed = JSON.parse(res.text.replace(/^```(?:json)?\s*|\s*```$/g, '')) } catch { parsed = null }

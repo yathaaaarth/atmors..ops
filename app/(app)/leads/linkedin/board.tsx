@@ -14,7 +14,7 @@ import { dateInZone } from '@/lib/dates'
 import { EmptyState, Notice } from '@/components/ui/states'
 import { Pill, PlainText } from '../ui'
 import { AddNiche, BulkMove, BulkRetry, BulkStep, DmBox, LeadActions, NicheAdmin, ProspectDialog, RememberSender } from './controls'
-import { PasteDialog, WriteAll } from './paste-dialog'
+import { AutoWrite, PasteDialog } from './paste-dialog'
 import { PasteReplyDialog } from './reply-dialog'
 import { LincolnContext, type LincolnStore } from './store'
 
@@ -228,7 +228,7 @@ export function LincolnBoard(props: {
           {view === 'retry' && <BulkRetry people={shown.map((l) => ({ id: l.id, name: l.name, sender: l.outreach_id, tried: [...l.tried_ids, ...(l.outreach_id ? [l.outreach_id] : [])] }))} senders={senders} startPage={page} />}
         </div>
       )}
-      {(view === 'accepted' || view === 'followup') && ready && <div className="mb-3"><WriteAll ids={pageRows.filter((l) => !l.draft).map((l) => l.id)} /></div>}
+      {(view === 'accepted' || view === 'followup') && ready && <div className="mb-3"><AutoWrite ids={pageRows.filter((l) => !l.draft).map((l) => l.id)} /></div>}
 
       {shown.length === 0
         ? <EmptyState title={leads.length ? 'Nobody here right now.' : 'No LinkedIn prospects yet.'}>

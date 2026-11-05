@@ -4,7 +4,7 @@
 // The copied HTML goes into a detached document (never shown, nothing in it
 // runs) only to keep the profile links; the reading model then lists the people, the
 // person ticks who to add; they land in To connect.  Tags: LEADS SEC-XSS UX-STATES
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { useRefresh } from '@/lib/client/use-refresh'
@@ -15,6 +15,57 @@ import { useLincoln } from './store'
 
 type Sender = { id: string; code: string; person: string }
 type Found = PastedLead & { already: boolean }
+
+// Prospects Lincoln has already started writing for in this browser tab, so
+// switching tabs or a refresh never asks for the same draft twice.
+const autoStarted = new Set<string>()
+
+/**
+ * Accepted / Follow up: Lincoln starts writing every missing draft on the page
+ * as soon as the tab opens (five at a time), so the DMs are usually ready by
+ * the time you reach them. Failed ones can be retried with one press.
+ */
+export function AutoWrite({ ids }: { ids: string[] }) {
+  const store = useLincoln()
+  const [, refresh] = useRefresh()
+  const [running, setRunning] = useState<{ done: number; total: number } | null>(null)
+  const [failed, setFailed] = useState<string[]>([])
+  const key = ids.join(',')
+
+  async function run(todo: string[]) {
+    if (todo.length === 0) return
+    todo.forEach((id) => autoStarted.add(id))
+    setFailed([])
+    setRunning({ done: 0, total: todo.length })
+    const written = new Set<string>()
+    const r = await draftMany(todo, (done) => setRunning({ done, total: todo.length }), (lead) => { written.add(lead.id); store?.apply(lead) })
+    setRunning(null)
+    if (r.failed) {
+      const missed = todo.filter((id) => !written.has(id))
+      missed.forEach((id) => autoStarted.delete(id))
+      setFailed(missed)
+    }
+    if (!store) refresh()
+  }
+
+  useEffect(() => {
+    const todo = ids.filter((id) => !autoStarted.has(id))
+    if (todo.length && !running) void run(todo)
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps -- key stands for ids
+
+  if (running) {
+    return <p role="status" className="text-sm text-ink-soft"><span className="mr-1.5 inline-block size-2 animate-pulse rounded-full bg-brand" aria-hidden />Lincoln is writing {Math.min(running.done + 1, running.total)} of {running.total} drafts…</p>
+  }
+  if (failed.length) {
+    return (
+      <p role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-danger">{failed.length} draft{failed.length === 1 ? '' : 's'} couldn’t be written (Gemini busy).</span>
+        <button type="button" className="btn-secondary btn-sm" onClick={() => void run(failed)}>Try again</button>
+      </p>
+    )
+  }
+  return null
+}
 
 /** Lincoln writes every first DM still missing on the Accepted tab. */
 export function WriteAll({ ids }: { ids: string[] }) {

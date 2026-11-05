@@ -36,19 +36,27 @@ export function retryKind(status: number, timedOut: boolean): 'same' | 'other' |
   return null
 }
 
-async function askOnce(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number }, timeoutMs: number): Promise<Attempt> {
+type Thinking = 'minimal' | 'low'
+
+async function askOnce(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; thinking?: Thinking }, timeoutMs: number): Promise<Attempt> {
   google ??= new GoogleGenAI({ apiKey: serverEnv().GEMINI_API_KEY! })
+  const call = (thinking: Thinking | null) => google!.models.generateContent({
+    model,
+    contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.text }] })),
+    config: {
+      systemInstruction: system,
+      maxOutputTokens: opts.maxTokens,
+      ...(thinking ? { thinkingConfig: { thinkingLevel: thinking === 'minimal' ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW } } : {}),
+      ...(opts.json ? { responseMimeType: 'application/json', responseJsonSchema: opts.json } : {}),
+      abortSignal: AbortSignal.timeout(timeoutMs),
+    },
+  })
   try {
-    const res = await google.models.generateContent({
-      model,
-      contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.text }] })),
-      config: {
-        systemInstruction: system,
-        maxOutputTokens: opts.maxTokens,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        ...(opts.json ? { responseMimeType: 'application/json', responseJsonSchema: opts.json } : {}),
-        abortSignal: AbortSignal.timeout(timeoutMs),
-      },
+    // Minimal thinking answers fastest (Lincoln's short DMs). A model that
+    // doesn't take that setting is asked again with its default.
+    const res = await call(opts.thinking ?? 'low').catch((e) => {
+      if (e instanceof GoogleApiError && e.status === 400 && /thinking/i.test(e.message)) return call(null)
+      throw e
     })
     const text = res.text ?? ''
     if (!text.trim()) {
@@ -83,7 +91,7 @@ async function askOnce(model: string, system: string, turns: Turn[], opts: { jso
  *    before swapping, and a daily-limit error (429) stops instead of moving
  *    on, so Content never burns through the free quota Lincoln needs.
  */
-export async function ask(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; timeoutMs: number; priority?: 'high' | 'low' }): Promise<AskResult> {
+export async function ask(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; timeoutMs: number; priority?: 'high' | 'low'; thinking?: Thinking }): Promise<AskResult> {
   if (!geminiReady()) return { ok: false, status: 503, message: 'Gemini isn’t set up yet: add GEMINI_API_KEY in Vercel, then redeploy.' }
   const low = opts.priority === 'low'
   const deadline = Date.now() + Math.round(opts.timeoutMs * (low ? 1.5 : 1.3))

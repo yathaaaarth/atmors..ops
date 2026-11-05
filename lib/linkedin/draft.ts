@@ -13,7 +13,7 @@ export type DraftResult = { ok: true; message: string } | { ok: false; status: n
 export async function draftFirstDm(lead: DraftInput): Promise<DraftResult> {
   const turns: Turn[] = [{ role: 'user', text: buildUserPrompt(lead) }]
   for (let attempt = 0; attempt <= MAX_FIXES; attempt++) {
-    const res = await ask(LINCOLN_MODELS.notes.id, FIRST_DM_PROMPT, turns, { maxTokens: 4000, timeoutMs: 40_000 })
+    const res = await ask(LINCOLN_MODELS.notes.id, FIRST_DM_PROMPT, turns, { maxTokens: 4000, timeoutMs: 40_000, thinking: 'minimal' })
     if (!res.ok) return res
     const dm = stripOpener(cleanDm(res.text), lead.name)
     const problem = dmProblem(dm)
@@ -27,7 +27,7 @@ export async function draftFirstDm(lead: DraftInput): Promise<DraftResult> {
 export async function draftFollowup(lead: DraftInput, thread: Pick<ThreadMessage, 'direction' | 'body'>[], n: number): Promise<DraftResult> {
   const turns: Turn[] = [{ role: 'user', text: buildFollowupPrompt(lead, thread, n) }]
   for (let attempt = 0; attempt <= MAX_FIXES; attempt++) {
-    const res = await ask(LINCOLN_MODELS.notes.id, FOLLOWUP_PROMPT, turns, { maxTokens: 3000, timeoutMs: 40_000 })
+    const res = await ask(LINCOLN_MODELS.notes.id, FOLLOWUP_PROMPT, turns, { maxTokens: 3000, timeoutMs: 40_000, thinking: 'minimal' })
     if (!res.ok) return res
     const dm = stripOpener(cleanDm(res.text), lead.name)
     const problem = dmProblem(dm) ?? (dm.length > 500 ? `That is ${dm.length} characters. Shorten it to under 400.` : null)

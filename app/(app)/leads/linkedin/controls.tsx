@@ -47,7 +47,7 @@ function useAction() {
 const DRAFT_TIMEOUT = 90_000
 export const countLinks = (s: string) => (s.match(/\[link: /g) ?? []).length
 
-/** Have Lincoln write DMs, three at a time. `onLead` gets each prospect with their new draft. */
+/** Have Lincoln write DMs, five at a time. `onLead` gets each prospect with their new draft. */
 export async function draftMany(ids: string[], onProgress: (done: number) => void, onLead?: (lead: LinkedinLead) => void) {
   let next = 0
   let done = 0
@@ -62,7 +62,7 @@ export async function draftMany(ids: string[], onProgress: (done: number) => voi
       onProgress(++done)
     }
   }
-  await Promise.all([worker(), worker(), worker()])
+  await Promise.all([worker(), worker(), worker(), worker(), worker()])
   return { failed, lastError }
 }
 
