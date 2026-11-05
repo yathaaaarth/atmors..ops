@@ -99,7 +99,7 @@ export function ImageDialog({ postId, hasText }: { postId: string; hasText: bool
                 </label>
               ))}
             </div>
-            <p className="mt-1 text-xs text-ink-soft">Portrait 4:5 takes the most room in the LinkedIn feed. The free model always makes squares.</p>
+            <p className="mt-1 text-xs text-ink-soft">Portrait 4:5 takes the most room in the LinkedIn feed. If the free model is busy it falls back to an older one that makes squares.</p>
           </fieldset>
           <div>
             <label htmlFor={`${fid}-s`} className="label">What to show (optional)</label>
