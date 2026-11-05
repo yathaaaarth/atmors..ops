@@ -9,9 +9,27 @@ import {
   buildIdeasPrompt, buildVoicePrompt, buildWritePrompt, cleanPost, CONTENT_MODELS, IDEAS_PROMPT, postProblem, VOICE_PROMPT, WRITE_PROMPT,
   type PostInput, type VoiceInput, type VoiceMode,
 } from '@/lib/content/ai'
+import { buildCarouselPrompt, CAROUSEL_PROMPT, cleanSlides, type Slide } from '@/lib/content/carousel'
 
 const MAX_FIXES = 2
 type Fail = { ok: false; status: number; message: string }
+
+const Slides = z.object({ slides: z.array(z.object({ title: z.string(), body: z.string() })) })
+const { $schema: _ignoredSlides, ...SLIDES_SCHEMA } = z.toJSONSchema(Slides) as Record<string, unknown>
+
+/** Gemini turns a post into carousel slides in the person's voice. */
+export async function draftCarousel(person: VoiceInput, post: PostInput): Promise<{ ok: true; slides: Slide[] } | Fail> {
+  const res = await ask(CONTENT_MODELS.writer.id, CAROUSEL_PROMPT, [{ role: 'user', text: buildCarouselPrompt(person, post) }],
+    { json: SLIDES_SCHEMA, maxTokens: 6000, timeoutMs: 90_000 })
+  if (!res.ok) return res
+  let parsed: unknown
+  try { parsed = JSON.parse(res.text.replace(/^```(?:json)?\s*|\s*```$/g, '')) } catch { parsed = null }
+  const out = Slides.safeParse(parsed)
+  if (!out.success) return { ok: false, status: 422, message: 'Gemini’s slides didn’t come back in the right shape. Try again.' }
+  const slides = cleanSlides(out.data.slides)
+  if (slides.length < 3) return { ok: false, status: 422, message: 'Gemini made too few slides. Try again, or write the post first.' }
+  return { ok: true, slides }
+}
 
 const Voice = z.object({ voice: z.string(), pillars: z.string(), audience: z.string(), avoid: z.string(), sample_posts: z.string() })
 const { $schema: _ignoredVoice, ...VOICE_SCHEMA } = z.toJSONSchema(Voice) as Record<string, unknown>

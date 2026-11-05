@@ -2,6 +2,7 @@
 import 'server-only'
 import { createClient } from '@/lib/supabase/server'
 import type { ContentMedia, ContentPerson, ContentPost, Kind } from '@/lib/content/types'
+import type { Carousel } from '@/lib/content/carousel'
 
 const PERSON_COLS = 'id, kind, name, linkedin_url, role, posts_per_week, status, start_date, writer_id, designer_id, notes, voice, pillars, audience, avoid, sample_posts'
 const POST_COLS = 'id, person_id, topic, stage, due_date, owner_id, notes, post_url, media_url, posted_at, created_at, draft, draft_source, angle'
@@ -45,3 +46,12 @@ export async function loadMedia(orgId: string, postIds: string[]) {
   return rows.map((m) => ({ ...m, url: m.storage_path ? urls.get(m.storage_path) ?? null : null }))
 }
 export type MediaWithUrl = Awaited<ReturnType<typeof loadMedia>>[number]
+
+/** Carousels for these posts (admins only, by RLS). */
+export async function loadCarousels(orgId: string, postIds: string[]) {
+  if (postIds.length === 0) return new Map<string, Carousel>()
+  const supabase = await createClient()
+  const { data } = await supabase.from('content_carousels').select('post_id, slides, theme, accent, cover_media_id, updated_at')
+    .eq('organization_id', orgId).in('post_id', postIds).returns<Carousel[]>()
+  return new Map((data ?? []).map((c) => [c.post_id, c]))
+}
