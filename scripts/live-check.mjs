@@ -10,6 +10,9 @@ if (!/^https:\/\//.test(base)) {
   process.exit(2)
 }
 
+// The host (AppSail) repeats some security headers, which arrive joined as "DENY, DENY".
+const only = (h, name) => [...new Set((h.get(name) ?? '').split(',').map((v) => v.trim()))].join(', ')
+
 const results = []
 async function check(name, fn) {
   const started = Date.now()
@@ -39,10 +42,10 @@ await check('security headers present', async () => {
   assert(csp.includes("frame-ancestors 'none'"), 'frame-ancestors missing')
   assert(csp.includes("object-src 'none'"), 'object-src missing')
   assert(!/unsafe-inline|unsafe-eval/.test(csp), 'unsafe CSP directive in production')
-  assert((h.get('x-frame-options') ?? '').split(',').every((v) => v.trim() === 'DENY'), 'X-Frame-Options')
-  assert(h.get('x-content-type-options') === 'nosniff', 'nosniff')
+  assert(only(h, 'x-frame-options') === 'DENY', 'X-Frame-Options')
+  assert(only(h, 'x-content-type-options') === 'nosniff', 'nosniff')
   assert((h.get('strict-transport-security') ?? '').includes('max-age='), 'HSTS')
-  assert(h.get('referrer-policy') === 'strict-origin-when-cross-origin', 'Referrer-Policy')
+  assert(only(h, 'referrer-policy') === 'strict-origin-when-cross-origin', 'Referrer-Policy')
   assert(!h.get('x-powered-by'), 'X-Powered-By leaks framework')
 })
 
