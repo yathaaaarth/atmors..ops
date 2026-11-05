@@ -21,7 +21,7 @@
     "db:reset": "supabase db reset",
     "db:push": "supabase db push",
     "bootstrap": "node --env-file=.env.local scripts/bootstrap.mjs",
-    "check:live": "node scripts/live-check.mjs https://atmorsops-seven.vercel.app",
+    "check:live": "node scripts/live-check.mjs https://ops-50047457982.development.catalystappsail.in",
     "check:live-db": "node scripts/live-db-check.mjs",
     "harvey:sync": "node --env-file=.env.local --disable-warning=ExperimentalWarning scripts/harvey-sync.mjs"
   },

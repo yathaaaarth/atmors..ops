@@ -138,7 +138,12 @@ function hedged(a: string, b: string, hedgeMs: number, system: string, turns: Tu
 export async function ask(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; timeoutMs: number; priority?: 'high' | 'low'; thinking?: Thinking; topModelsOnly?: boolean; hedgeMs?: number }): Promise<AskResult> {
   if (!geminiReady()) return { ok: false, status: 503, message: 'Gemini isn’t set up yet: add GEMINI_API_KEY in Vercel, then redeploy.' }
   const low = opts.priority === 'low'
-  const deadline = Date.now() + Math.round(opts.timeoutMs * (low ? 1.5 : 1.3))
+  // Hosts that cut requests off (AppSail: 30 s) set REQUEST_BUDGET_MS so every
+  // Gemini call, races and fallbacks included, ends in time with a clear answer.
+  const budget = Number(process.env.REQUEST_BUDGET_MS) || 0
+  const own = Math.round(opts.timeoutMs * (low ? 1.5 : 1.3))
+  const deadline = Date.now() + (budget > 0 ? Math.min(own, budget) : own)
+  if (budget > 0) opts = { ...opts, timeoutMs: Math.min(opts.timeoutMs, budget) }
   // Writing that people read (Lincoln's DMs) never falls back to the lighter Flash-Lite model.
   const models = modelChain(model, opts.topModelsOnly ?? false)
   let last: Attempt | null = null
