@@ -45,7 +45,7 @@ export function modelChain(model: string, topOnly: boolean) {
   return [model, ...(FALLBACKS[model] ?? [])].filter((m, i) => i === 0 || !topOnly || !LIGHT_MODELS.has(m))
 }
 
-async function askOnce(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; thinking?: Thinking }, timeoutMs: number): Promise<Attempt> {
+async function askOnce(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; thinking?: Thinking }, timeoutMs: number, cancel?: AbortSignal): Promise<Attempt> {
   google ??= new GoogleGenAI({ apiKey: serverEnv().GEMINI_API_KEY! })
   const call = (thinking: Thinking | null) => google!.models.generateContent({
     model,
@@ -55,7 +55,7 @@ async function askOnce(model: string, system: string, turns: Turn[], opts: { jso
       maxOutputTokens: opts.maxTokens,
       ...(thinking ? { thinkingConfig: { thinkingLevel: thinking === 'minimal' ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW } } : {}),
       ...(opts.json ? { responseMimeType: 'application/json', responseJsonSchema: opts.json } : {}),
-      abortSignal: AbortSignal.timeout(timeoutMs),
+      abortSignal: cancel ? AbortSignal.any([AbortSignal.timeout(timeoutMs), cancel]) : AbortSignal.timeout(timeoutMs),
     },
   })
   try {
@@ -87,6 +87,43 @@ async function askOnce(model: string, system: string, turns: Turn[], opts: { jso
 }
 
 /**
+ * Race two strong models: ask `a`; if it hasn't answered after `hedgeMs`
+ * (or fails first), ask `b` too, take whichever answers first and cancel the
+ * other. A slow model then costs at most `hedgeMs` instead of a whole timeout.
+ */
+function hedged(a: string, b: string, hedgeMs: number, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; thinking?: Thinking }, timeoutMs: number): Promise<Attempt> {
+  return new Promise((resolve) => {
+    const controllers: AbortController[] = []
+    let done = false
+    let running = 0
+    let startedB = false
+    let lastFail: Attempt | null = null
+    const finish = (r: Attempt) => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      controllers.forEach((c) => c.abort()) // stop the loser (the winner has already answered)
+      resolve(r)
+    }
+    const launch = (model: string) => {
+      const c = new AbortController()
+      controllers.push(c)
+      running += 1
+      void askOnce(model, system, turns, opts, timeoutMs, c.signal).then((r) => {
+        running -= 1
+        if (done) return
+        if (r.ok || !('next' in r)) return finish(r)
+        lastFail = r
+        if (!startedB) { startedB = true; clearTimeout(timer); launch(b) } // first one failed fast: go now
+        else if (running === 0) finish(lastFail)
+      })
+    }
+    const timer = setTimeout(() => { if (!done && !startedB) { startedB = true; launch(b) } }, hedgeMs)
+    launch(a)
+  })
+}
+
+/**
  * Ask a Gemini model; `json` asks for JSON matching that JSON Schema (the
  * caller still validates it). Busy or limited models are swapped for a
  * fallback, within a time budget.
@@ -98,14 +135,22 @@ async function askOnce(model: string, system: string, turns: Turn[], opts: { jso
  *    before swapping, and a daily-limit error (429) stops instead of moving
  *    on, so Content never burns through the free quota Lincoln needs.
  */
-export async function ask(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; timeoutMs: number; priority?: 'high' | 'low'; thinking?: Thinking; topModelsOnly?: boolean }): Promise<AskResult> {
+export async function ask(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; timeoutMs: number; priority?: 'high' | 'low'; thinking?: Thinking; topModelsOnly?: boolean; hedgeMs?: number }): Promise<AskResult> {
   if (!geminiReady()) return { ok: false, status: 503, message: 'Gemini isn’t set up yet: add GEMINI_API_KEY in Vercel, then redeploy.' }
   const low = opts.priority === 'low'
   const deadline = Date.now() + Math.round(opts.timeoutMs * (low ? 1.5 : 1.3))
   // Writing that people read (Lincoln's DMs) never falls back to the lighter Flash-Lite model.
   const models = modelChain(model, opts.topModelsOnly ?? false)
   let last: Attempt | null = null
-  for (let m = 0; m < models.length; m++) {
+  let start = 0
+  // Lincoln: race the first two models instead of waiting out a slow one.
+  if (opts.hedgeMs && models.length >= 2) {
+    const r = await hedged(models[0]!, models[1]!, opts.hedgeMs, system, turns, opts, Math.min(opts.timeoutMs, deadline - Date.now()))
+    if (r.ok || !('next' in r)) return r
+    last = r
+    start = 2
+  }
+  for (let m = start; m < models.length; m++) {
     for (let tryNo = 0; tryNo < 2; tryNo++) {
       const left = deadline - Date.now()
       if (left < MIN_ATTEMPT_MS) break
