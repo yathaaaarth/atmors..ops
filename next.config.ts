@@ -14,6 +14,8 @@ const securityHeaders = [
 ]
 
 const nextConfig: NextConfig = {
+  // A self-contained server (.next/standalone) for the Cloud Run container.
+  output: 'standalone',
   poweredByHeader: false,
   reactStrictMode: true,
   // No remote image optimization surface (see GHSA-2464-fhr4-w9xw class of issues).
