@@ -57,6 +57,8 @@ jobs:
           # In CI the CLI takes org and project only from these (lib/command_needs/rc.js).
           CATALYST_ORG: "60094885204"
           CATALYST_PROJECT_ID: "88686000000013023"
+          # The account is in Zoho's India data centre; the CLI defaults to the US one.
+          CATALYST_ACTIVE_DC: "in"
         run: |
           test -n "$CATALYST_TOKEN" || { echo "CATALYST_TOKEN secret is missing"; exit 1; }
           npm install -g --allow-scripts=zcatalyst-cli zcatalyst-cli@1.29.1
