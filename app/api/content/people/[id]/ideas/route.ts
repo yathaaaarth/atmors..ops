@@ -11,7 +11,7 @@ import { suggestIdeas } from '@/lib/content/write'
 import { dateInZone } from '@/lib/dates'
 import { contentIdeasSchema } from '@/lib/validation/schemas'
 
-export const maxDuration = 120
+export const maxDuration = 300 // Gemini retries + fallbacks; waiting is not billed as CPU
 
 export const POST = route<{ id: string }, typeof contentIdeasSchema>({ body: contentIdeasSchema, limit: 20 }, async ({ params, body, supabase }) => {
   const ctx = await apiContext(['admin'])

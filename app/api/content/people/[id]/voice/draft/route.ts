@@ -8,7 +8,7 @@ import { requireUuid } from '@/lib/api/params'
 import { draftVoice } from '@/lib/content/write'
 import { contentVoiceDraftSchema } from '@/lib/validation/schemas'
 
-export const maxDuration = 120
+export const maxDuration = 300 // Gemini retries + fallbacks; waiting is not billed as CPU
 
 export const POST = route<{ id: string }, typeof contentVoiceDraftSchema>({ body: contentVoiceDraftSchema, limit: 20, maxBytes: 160 * 1024 }, async ({ params, body, supabase }) => {
   const { data: person } = await supabase.from('content_people').select('name, role, kind').eq('id', requireUuid(params.id))

@@ -1,14 +1,24 @@
-// Lincoln's model calls: Google Gemini only (one GEMINI_API_KEY for all three
-// jobs). Server only: the key stays in Vercel. Errors come back as a short,
-// safe reason (status + Google's message about the request); nothing about
-// prospects is logged.  Tags: LEADS SEC-SECRETS SEC-ERRORS
+// Gemini calls for Lincoln and Content (one GEMINI_API_KEY for every job).
+// Server only: the key stays in Vercel. Google's models get busy at times
+// (503 "high demand") or hit a free-tier limit (429), so a call that fails
+// that way is retried once on the same model and then on the next model in
+// FALLBACKS, within one time budget. Errors come back as a short, safe reason;
+// nothing about prospects or posts is logged.  Tags: LEADS CONTENT SEC-SECRETS SEC-ERRORS
 import 'server-only'
 import { ApiError as GoogleApiError, GoogleGenAI, ThinkingLevel } from '@google/genai'
 import { serverEnv } from '@/lib/server-env'
 
-
 export type Turn = { role: 'user' | 'assistant'; text: string }
 export type AskResult = { ok: true; text: string } | { ok: false; status: number; message: string }
+
+/** Who stands in when a model is busy, rate-limited or unavailable (each has its own capacity and free quota). */
+export const FALLBACKS: Record<string, string[]> = {
+  'gemini-3.8-flash': ['gemini-3.6-flash', 'gemini-3.5-flash-lite'],
+  'gemini-3.6-flash': ['gemini-3.8-flash', 'gemini-3.5-flash-lite'],
+  'gemini-3.5-flash-lite': ['gemini-3.6-flash', 'gemini-3.8-flash'],
+}
+const RETRY_PAUSE_MS = 1500
+const MIN_ATTEMPT_MS = 10_000
 
 let google: GoogleGenAI | undefined
 
@@ -16,9 +26,17 @@ export function geminiReady() {
   return Boolean(serverEnv().GEMINI_API_KEY)
 }
 
-/** Ask a Gemini model. `json` asks for JSON matching that JSON Schema (the caller still validates it). */
-export async function ask(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; timeoutMs: number }): Promise<AskResult> {
-  if (!geminiReady()) return { ok: false, status: 503, message: 'Gemini isn’t set up yet: add GEMINI_API_KEY in Vercel, then redeploy.' }
+type Attempt = AskResult | { ok: false; status: number; message: string; next: 'same' | 'other' }
+
+/** What to do after a failed call: try the same model again, move to another, or stop. */
+export function retryKind(status: number, timedOut: boolean): 'same' | 'other' | null {
+  if (timedOut) return 'other'
+  if (status === 503 || status === 500 || status === 502 || status === 504) return 'same'
+  if (status === 429 || status === 404) return 'other'
+  return null
+}
+
+async function askOnce(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number }, timeoutMs: number): Promise<Attempt> {
   google ??= new GoogleGenAI({ apiKey: serverEnv().GEMINI_API_KEY! })
   try {
     const res = await google.models.generateContent({
@@ -29,7 +47,7 @@ export async function ask(model: string, system: string, turns: Turn[], opts: { 
         maxOutputTokens: opts.maxTokens,
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         ...(opts.json ? { responseMimeType: 'application/json', responseJsonSchema: opts.json } : {}),
-        abortSignal: AbortSignal.timeout(opts.timeoutMs),
+        abortSignal: AbortSignal.timeout(timeoutMs),
       },
     })
     const text = res.text ?? ''
@@ -41,13 +59,41 @@ export async function ask(model: string, system: string, turns: Turn[], opts: { 
   } catch (e) {
     if (e instanceof GoogleApiError) {
       const why = `${e.status}: ${e.message.slice(0, 200)}`
-      console.error('[linkedin] Gemini API error', e.status)
-      if (e.status === 429) return { ok: false, status: 429, message: 'Gemini’s limit is reached (the free tier allows a set number of requests a day). Try again later.' }
+      console.error('[gemini] API error', model, e.status)
+      const next = retryKind(e.status, false)
       if (e.status === 401 || e.status === 403) return { ok: false, status: 503, message: `Gemini rejected the key (${why}). Check GEMINI_API_KEY in Vercel.` }
-      if (e.status === 404) return { ok: false, status: 503, message: `This Gemini model isn’t available to your key (${why}).` }
+      if (next) return { ok: false, status: e.status, message: why, next }
       return { ok: false, status: 502, message: `Gemini had a problem (${why}). Try again.` }
     }
-    console.error('[linkedin] Gemini request failed', (e as Error)?.name)
-    return { ok: false, status: 502, message: (e as Error)?.name === 'AbortError' || (e as Error)?.name === 'TimeoutError' ? 'Gemini took too long. Try again.' : 'Couldn’t reach Gemini. Try again.' }
+    const timedOut = (e as Error)?.name === 'AbortError' || (e as Error)?.name === 'TimeoutError'
+    console.error('[gemini] request failed', model, (e as Error)?.name)
+    return { ok: false, status: timedOut ? 504 : 502, message: timedOut ? 'Gemini took too long.' : 'Couldn’t reach Gemini.', next: 'other' }
   }
+}
+
+/**
+ * Ask a Gemini model; `json` asks for JSON matching that JSON Schema (the
+ * caller still validates it). Busy or limited models are retried and then
+ * swapped for a fallback, all within a budget of about 1.5× `timeoutMs`.
+ */
+export async function ask(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; timeoutMs: number }): Promise<AskResult> {
+  if (!geminiReady()) return { ok: false, status: 503, message: 'Gemini isn’t set up yet: add GEMINI_API_KEY in Vercel, then redeploy.' }
+  const deadline = Date.now() + Math.round(opts.timeoutMs * 1.5)
+  const models = [model, ...(FALLBACKS[model] ?? [])]
+  let last: Attempt | null = null
+  for (let m = 0; m < models.length; m++) {
+    for (let tryNo = 0; tryNo < 2; tryNo++) {
+      const left = deadline - Date.now()
+      if (left < MIN_ATTEMPT_MS) break
+      const r = await askOnce(models[m]!, system, turns, opts, Math.min(opts.timeoutMs, left))
+      if (r.ok || !('next' in r)) return r
+      last = r
+      if (r.next === 'other') break // straight to the next model
+      await new Promise((ok) => setTimeout(ok, RETRY_PAUSE_MS)) // busy: one more go on this model
+    }
+  }
+  const s = last?.status ?? 503
+  if (s === 429) return { ok: false, status: 429, message: 'Gemini’s free limit is reached on every model for now. Try again in a while.' }
+  if (s === 504) return { ok: false, status: 504, message: 'Gemini took too long. Try again.' }
+  return { ok: false, status: 503, message: 'Gemini is very busy right now (every model we tried). Try again in a minute.' }
 }

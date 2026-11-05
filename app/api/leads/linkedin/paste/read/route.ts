@@ -7,7 +7,7 @@ import { ApiError } from '@/lib/api/errors'
 import { extractLeads } from '@/lib/linkedin/extract'
 import { linkedinPasteReadSchema } from '@/lib/validation/schemas'
 
-export const maxDuration = 120
+export const maxDuration = 300 // Gemini retries + fallbacks; waiting is not billed as CPU
 
 export const POST = route({ body: linkedinPasteReadSchema, limit: 10 }, async ({ body, supabase }) => {
   const ctx = await apiContext(['admin', 'reviewer'])

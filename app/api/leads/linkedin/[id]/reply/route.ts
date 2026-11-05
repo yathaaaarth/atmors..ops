@@ -10,7 +10,7 @@ import { judgeThread } from '@/lib/linkedin/reply'
 import type { LinkedinLead, ThreadMessage } from '@/lib/linkedin/message'
 import { linkedinReplySchema } from '@/lib/validation/schemas'
 
-export const maxDuration = 90
+export const maxDuration = 300 // Gemini retries + fallbacks; waiting is not billed as CPU
 
 export const POST = route<{ id: string }, typeof linkedinReplySchema>({ body: linkedinReplySchema, limit: 60 }, async ({ params, body, supabase }) => {
   const id = requireUuid(params.id)

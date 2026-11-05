@@ -10,7 +10,7 @@ import { voiceComplete, type PostInput, type VoiceInput } from '@/lib/content/ai
 import { DEFAULT_ACCENT, type Carousel } from '@/lib/content/carousel'
 import { draftCarousel } from '@/lib/content/write'
 
-export const maxDuration = 120
+export const maxDuration = 300 // Gemini retries + fallbacks; waiting is not billed as CPU
 
 export const POST = route<{ id: string }>({ limit: 20 }, async ({ params, supabase }) => {
   const id = requireUuid(params.id)

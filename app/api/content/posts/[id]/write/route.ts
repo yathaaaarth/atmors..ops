@@ -10,7 +10,7 @@ import { voiceComplete, type PostInput, type VoiceInput } from '@/lib/content/ai
 import { writePost } from '@/lib/content/write'
 import { contentDraftSchema, contentWriteSchema } from '@/lib/validation/schemas'
 
-export const maxDuration = 120
+export const maxDuration = 300 // Gemini retries + fallbacks; waiting is not billed as CPU
 
 export const POST = route<{ id: string }, typeof contentWriteSchema>({ body: contentWriteSchema, limit: 30 }, async ({ params, body, supabase }) => {
   const id = requireUuid(params.id)

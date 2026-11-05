@@ -12,7 +12,7 @@ import { judgeThread } from '@/lib/linkedin/reply'
 import { followupDue, type LinkedinLead, type ThreadMessage } from '@/lib/linkedin/message'
 import { linkedinDraftSchema } from '@/lib/validation/schemas'
 
-export const maxDuration = 120
+export const maxDuration = 300 // Gemini retries + fallbacks; waiting is not billed as CPU
 
 const fail = (r: { status: number; message: string }) =>
   new ApiError(r.status, r.status === 429 ? 'rate_limited' : r.status === 422 ? 'validation' : 'server_error', r.message)
