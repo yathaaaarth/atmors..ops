@@ -186,14 +186,14 @@ export async function ask(model: string, system: string, turns: Turn[], opts: { 
       if (r.ok || !('next' in r)) return r
       last = r
       if (low && r.status === 429) {
-        return { ok: false, status: 429, message: 'Gemini’s free limit is reached for now. Content waits so Lincoln keeps working; try again later.' }
+        return { ok: false, status: 429, message: 'Gemini’s free daily limit is used up on this model. This waits so Lincoln keeps its share; try again after 1:30 pm IST, when Google resets it.' }
       }
       if (r.next === 'other' || !low) break // next model at once (always, for Lincoln)
       await new Promise((ok) => setTimeout(ok, RETRY_PAUSE_MS)) // Content: one more go on this model
     }
   }
   const s = last?.status ?? 503
-  if (s === 429) return { ok: false, status: 429, message: 'Gemini’s free limit is reached on every model for now. Try again in a while.' }
+  if (s === 429) return { ok: false, status: 429, message: 'Gemini’s free daily limit is used up on every model we can use. Google resets it at 1:30 pm IST.' }
   if (s === 504) return { ok: false, status: 504, message: 'Gemini took too long. Try again.' }
   if (opts.topModelsOnly) return { ok: false, status: 503, message: 'Gemini’s best models are busy right now, so Lincoln waited instead of writing a weaker message. Try again in a minute.' }
   return { ok: false, status: 503, message: 'Gemini is very busy right now (every model we tried). Try again in a minute.' }
