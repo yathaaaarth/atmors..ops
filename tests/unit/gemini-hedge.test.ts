@@ -24,10 +24,10 @@ vi.mock('@google/genai', () => {
   return { ApiError, GoogleGenAI, ThinkingLevel: { MINIMAL: 'MINIMAL', LOW: 'LOW' } }
 })
 
-const { ask } = await import('@/lib/linkedin/ai')
+const { ask, markModel, healthyFirst } = await import('@/lib/linkedin/ai')
 const opts = { maxTokens: 100, timeoutMs: 5_000, topModelsOnly: true, hedgeMs: 50 }
 
-beforeEach(() => { calls.length = 0; aborted.length = 0; for (const k of Object.keys(delays)) delete delays[k] })
+beforeEach(() => { ['gemini-3.8-flash', 'gemini-3.6-flash'].forEach((m) => markModel(m, 'ok')); calls.length = 0; aborted.length = 0; for (const k of Object.keys(delays)) delete delays[k] })
 
 describe('hedged ask', () => {
   it('takes the stand-in when the first model is slow, and cancels the slow one', async () => {
@@ -50,5 +50,17 @@ describe('hedged ask', () => {
     delays['gemini-3.6-flash'] = 2_000
     await ask('gemini-3.8-flash', 'sys', [{ role: 'user', text: 'hi' }], { ...opts, timeoutMs: 300 }).catch(() => null)
     expect(calls).not.toContain('gemini-3.5-flash-lite')
+  })
+})
+
+describe('busy models', () => {
+  it('asks a model that just said busy last, and forgives it after a success or 90 s', async () => {
+    markModel('gemini-3.8-flash', 503)
+    const r = await ask('gemini-3.8-flash', 'sys', [{ role: 'user', text: 'hi' }], opts)
+    expect(r).toEqual({ ok: true, text: 'from gemini-3.6-flash' })
+    expect(calls[0]).toBe('gemini-3.6-flash')
+    expect(healthyFirst(['gemini-3.8-flash', 'gemini-3.6-flash'], Date.now() + 91_000)).toEqual(['gemini-3.8-flash', 'gemini-3.6-flash'])
+    markModel('gemini-3.8-flash', 'ok')
+    expect(healthyFirst(['gemini-3.8-flash', 'gemini-3.6-flash'])).toEqual(['gemini-3.8-flash', 'gemini-3.6-flash'])
   })
 })

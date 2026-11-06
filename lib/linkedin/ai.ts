@@ -1,5 +1,5 @@
 // Gemini calls for Lincoln and Content (one GEMINI_API_KEY for every job).
-// Server only: the key stays in Vercel. Google's models get busy at times
+// Server only: the key stays on the server. Google's models get busy at times
 // (503 "high demand") or hit a free-tier limit (429), so a call that fails
 // that way is retried once on the same model and then on the next model in
 // FALLBACKS, within one time budget. Errors come back as a short, safe reason;
@@ -23,6 +23,26 @@ const LIGHT_MODELS = new Set(['gemini-3.5-flash-lite'])
 const MIN_ATTEMPT_MS = 10_000
 
 let google: GoogleGenAI | undefined
+
+// A model that just said "busy" (or hung) is asked last for a while: when
+// Gemini 3.8 is overloaded it can hang for a minute before failing, so every
+// draft would otherwise wait out the hedge head start first. The server is one
+// long-lived process, so everyone shares what one request learned.
+const BUSY_MS = 90_000
+const LIMITED_MS = 5 * 60_000
+const busyUntil = new Map<string, number>()
+
+export function markModel(model: string, status: number | 'ok', now = Date.now()) {
+  if (status === 'ok') busyUntil.delete(model)
+  else if (status === 429) busyUntil.set(model, now + LIMITED_MS)
+  else if (status === 503 || status === 504 || status === 500 || status === 502) busyUntil.set(model, now + BUSY_MS)
+}
+
+/** Same models, but any that are known to be busy right now go to the back. */
+export function healthyFirst(models: string[], now = Date.now()) {
+  const busy = (m: string) => (busyUntil.get(m) ?? 0) > now
+  return [...models.filter((m) => !busy(m)), ...models.filter(busy)]
+}
 
 export function geminiReady() {
   return Boolean(serverEnv().GEMINI_API_KEY)
@@ -70,17 +90,20 @@ async function askOnce(model: string, system: string, turns: Turn[], opts: { jso
       const reason = res.promptFeedback?.blockReason ?? res.candidates?.[0]?.finishReason ?? 'empty reply'
       return { ok: false, status: 422, message: `Gemini returned nothing (${reason}).` }
     }
+    markModel(model, 'ok')
     return { ok: true, text }
   } catch (e) {
     if (e instanceof GoogleApiError) {
       const why = `${e.status}: ${e.message.slice(0, 200)}`
       console.error('[gemini] API error', model, e.status)
+      markModel(model, e.status)
       const next = retryKind(e.status, false)
-      if (e.status === 401 || e.status === 403) return { ok: false, status: 503, message: `Gemini rejected the key (${why}). Check GEMINI_API_KEY in Vercel.` }
+      if (e.status === 401 || e.status === 403) return { ok: false, status: 503, message: `Gemini rejected the key (${why}). Check GEMINI_API_KEY in the AppSail settings.` }
       if (next) return { ok: false, status: e.status, message: why, next }
       return { ok: false, status: 502, message: `Gemini had a problem (${why}). Try again.` }
     }
     const timedOut = (e as Error)?.name === 'AbortError' || (e as Error)?.name === 'TimeoutError'
+    if (timedOut && !cancel?.aborted) markModel(model, 504) // hung (not the loser of a race we cancelled)
     console.error('[gemini] request failed', model, (e as Error)?.name)
     return { ok: false, status: timedOut ? 504 : 502, message: timedOut ? 'Gemini took too long.' : 'Couldn’t reach Gemini.', next: 'other' }
   }
@@ -136,7 +159,7 @@ function hedged(a: string, b: string, hedgeMs: number, system: string, turns: Tu
  *    on, so Content never burns through the free quota Lincoln needs.
  */
 export async function ask(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; timeoutMs: number; priority?: 'high' | 'low'; thinking?: Thinking; topModelsOnly?: boolean; hedgeMs?: number }): Promise<AskResult> {
-  if (!geminiReady()) return { ok: false, status: 503, message: 'Gemini isn’t set up yet: add GEMINI_API_KEY in Vercel, then redeploy.' }
+  if (!geminiReady()) return { ok: false, status: 503, message: 'Gemini isn’t set up yet: add GEMINI_API_KEY in the AppSail settings, then redeploy.' }
   const low = opts.priority === 'low'
   // Hosts that cut requests off (AppSail: 30 s) set REQUEST_BUDGET_MS so every
   // Gemini call, races and fallbacks included, ends in time with a clear answer.
@@ -145,7 +168,7 @@ export async function ask(model: string, system: string, turns: Turn[], opts: { 
   const deadline = Date.now() + (budget > 0 ? Math.min(own, budget) : own)
   if (budget > 0) opts = { ...opts, timeoutMs: Math.min(opts.timeoutMs, budget) }
   // Writing that people read (Lincoln's DMs) never falls back to the lighter Flash-Lite model.
-  const models = modelChain(model, opts.topModelsOnly ?? false)
+  const models = healthyFirst(modelChain(model, opts.topModelsOnly ?? false))
   let last: Attempt | null = null
   let start = 0
   // Lincoln: race the first two models instead of waiting out a slow one.
