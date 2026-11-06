@@ -15,7 +15,7 @@ type Fail = { ok: false; status: number; message: string }
 const schemaOf = (s: z.ZodType) => { const { $schema: _x, ...rest } = z.toJSONSchema(s) as Record<string, unknown>; return rest }
 
 async function askJson<S extends z.ZodType>(model: string, system: string, user: string, schema: S, opts: { maxTokens: number; thinking: 'low' | 'minimal'; topModelsOnly?: boolean }): Promise<{ ok: true; data: z.infer<S> } | Fail> {
-  const res = await ask(model, system, [{ role: 'user', text: user }], { json: schemaOf(schema), maxTokens: opts.maxTokens, timeoutMs: 25_000, priority: 'low', thinking: opts.thinking, topModelsOnly: opts.topModelsOnly })
+  const res = await ask(model, system, [{ role: 'user', text: user }], { json: schemaOf(schema), maxTokens: opts.maxTokens, timeoutMs: 25_000, priority: 'low', thinking: opts.thinking, topModelsOnly: opts.topModelsOnly, hedgeMs: 6_000 })
   if (!res.ok) return res
   let parsed: unknown
   try { parsed = JSON.parse(res.text.replace(/^```(?:json)?\s*|\s*```$/g, '')) } catch { parsed = null }

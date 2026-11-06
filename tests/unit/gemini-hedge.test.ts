@@ -27,7 +27,7 @@ vi.mock('@google/genai', () => {
 const { ask, markModel, healthyFirst, keyFor } = await import('@/lib/linkedin/ai')
 const opts = { maxTokens: 100, timeoutMs: 5_000, topModelsOnly: true, hedgeMs: 50 }
 
-beforeEach(() => { ['gemini-3.8-flash', 'gemini-3.6-flash'].forEach((m) => markModel(m, 'ok')); calls.length = 0; aborted.length = 0; for (const k of Object.keys(delays)) delete delays[k] })
+beforeEach(() => { ['gemini-3.8-flash', 'gemini-3.6-flash'].forEach((m) => { markModel(m, 'ok'); markModel(m, 'ok', Date.now(), 'other') }); calls.length = 0; aborted.length = 0; for (const k of Object.keys(delays)) delete delays[k] })
 
 describe('hedged ask', () => {
   it('takes the stand-in when the first model is slow, and cancels the slow one', async () => {
@@ -79,5 +79,17 @@ describe('two keys', () => {
     markModel('gemini-3.6-flash', 429, Date.now(), 'other')
     expect(healthyFirst(['gemini-3.6-flash', 'gemini-3.8-flash'], Date.now(), 'other')).toEqual(['gemini-3.8-flash', 'gemini-3.6-flash'])
     expect(healthyFirst(['gemini-3.6-flash', 'gemini-3.8-flash'], Date.now(), 'main')).toEqual(['gemini-3.6-flash', 'gemini-3.8-flash'])
+  })
+})
+
+describe('shared busy memory', () => {
+  it('an overloaded model is skipped on every key, and a model that loses a race by being slow goes to the back', async () => {
+    markModel('gemini-3.8-flash', 503, Date.now(), 'main')
+    expect(healthyFirst(['gemini-3.8-flash', 'gemini-3.6-flash'], Date.now(), 'other')).toEqual(['gemini-3.6-flash', 'gemini-3.8-flash'])
+    markModel('gemini-3.8-flash', 'ok')
+    delays['gemini-3.8-flash'] = 2_000
+    delays['gemini-3.6-flash'] = 20
+    await ask('gemini-3.8-flash', 'sys', [{ role: 'user', text: 'hi' }], opts)
+    expect(healthyFirst(['gemini-3.8-flash', 'gemini-3.6-flash'])).toEqual(['gemini-3.6-flash', 'gemini-3.8-flash'])
   })
 })

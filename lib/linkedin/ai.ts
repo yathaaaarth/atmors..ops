@@ -54,17 +54,17 @@ const BUSY_MS = 90_000
 const LIMITED_MS = 5 * 60_000
 const busyUntil = new Map<string, number>()
 
-// Keyed by key + model: a used-up daily limit (429) belongs to one key's project.
+// A used-up daily limit (429) belongs to one key's project; an overloaded or
+// hanging model (5xx, too slow) is overloaded for every key.
 export function markModel(model: string, status: number | 'ok', now = Date.now(), key: KeyName = 'main') {
-  const k = `${key}:${model}`
-  if (status === 'ok') busyUntil.delete(k)
-  else if (status === 429) busyUntil.set(k, now + LIMITED_MS)
-  else if (status === 503 || status === 504 || status === 500 || status === 502) busyUntil.set(k, now + BUSY_MS)
+  if (status === 'ok') { busyUntil.delete(`${key}:${model}`); busyUntil.delete(`*:${model}`) }
+  else if (status === 429) busyUntil.set(`${key}:${model}`, now + LIMITED_MS)
+  else if (status === 503 || status === 504 || status === 500 || status === 502) busyUntil.set(`*:${model}`, now + BUSY_MS)
 }
 
 /** Same models, but any that are known to be busy right now go to the back. */
 export function healthyFirst(models: string[], now = Date.now(), key: KeyName = 'main') {
-  const busy = (m: string) => (busyUntil.get(`${key}:${m}`) ?? 0) > now
+  const busy = (m: string) => Math.max(busyUntil.get(`${key}:${m}`) ?? 0, busyUntil.get(`*:${m}`) ?? 0) > now
   return [...models.filter((m) => !busy(m)), ...models.filter(busy)]
 }
 
@@ -161,6 +161,7 @@ function hedged(a: string, b: string, hedgeMs: number, system: string, turns: Tu
       void askOnce(model, system, turns, opts, timeoutMs, c.signal).then((r) => {
         running -= 1
         if (done) return
+        if (r.ok && model === b && running > 0) markModel(a, 504, Date.now(), opts.key) // a was still thinking: too slow right now
         if (r.ok || !('next' in r)) return finish(r)
         lastFail = r
         if (!startedB) { startedB = true; clearTimeout(timer); launch(b) } // first one failed fast: go now
