@@ -20,6 +20,8 @@ const schema = z.object({
   CALENDLY_TOKEN: z.string().min(20).optional(),
   // Google Gemini API key (aistudio.google.com → Get API key): one key for all three Lincoln models.
   GEMINI_API_KEY: z.string().min(20).optional(),
+  // Optional second key (another Google account/project, its own free quota) for Audit and Content, so they never use Lincoln's.
+  GEMINI_OTHER_API_KEY: z.string().min(20).optional(),
 })
 
 // Trim whitespace/newlines and one pair of wrapping quotes — common copy-paste damage.
@@ -44,6 +46,7 @@ export function serverEnv() {
     EMAIL_FROM: blankToUndefined(process.env.EMAIL_FROM),
     CALENDLY_TOKEN: blankToUndefined(process.env.CALENDLY_TOKEN),
     GEMINI_API_KEY: blankToUndefined(process.env.GEMINI_API_KEY),
+    GEMINI_OTHER_API_KEY: blankToUndefined(process.env.GEMINI_OTHER_API_KEY),
   })
   return cached
 }

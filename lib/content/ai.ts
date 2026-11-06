@@ -6,7 +6,7 @@
 import { capitalizeSentences } from '@/lib/linkedin/message'
 import type { ContentPerson, ContentPost } from '@/lib/content/types'
 
-/** One Gemini model per job (the same GEMINI_API_KEY as Lincoln). */
+/** One Gemini model per job. Runs on GEMINI_OTHER_API_KEY when set (never Lincoln's quota), else yields to Lincoln. */
 export const CONTENT_MODELS = {
   writer: { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', job: 'Writes posts in the person’s voice' },
   ideas: { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash', job: 'Suggests post ideas' },

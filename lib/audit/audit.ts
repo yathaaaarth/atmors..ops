@@ -9,7 +9,7 @@ import slop from './slop.json'
 
 export { MAX_AUDIT_INPUT, WHOSE_LABEL, type AuditKind, type Whose } from './types'
 
-/** One Gemini model per job (same GEMINI_API_KEY as Lincoln; audits always yield to Lincoln). */
+/** One Gemini model per job. Runs on GEMINI_OTHER_API_KEY when set (never Lincoln's quota), else yields to Lincoln. */
 export const AUDIT_MODELS = {
   judge: { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', job: 'Scores profiles, reads post results, writes fixes' },
   reader: { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', job: 'Reads pasted post analytics into a table' },

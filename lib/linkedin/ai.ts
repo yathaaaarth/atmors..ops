@@ -22,7 +22,29 @@ const RETRY_PAUSE_MS = 1500
 const LIGHT_MODELS = new Set(['gemini-3.5-flash-lite'])
 const MIN_ATTEMPT_MS = 10_000
 
-let google: GoogleGenAI | undefined
+/**
+ * Two keys, two free quotas (each Google project has its own daily limit):
+ * GEMINI_API_KEY is Lincoln's; GEMINI_OTHER_API_KEY, when set, carries every
+ * low-priority job (Audit, Content) so they can never use up Lincoln's share.
+ */
+export type KeyName = 'main' | 'other'
+const clients = new Map<KeyName, GoogleGenAI>()
+
+/** Which key a call uses: low-priority work goes to the other key when there is one. */
+export function keyFor(low: boolean, env: { GEMINI_API_KEY?: string; GEMINI_OTHER_API_KEY?: string } = serverEnv()): KeyName | null {
+  if (low && env.GEMINI_OTHER_API_KEY) return 'other'
+  return env.GEMINI_API_KEY ? 'main' : null
+}
+
+function client(key: KeyName) {
+  let c = clients.get(key)
+  if (!c) {
+    const env = serverEnv()
+    c = new GoogleGenAI({ apiKey: (key === 'other' ? env.GEMINI_OTHER_API_KEY : env.GEMINI_API_KEY)! })
+    clients.set(key, c)
+  }
+  return c
+}
 
 // A model that just said "busy" (or hung) is asked last for a while: when
 // Gemini 3.8 is overloaded it can hang for a minute before failing, so every
@@ -32,15 +54,17 @@ const BUSY_MS = 90_000
 const LIMITED_MS = 5 * 60_000
 const busyUntil = new Map<string, number>()
 
-export function markModel(model: string, status: number | 'ok', now = Date.now()) {
-  if (status === 'ok') busyUntil.delete(model)
-  else if (status === 429) busyUntil.set(model, now + LIMITED_MS)
-  else if (status === 503 || status === 504 || status === 500 || status === 502) busyUntil.set(model, now + BUSY_MS)
+// Keyed by key + model: a used-up daily limit (429) belongs to one key's project.
+export function markModel(model: string, status: number | 'ok', now = Date.now(), key: KeyName = 'main') {
+  const k = `${key}:${model}`
+  if (status === 'ok') busyUntil.delete(k)
+  else if (status === 429) busyUntil.set(k, now + LIMITED_MS)
+  else if (status === 503 || status === 504 || status === 500 || status === 502) busyUntil.set(k, now + BUSY_MS)
 }
 
 /** Same models, but any that are known to be busy right now go to the back. */
-export function healthyFirst(models: string[], now = Date.now()) {
-  const busy = (m: string) => (busyUntil.get(m) ?? 0) > now
+export function healthyFirst(models: string[], now = Date.now(), key: KeyName = 'main') {
+  const busy = (m: string) => (busyUntil.get(`${key}:${m}`) ?? 0) > now
   return [...models.filter((m) => !busy(m)), ...models.filter(busy)]
 }
 
@@ -65,9 +89,11 @@ export function modelChain(model: string, topOnly: boolean) {
   return [model, ...(FALLBACKS[model] ?? [])].filter((m, i) => i === 0 || !topOnly || !LIGHT_MODELS.has(m))
 }
 
-async function askOnce(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; thinking?: Thinking }, timeoutMs: number, cancel?: AbortSignal): Promise<Attempt> {
-  google ??= new GoogleGenAI({ apiKey: serverEnv().GEMINI_API_KEY! })
-  const call = (thinking: Thinking | null) => google!.models.generateContent({
+type CallOpts = { json?: Record<string, unknown>; maxTokens: number; thinking?: Thinking; key?: KeyName }
+
+async function askOnce(model: string, system: string, turns: Turn[], opts: CallOpts, timeoutMs: number, cancel?: AbortSignal): Promise<Attempt> {
+  const key = opts.key ?? 'main'
+  const call = (thinking: Thinking | null) => client(key).models.generateContent({
     model,
     contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.text }] })),
     config: {
@@ -90,20 +116,20 @@ async function askOnce(model: string, system: string, turns: Turn[], opts: { jso
       const reason = res.promptFeedback?.blockReason ?? res.candidates?.[0]?.finishReason ?? 'empty reply'
       return { ok: false, status: 422, message: `Gemini returned nothing (${reason}).` }
     }
-    markModel(model, 'ok')
+    markModel(model, 'ok', Date.now(), key)
     return { ok: true, text }
   } catch (e) {
     if (e instanceof GoogleApiError) {
       const why = `${e.status}: ${e.message.slice(0, 200)}`
       console.error('[gemini] API error', model, e.status)
-      markModel(model, e.status)
+      markModel(model, e.status, Date.now(), key)
       const next = retryKind(e.status, false)
       if (e.status === 401 || e.status === 403) return { ok: false, status: 503, message: `Gemini rejected the key (${why}). Check GEMINI_API_KEY in the AppSail settings.` }
       if (next) return { ok: false, status: e.status, message: why, next }
       return { ok: false, status: 502, message: `Gemini had a problem (${why}). Try again.` }
     }
     const timedOut = (e as Error)?.name === 'AbortError' || (e as Error)?.name === 'TimeoutError'
-    if (timedOut && !cancel?.aborted) markModel(model, 504) // hung (not the loser of a race we cancelled)
+    if (timedOut && !cancel?.aborted) markModel(model, 504, Date.now(), key) // hung (not the loser of a race we cancelled)
     console.error('[gemini] request failed', model, (e as Error)?.name)
     return { ok: false, status: timedOut ? 504 : 502, message: timedOut ? 'Gemini took too long.' : 'Couldn’t reach Gemini.', next: 'other' }
   }
@@ -114,7 +140,7 @@ async function askOnce(model: string, system: string, turns: Turn[], opts: { jso
  * (or fails first), ask `b` too, take whichever answers first and cancel the
  * other. A slow model then costs at most `hedgeMs` instead of a whole timeout.
  */
-function hedged(a: string, b: string, hedgeMs: number, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; thinking?: Thinking }, timeoutMs: number): Promise<Attempt> {
+function hedged(a: string, b: string, hedgeMs: number, system: string, turns: Turn[], opts: CallOpts, timeoutMs: number): Promise<Attempt> {
   return new Promise((resolve) => {
     const controllers: AbortController[] = []
     let done = false
@@ -154,13 +180,17 @@ function hedged(a: string, b: string, hedgeMs: number, system: string, turns: Tu
  * Priority (Lincoln is the business-critical user of Gemini; Content yields):
  *  - 'high' (default, Lincoln): a busy model is swapped for the next one at
  *    once, no pause; budget 1.3× `timeoutMs`.
- *  - 'low' (Content): a busy model gets one more try after a short pause
- *    before swapping, and a daily-limit error (429) stops instead of moving
- *    on, so Content never burns through the free quota Lincoln needs.
+ *  - 'low' (Audit, Content): a busy model gets one more try after a short
+ *    pause before swapping. With GEMINI_OTHER_API_KEY set these run on that
+ *    key's own quota; without it they share Lincoln's key, so a daily-limit
+ *    error (429) stops instead of moving on and burning Lincoln's quota.
  */
-export async function ask(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; timeoutMs: number; priority?: 'high' | 'low'; thinking?: Thinking; topModelsOnly?: boolean; hedgeMs?: number }): Promise<AskResult> {
-  if (!geminiReady()) return { ok: false, status: 503, message: 'Gemini isn’t set up yet: add GEMINI_API_KEY in the AppSail settings, then redeploy.' }
+export async function ask(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; timeoutMs: number; priority?: 'high' | 'low'; thinking?: Thinking; topModelsOnly?: boolean; hedgeMs?: number; key?: KeyName }): Promise<AskResult> {
   const low = opts.priority === 'low'
+  const key = keyFor(low)
+  if (!key) return { ok: false, status: 503, message: 'Gemini isn’t set up yet: add GEMINI_API_KEY in the AppSail settings, then redeploy.' }
+  const ownQuota = key === 'other' // Lincoln's quota isn't at stake on the other key
+  opts = { ...opts, key } as typeof opts
   // Hosts that cut requests off (AppSail: 30 s) set REQUEST_BUDGET_MS so every
   // Gemini call, races and fallbacks included, ends in time with a clear answer.
   const budget = Number(process.env.REQUEST_BUDGET_MS) || 0
@@ -168,7 +198,7 @@ export async function ask(model: string, system: string, turns: Turn[], opts: { 
   const deadline = Date.now() + (budget > 0 ? Math.min(own, budget) : own)
   if (budget > 0) opts = { ...opts, timeoutMs: Math.min(opts.timeoutMs, budget) }
   // Writing that people read (Lincoln's DMs) never falls back to the lighter Flash-Lite model.
-  const models = healthyFirst(modelChain(model, opts.topModelsOnly ?? false))
+  const models = healthyFirst(modelChain(model, opts.topModelsOnly ?? false), Date.now(), key)
   let last: Attempt | null = null
   let start = 0
   // Lincoln: race the first two models instead of waiting out a slow one.
@@ -185,7 +215,7 @@ export async function ask(model: string, system: string, turns: Turn[], opts: { 
       const r = await askOnce(models[m]!, system, turns, opts, Math.min(opts.timeoutMs, left))
       if (r.ok || !('next' in r)) return r
       last = r
-      if (low && r.status === 429) {
+      if (low && !ownQuota && r.status === 429) {
         return { ok: false, status: 429, message: 'Gemini’s free daily limit is used up on this model. This waits so Lincoln keeps its share; try again after 1:30 pm IST, when Google resets it.' }
       }
       if (r.next === 'other' || !low) break // next model at once (always, for Lincoln)

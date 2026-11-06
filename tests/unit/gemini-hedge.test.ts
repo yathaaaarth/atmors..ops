@@ -24,7 +24,7 @@ vi.mock('@google/genai', () => {
   return { ApiError, GoogleGenAI, ThinkingLevel: { MINIMAL: 'MINIMAL', LOW: 'LOW' } }
 })
 
-const { ask, markModel, healthyFirst } = await import('@/lib/linkedin/ai')
+const { ask, markModel, healthyFirst, keyFor } = await import('@/lib/linkedin/ai')
 const opts = { maxTokens: 100, timeoutMs: 5_000, topModelsOnly: true, hedgeMs: 50 }
 
 beforeEach(() => { ['gemini-3.8-flash', 'gemini-3.6-flash'].forEach((m) => markModel(m, 'ok')); calls.length = 0; aborted.length = 0; for (const k of Object.keys(delays)) delete delays[k] })
@@ -62,5 +62,22 @@ describe('busy models', () => {
     expect(healthyFirst(['gemini-3.8-flash', 'gemini-3.6-flash'], Date.now() + 91_000)).toEqual(['gemini-3.8-flash', 'gemini-3.6-flash'])
     markModel('gemini-3.8-flash', 'ok')
     expect(healthyFirst(['gemini-3.8-flash', 'gemini-3.6-flash'])).toEqual(['gemini-3.8-flash', 'gemini-3.6-flash'])
+  })
+})
+
+describe('two keys', () => {
+  const both = { GEMINI_API_KEY: 'm'.repeat(30), GEMINI_OTHER_API_KEY: 'o'.repeat(30) }
+  it('sends low-priority work (Audit, Content) to the other key, Lincoln to the main one', () => {
+    expect(keyFor(true, both)).toBe('other')
+    expect(keyFor(false, both)).toBe('main')
+  })
+  it('falls back to the main key when there is no other key, and to nothing when neither is set', () => {
+    expect(keyFor(true, { GEMINI_API_KEY: 'm'.repeat(30) })).toBe('main')
+    expect(keyFor(false, { GEMINI_OTHER_API_KEY: 'o'.repeat(30) })).toBeNull()
+  })
+  it('tracks a used-up limit per key, so the other key’s 429 never moves Lincoln’s models', () => {
+    markModel('gemini-3.6-flash', 429, Date.now(), 'other')
+    expect(healthyFirst(['gemini-3.6-flash', 'gemini-3.8-flash'], Date.now(), 'other')).toEqual(['gemini-3.8-flash', 'gemini-3.6-flash'])
+    expect(healthyFirst(['gemini-3.6-flash', 'gemini-3.8-flash'], Date.now(), 'main')).toEqual(['gemini-3.6-flash', 'gemini-3.8-flash'])
   })
 })
