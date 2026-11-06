@@ -26,7 +26,7 @@
     "harvey:sync": "node --env-file=.env.local --disable-warning=ExperimentalWarning scripts/harvey-sync.mjs"
   },
   "dependencies": {
-    "@google/genai": "2.30.0",
+    "@google/genai": "2.32.0",
     "@hookform/resolvers": "5.9.1",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.117.3",
