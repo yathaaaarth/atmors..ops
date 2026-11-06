@@ -15,6 +15,7 @@ export const NAV_ITEMS: { href: string; label: string; short?: string; roles: Ro
   { href: '/leads', label: 'Leads', roles: ['admin', 'reviewer'] },
   { href: '/meetings', label: 'Meetings', roles: ['admin', 'reviewer'] },
   { href: '/content', label: 'Content', roles: ['admin'] },
+  { href: '/audit', label: 'Audit', roles: ['admin', 'reviewer'] },
   { href: '/approvals', label: 'Approvals', roles: ['admin', 'reviewer'] },
   { href: '/reports', label: 'Reports', roles: ['admin', 'reviewer'] },
   { href: '/help', label: 'Help', roles: ['admin', 'reviewer', 'member'] },

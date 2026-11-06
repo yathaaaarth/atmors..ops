@@ -320,3 +320,16 @@ export const contentVoiceDraftSchema = z.object({
   mode: z.enum(['posts', 'interview']),
   text: z.string().trim().min(80, 'Paste a bit more so there’s something to go on.').max(40_000, 'That’s too long; paste fewer posts.'),
 })
+
+// ------------------------------------------------------------------ audit ---
+export const auditCreateSchema = z.object({
+  kind: z.enum(['profile', 'posts']),
+  whose: z.enum(['own', 'prospect']),
+  name: z.string().trim().min(1, 'Whose LinkedIn is this? Add a name.').max(120),
+  profile_url: z.string().trim().max(500).default(''),
+  input: z.string().trim().min(40, 'Paste a bit more so there’s something to audit.').max(30_000, 'That’s too long: paste up to 30,000 characters.'),
+  banner: z.enum(['custom', 'default', 'unsure']).default('unsure'),
+  photo: z.enum(['good', 'weak', 'none', 'unsure']).default('unsure'),
+  featured: z.enum(['yes', 'empty', 'unsure']).default('unsure'),
+  followers: z.coerce.number().int().min(0).max(100_000_000).nullable().default(null),
+})
