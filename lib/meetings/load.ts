@@ -8,7 +8,7 @@ export type Meeting = {
   invitee_name: string; invitee_email: string; answers: { question: string; answer: string }[]; utm_source: string
   status: 'booked' | 'cancelled'; rescheduled: boolean; cancel_reason: string; outcome: 'held' | 'no_show' | null; booked_at: string | null
 }
-export type CalendlyState = { organization_id: string; account_name: string; last_synced_at: string | null; last_error: string | null; linked_at: string }
+export type CalendlyState = { organization_id: string; account_name: string; last_synced_at: string | null; last_error: string | null; linked_at: string; uses_server_token: boolean; token_hint: string }
 
 const COLS = 'id, calendly_event_uri, event_name, start_at, end_at, join_url, invitee_name, invitee_email, answers, utm_source, status, rescheduled, cancel_reason, outcome, booked_at'
 
@@ -21,7 +21,7 @@ export async function loadMeetingsBetween(orgId: string, fromIso: string, toIso:
 
 export async function loadCalendlyState(orgId: string) {
   const supabase = await createClient()
-  const { data } = await supabase.from('calendly_sync_state').select('organization_id, account_name, last_synced_at, last_error, linked_at')
+  const { data } = await supabase.from('calendly_sync_state').select('organization_id, account_name, last_synced_at, last_error, linked_at, uses_server_token, token_hint')
     .eq('organization_id', orgId).maybeSingle<CalendlyState>()
   return data
 }

@@ -238,6 +238,14 @@ export const leadDecisionSchema = z.discriminatedUnion('action', [
 ])
 // Meetings (Calendly): how a past meeting went; null clears it.  Tags: MEETINGS
 /** Sync now (manual) or, with if_stale, the quiet refresh when Meetings opens. */
+export const companyProfileSchema = z.object({
+  tagline: z.string().trim().max(200, 'Keep the description under 200 characters'),
+  knowledge: z.string().trim().max(8000, 'Keep the details under 8,000 characters'),
+  booking_url: z.string().trim().max(300).refine((v) => v === '' || /^https:\/\/\S+$/.test(v), 'The booking link must start with https://'),
+}).strict()
+export const calendlyConnectSchema = z.object({
+  token: z.string().trim().min(20, 'Paste the whole Calendly token').max(2000).regex(/^\S+$/, 'The token has no spaces; paste it again'),
+}).strict()
 export const meetingSyncSchema = z.object({ if_stale: z.boolean().optional() }).strict()
 export const meetingOutcomeSchema = z.object({ outcome: z.enum(['held', 'no_show']).nullable() })
 // LinkedIn outreach (copy and paste).  Tags: LEADS

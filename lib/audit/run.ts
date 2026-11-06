@@ -5,6 +5,7 @@
 import 'server-only'
 import { z } from 'zod'
 import { ask } from '@/lib/linkedin/ai'
+import { withCompany, type Company } from '@/lib/company/profile'
 import {
   AUDIT_MODELS, PostsFindingsOutput, PostsReadOutput, ProfileFixOutput, ProfileScoreOutput, POSTS_FINDINGS_PROMPT, POSTS_READ_PROMPT,
   PROFILE_FIX_PROMPT, PROFILE_SCORE_PROMPT, buildFindingsPrompt, buildFixPrompt, buildProfilePrompt, cleanAi, humanize, parsePostsTable,
@@ -25,15 +26,15 @@ async function askJson<S extends z.ZodType>(model: string, system: string, user:
 }
 
 /** Step 1 of a profile audit: the 12-part score. */
-export async function scoreProfileAudit(name: string, profile: string, visuals: Visuals): Promise<{ ok: true; result: ProfileResult } | Fail> {
-  const r = await askJson(AUDIT_MODELS.judge.id, PROFILE_SCORE_PROMPT, buildProfilePrompt(name, profile, visuals), ProfileScoreOutput, { maxTokens: 4000, thinking: 'low', topModelsOnly: true })
+export async function scoreProfileAudit(name: string, profile: string, visuals: Visuals, company: Company): Promise<{ ok: true; result: ProfileResult } | Fail> {
+  const r = await askJson(AUDIT_MODELS.judge.id, withCompany(PROFILE_SCORE_PROMPT, company), buildProfilePrompt(name, profile, visuals), ProfileScoreOutput, { maxTokens: 4000, thinking: 'low', topModelsOnly: true })
   if (!r.ok) return r
   return { ok: true, result: { ...scoreProfile(r.data), summary: cleanAi(r.data.summary, 500) } }
 }
 
 /** Step 2: copy-ready rewrites, humanized. */
-export async function fixProfileAudit(name: string, profile: string, items: ScoredItem[]): Promise<{ ok: true; fixes: NonNullable<ProfileResult['fixes']> } | Fail> {
-  const r = await askJson(AUDIT_MODELS.judge.id, PROFILE_FIX_PROMPT, buildFixPrompt(name, profile, items), ProfileFixOutput, { maxTokens: 6000, thinking: 'low', topModelsOnly: true })
+export async function fixProfileAudit(name: string, profile: string, items: ScoredItem[], company: Company): Promise<{ ok: true; fixes: NonNullable<ProfileResult['fixes']> } | Fail> {
+  const r = await askJson(AUDIT_MODELS.judge.id, withCompany(PROFILE_FIX_PROMPT, company), buildFixPrompt(name, profile, items), ProfileFixOutput, { maxTokens: 6000, thinking: 'low', topModelsOnly: true })
   if (!r.ok) return r
   const f = r.data
   const total = items.reduce((s, i) => s + i.score, 0)
@@ -66,8 +67,8 @@ export async function readPostsAudit(text: string, followers: number | null): Pr
 }
 
 /** Step 2: what separates the best posts from the worst. */
-export async function findingsPostsAudit(name: string, posts: RankedPost[], followers: number | null): Promise<{ ok: true; findings: NonNullable<PostsResult['findings']> } | Fail> {
-  const r = await askJson(AUDIT_MODELS.judge.id, POSTS_FINDINGS_PROMPT, buildFindingsPrompt(name, posts, followers), PostsFindingsOutput, { maxTokens: 4000, thinking: 'low', topModelsOnly: true })
+export async function findingsPostsAudit(name: string, posts: RankedPost[], followers: number | null, company: Company): Promise<{ ok: true; findings: NonNullable<PostsResult['findings']> } | Fail> {
+  const r = await askJson(AUDIT_MODELS.judge.id, withCompany(POSTS_FINDINGS_PROMPT, company), buildFindingsPrompt(name, posts, followers), PostsFindingsOutput, { maxTokens: 4000, thinking: 'low', topModelsOnly: true })
   if (!r.ok) return r
   return {
     ok: true,

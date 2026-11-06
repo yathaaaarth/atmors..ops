@@ -6,9 +6,10 @@ import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
 import { loadCompanies, loadConversations, loadPendingOutbox, loadProspects } from '@/lib/leads/load'
 import { meetingsByProspect } from '@/lib/meetings/load'
-import { BOOKING_LINK, intentMeta, isDate, isHot, personName, stageLabel, stageTone } from '@/lib/leads/metrics'
+import { intentMeta, isDate, isHot, personName, stageLabel, stageTone } from '@/lib/leads/metrics'
 import { dateInZone, formatDateTime } from '@/lib/dates'
 import { EmptyState, Notice } from '@/components/ui/states'
+import { createClient } from '@/lib/supabase/server'
 import { Pill, PlainText } from '../../ui'
 
 export const metadata: Metadata = { title: 'Lead conversations' }
@@ -17,7 +18,9 @@ export default async function LeadConversations() {
   const ctx = await requireContext(['admin', 'reviewer'])
   const org = ctx.organization.id
   const tz = ctx.organization.timezone
-  const [convos, prospects, companies, pending, meetings] = await Promise.all([loadConversations(org, 300), loadProspects(org), loadCompanies(org), loadPendingOutbox(org), meetingsByProspect(org)])
+  const [convos, prospects, companies, pending, meetings, profile] = await Promise.all([loadConversations(org, 300), loadProspects(org), loadCompanies(org), loadPendingOutbox(org), meetingsByProspect(org),
+    createClient().then((sb) => sb.from('company_profiles').select('booking_url').eq('organization_id', org).maybeSingle<{ booking_url: string }>())])
+  const bookingUrl = profile.data?.booking_url ?? ''
   const people = new Map(prospects.map((p) => [p.harvey_id, p]))
   const firms = new Map(companies.map((c) => [c.harvey_id, c]))
   const draftFor = new Set(pending.filter((o) => o.kind === 'reply').map((o) => o.conversation_harvey_id))
@@ -26,7 +29,7 @@ export default async function LeadConversations() {
   return (
     <>
       <Notice tone="info">
-        Bookings on <span className="font-medium">{BOOKING_LINK}</span> are fetched from Calendly automatically. Harvey&apos;s show here as <b>Booked by Harvey</b>; every booking is in <Link className="link" href="/meetings">Meetings</Link>.
+        Bookings on {bookingUrl ? <span className="font-medium">{bookingUrl}</span> : 'your Calendly'} are fetched from Calendly automatically. Harvey&apos;s show here as <b>Booked by Harvey</b>; every booking is in <Link className="link" href="/meetings">Meetings</Link>.
       </Notice>
       {!ordered.length ? <div className="mt-4"><EmptyState title="No replies yet." /></div> : (
         <ul className="mt-4 space-y-3">

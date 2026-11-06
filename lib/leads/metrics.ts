@@ -40,8 +40,6 @@ export type LeadDecision = {
   decided_by: string; decided_at: string; state: 'queued' | 'applied' | 'failed'; result_message: string | null; applied_at: string | null
 }
 
-export const BOOKING_LINK = 'https://calendly.com/meet-atmors/20min'
-
 // ------------------------------------------------------------ sync health --
 export type SyncHealth = { tone: 'success' | 'warn' | 'danger'; label: string; ago: string | null }
 

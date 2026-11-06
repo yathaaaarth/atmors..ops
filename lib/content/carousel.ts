@@ -22,7 +22,7 @@ export const THEMES: Record<CarouselTheme, { label: string; bg: (accent: string)
 const TAGS = /<\/?\s*(person|voice|examples|post)\b[^>]*>/gi
 const fence = (s: string) => s.replace(TAGS, '').trim() || '(not given)'
 
-export const CAROUSEL_PROMPT = `You are a senior LinkedIn ghostwriter at Atmors. Turn the post below into a LinkedIn carousel (a swipeable PDF) written in the person's own voice.
+export const CAROUSEL_PROMPT = `You are a senior LinkedIn ghostwriter at {{company}}. Turn the post below into a LinkedIn carousel (a swipeable PDF) written in the person's own voice.
 
 Structure:
 - Slide 1 is the hook: a short, specific title (at most 8 words) that makes people swipe, and an optional one-line subtitle (body, at most 15 words).

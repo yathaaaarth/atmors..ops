@@ -8,8 +8,10 @@
 // writes Meetings and sends the booking alerts. Otherwise it just records the
 // check (calendly_mark_checked), so Meetings still shows a fresh "last synced".
 //
-// Without the CALENDLY_TOKEN secret, or if Calendly errors, it starts the
-// Vercel sync every time: exactly the old behaviour, so nothing is missed.
+// Every linked company is checked with its own token (calendly_linked_orgs,
+// decrypted from Vault). Companies linked before per-company tokens use the
+// CALENDLY_TOKEN secret. If a check can't run or Calendly errors, it starts
+// the full sync anyway: exactly the old behaviour, so nothing is missed.
 // The caller must send the scheduler's Vault token (calendly_cron_token_ok).
 // Tags: MEETINGS FR-008 SEC-SECRETS
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
@@ -39,10 +41,14 @@ async function calendly<T>(url: string, token: string): Promise<T> {
   return await res.json() as T
 }
 
-let userUri = '' // kept while this worker stays warm
+const userUris = new Map<string, string>() // token -> Calendly user, kept while this worker stays warm
 
 async function changedEvents(token: string, organizationId: string) {
-  if (!userUri) userUri = (await calendly<{ resource: { uri: string } }>(`${API}/users/me`, token)).resource.uri
+  let userUri = userUris.get(token)
+  if (!userUri) {
+    userUri = (await calendly<{ resource: { uri: string } }>(`${API}/users/me`, token)).resource.uri
+    userUris.set(token, userUri)
+  }
   const now = Date.now()
   const q = new URLSearchParams({
     user: userUri, min_start_time: new Date(now - 30 * DAY).toISOString(), max_start_time: new Date(now + 180 * DAY).toISOString(),
@@ -77,28 +83,36 @@ Deno.serve(async (req) => {
     return json({ error: 'unauthorized' }, 401)
   }
 
-  const calendlyToken = Deno.env.get('CALENDLY_TOKEN') ?? ''
-  if (!calendlyToken) {
-    await rpc('calendly_trigger_sync')
-    return json({ mode: 'fallback', reason: 'CALENDLY_TOKEN secret not set' })
-  }
-
-  const states = await (await db('calendly_sync_state?select=organization_id,last_synced_at&limit=1')).json() as { organization_id: string; last_synced_at: string | null }[]
-  const state = states[0]
-  if (!state) return json({ mode: 'idle', reason: 'Calendly not linked' })
-
+  type Linked = { organization_id: string; token: string | null; uses_server_token: boolean; last_synced_at: string | null }
+  let orgs: Linked[]
   try {
-    const changed = state.last_synced_at ? await changedEvents(calendlyToken, state.organization_id) : 1
-    if (changed > 0) {
-      await rpc('calendly_trigger_sync')
-      return json({ mode: 'synced', changed })
-    }
-    await rpc('calendly_mark_checked', { p_organization_id: state.organization_id })
-    return json({ mode: 'no-change' })
+    orgs = await rpc<Linked[]>('calendly_linked_orgs')
   } catch (e) {
-    // Let the Vercel sync run and record the real error in Meetings.
     console.error('[calendly-watch]', (e as Error).message)
     await rpc('calendly_trigger_sync').catch(() => {})
-    return json({ mode: 'fallback', reason: 'check failed' })
+    return json({ mode: 'fallback', reason: 'could not list companies' })
   }
+  if (!orgs.length) return json({ mode: 'idle', reason: 'Calendly not linked' })
+
+  const serverToken = Deno.env.get('CALENDLY_TOKEN') ?? ''
+  let changed = 0
+  let failed = 0
+  for (const org of orgs) {
+    const token = org.uses_server_token ? serverToken : (org.token ?? '')
+    try {
+      // No token here, or never synced: let the full sync handle it.
+      const n = token && org.last_synced_at ? await changedEvents(token, org.organization_id) : 1
+      if (n > 0) changed += n
+      else await rpc('calendly_mark_checked', { p_organization_id: org.organization_id })
+    } catch (e) {
+      // Let the full sync run and record the real error in Meetings.
+      console.error('[calendly-watch]', org.organization_id, (e as Error).message)
+      failed++
+    }
+  }
+  if (changed > 0 || failed > 0) {
+    await rpc('calendly_trigger_sync').catch(() => {})
+    return json({ mode: failed ? 'fallback' : 'synced', companies: orgs.length, changed, failed })
+  }
+  return json({ mode: 'no-change', companies: orgs.length })
 })

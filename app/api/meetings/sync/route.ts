@@ -10,8 +10,8 @@ import { meetingSyncSchema } from '@/lib/validation/schemas'
 const STALE_MS = 2 * 60_000
 
 export const POST = route<Record<string, never>, typeof meetingSyncSchema>({ body: meetingSyncSchema, limit: 12 }, async ({ body }) => {
-  await apiContext(['admin', 'reviewer'])
-  const r = await syncCalendly({ minAgeMs: body.if_stale ? STALE_MS : 0 })
+  const ctx = await apiContext(['admin', 'reviewer'])
+  const r = await syncCalendly(ctx.organization.id, { minAgeMs: body.if_stale ? STALE_MS : 0 })
   if (!r.ok) throw new ApiError(502, 'server_error', r.error)
   return r
 })

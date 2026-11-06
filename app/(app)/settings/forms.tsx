@@ -74,3 +74,39 @@ export function OrgSettingsForm({ name, timezone, zones }: { name: string; timez
     </form>
   )
 }
+
+/** What Lincoln, Content and Audit say about "us". */
+export function CompanyProfileForm({ tagline, knowledge, bookingUrl }: { tagline: string; knowledge: string; bookingUrl: string }) {
+  const { msg, busy, save } = useSave()
+  const [len, setLen] = useState(knowledge.length)
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        const fd = new FormData(e.currentTarget)
+        void save('/api/settings/company', { tagline: fd.get('tagline'), knowledge: fd.get('knowledge'), booking_url: fd.get('booking_url') })
+      }}
+    >
+      <div>
+        <label htmlFor="c-tagline" className="label">One-line description</label>
+        <input id="c-tagline" name="tagline" defaultValue={tagline} maxLength={200} className="input" placeholder="a B2B growth agency" />
+        <p className="hint">How the AI describes you in one line, e.g. “a LinkedIn ghostwriting agency for founders”.</p>
+      </div>
+      <div>
+        <label htmlFor="c-knowledge" className="label">What you sell, and proof</label>
+        <textarea id="c-knowledge" name="knowledge" defaultValue={knowledge} maxLength={8000} rows={12} className="input font-normal"
+          onChange={(e) => setLen(e.target.value.length)}
+          placeholder={'Who you help, your services, how it works, results with real numbers and client names you may mention, and what you never promise (prices, guarantees).'} />
+        <p className="hint">Lincoln uses only these facts in DMs, so include real results and leave out anything you don&apos;t want said. {len.toLocaleString()} / 8,000</p>
+      </div>
+      <div>
+        <label htmlFor="c-booking" className="label">Booking link</label>
+        <input id="c-booking" name="booking_url" type="url" defaultValue={bookingUrl} maxLength={300} className="input" placeholder="https://calendly.com/your-team/20min" />
+        <p className="hint">Lincoln sends this when a prospect is ready to talk.</p>
+      </div>
+      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+      <button className="btn-primary" disabled={busy}>Save</button>
+    </form>
+  )
+}

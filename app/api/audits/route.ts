@@ -6,6 +6,7 @@ import { ApiError } from '@/lib/api/errors'
 import { apiContext } from '@/lib/api/context'
 import { readPostsAudit, scoreProfileAudit } from '@/lib/audit/run'
 import { auditCreateSchema } from '@/lib/validation/schemas'
+import { loadCompany } from '@/lib/company/load'
 
 export const maxDuration = 60
 
@@ -14,7 +15,7 @@ const code = (s: number) => (s === 429 ? 'rate_limited' : s === 422 ? 'validatio
 export const POST = route({ body: auditCreateSchema, limit: 20, maxBytes: 128 * 1024 }, async ({ body, supabase }) => {
   const ctx = await apiContext(['admin', 'reviewer'])
   const r = body.kind === 'profile'
-    ? await scoreProfileAudit(body.name, body.input, { banner: body.banner, photo: body.photo, featured: body.featured })
+    ? await scoreProfileAudit(body.name, body.input, { banner: body.banner, photo: body.photo, featured: body.featured }, await loadCompany(supabase, ctx.organization.id))
     : await readPostsAudit(body.input, body.followers)
   if (!r.ok) throw new ApiError(r.status, code(r.status), r.message)
   const score = 'total' in r.result ? r.result.total : null

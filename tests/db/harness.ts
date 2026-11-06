@@ -29,19 +29,37 @@ const SUPABASE_STUB = `
     select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb
   $$;
   grant execute on function auth.uid(), auth.jwt() to anon, authenticated, service_role;
+  -- Supabase Vault, minus the encryption (same functions and view).
+  create schema vault;
+  create table vault.secrets (
+    id uuid primary key default gen_random_uuid(), name text unique, description text not null default '',
+    secret text not null, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+  );
+  create view vault.decrypted_secrets as select id, name, description, secret, secret as decrypted_secret from vault.secrets;
+  create function vault.create_secret(new_secret text, new_name text default null, new_description text default '', new_key_id uuid default null)
+  returns uuid language sql as $$
+    insert into vault.secrets (secret, name, description) values (new_secret, new_name, coalesce(new_description, '')) returning id
+  $$;
+  create function vault.update_secret(secret_id uuid, new_secret text default null, new_name text default null,
+    new_description text default null, new_key_id uuid default null)
+  returns void language sql as $$
+    update vault.secrets set secret = coalesce(new_secret, secret), name = coalesce(new_name, name),
+      description = coalesce(new_description, description), updated_at = now() where id = secret_id
+  $$;
+  revoke all on schema vault from public;
 `
 
 export type Db = Awaited<ReturnType<typeof createDb>>
 
-export async function createDb() {
+/** @param beforeMigration runs before each migration file (seed data the way production had it). */
+export async function createDb({ beforeMigration }: { beforeMigration?: (file: string, pg: PGlite) => Promise<void> } = {}) {
   const pg = new PGlite()
   await pg.exec(SUPABASE_STUB)
   for (const file of readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort()) {
     if (SUPABASE_ONLY.test(file)) continue
+    await beforeMigration?.(file, pg)
     await pg.exec(readFileSync(join(MIGRATIONS, file), 'utf8'))
   }
-  // No team owner by default (any admin manages people); owner tests set one.
-  await pg.exec(`update app.team_owner set email = null`)
 
   /** Create an auth user (fires the profile trigger). */
   async function createUser(email: string, fullName = email.split('@')[0]) {

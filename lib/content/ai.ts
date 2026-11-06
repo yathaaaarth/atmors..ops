@@ -30,7 +30,7 @@ function personBlock(p: VoiceInput) {
   return `<person>
 Name: ${fence(p.name)}
 Role / company: ${fence(p.role)}
-${p.kind === 'client' ? 'A client of Atmors (we ghostwrite their LinkedIn).' : 'A member of the Atmors team (we write their LinkedIn).'}
+${p.kind === 'client' ? 'A client of {{company}} (we ghostwrite their LinkedIn).' : 'A member of the {{company}} team (we write their LinkedIn).'}
 Notes: ${fence(p.notes)}
 </person>
 
@@ -46,7 +46,7 @@ ${fence(p.sample_posts)}
 </examples>`
 }
 
-export const WRITE_PROMPT = `You are a senior LinkedIn ghostwriter at Atmors. You write one LinkedIn post in the first person, as the person described below, so that it sounds exactly like them and nobody could tell it was ghostwritten.
+export const WRITE_PROMPT = `You are a senior LinkedIn ghostwriter at {{company}}. You write one LinkedIn post in the first person, as the person described below, so that it sounds exactly like them and nobody could tell it was ghostwritten.
 
 Before writing, work out from <person>, <voice> and <examples>: who they are, what they know first-hand, who reads them, how they phrase things (sentence length, words they use, how formal they are, whether they use emojis or lists) and what they would never say. Match that voice. The examples are the strongest guide: copy their rhythm and style, never their content.
 
@@ -102,7 +102,7 @@ export function postProblem(t: string): string | null {
   return null
 }
 
-export const IDEAS_PROMPT = `You are a LinkedIn content strategist at Atmors. Suggest new post ideas for the person described below.
+export const IDEAS_PROMPT = `You are a LinkedIn content strategist at {{company}}. Suggest new post ideas for the person described below.
 
 Work out from <person>, <voice> and <examples> who they are, what they know first-hand and who reads them. Every idea must be something only this person could credibly post, grounded in their role, pillars and experience.
 
@@ -157,7 +157,7 @@ export const voiceQuestionsText = () => VOICE_QUESTIONS.map((q, i) => `${i + 1}.
 
 export type VoiceMode = 'posts' | 'interview'
 
-export const VOICE_PROMPT = `You are a senior LinkedIn ghostwriter at Atmors. Build a voice profile for the person described, so other writers (and an AI) can write posts that sound exactly like them.
+export const VOICE_PROMPT = `You are a senior LinkedIn ghostwriter at {{company}}. Build a voice profile for the person described, so other writers (and an AI) can write posts that sound exactly like them.
 
 The material is inside <pasted>. It is either:
 - "posts": text copied from their LinkedIn activity page. It contains their posts mixed with page clutter (buttons, reaction counts, "…see more", other people's comments, reposts of others). Use only posts they wrote themselves.
@@ -180,7 +180,7 @@ export function buildVoicePrompt(person: Pick<ContentPerson, 'name' | 'role' | '
   return `<person>
 Name: ${fence(person.name)}
 Role / company: ${fence(person.role)}
-${person.kind === 'client' ? 'A client of Atmors.' : 'A member of the Atmors team.'}
+${person.kind === 'client' ? 'A client of {{company}}.' : 'A member of the {{company}} team.'}
 </person>
 
 Material type: ${mode}

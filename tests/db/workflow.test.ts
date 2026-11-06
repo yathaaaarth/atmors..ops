@@ -414,8 +414,9 @@ describe('team owner manages people (FR-002)', () => {
     const o = await db.seedOrg('Owned', 'UTC')
     const otherAdmin = await db.createUser(`admin2-${randomUUID().slice(0, 8)}@owned.test`)
     await db.sql(`insert into public.memberships (organization_id, user_id, role) values ($1, $2, 'admin')`, [o.orgId, otherAdmin.id])
-    await db.sql(`update app.team_owner set email = $1`, [o.admin.email])
-    try {
+    // Whoever starts a company owns it.
+    expect((await db.sql<{ owner_id: string }>(`select owner_id from public.organizations where id = $1`, [o.orgId]))[0].owner_id).toBe(o.admin.id)
+    {
       const [{ can }] = await db.as<{ can: boolean }>(o.admin, `select public.can_manage_team($1) as can`, [o.orgId])
       const [{ can: cannot }] = await db.as<{ can: boolean }>(otherAdmin, `select public.can_manage_team($1) as can`, [o.orgId])
       expect([can, cannot]).toEqual([true, false])
@@ -433,9 +434,30 @@ describe('team owner manages people (FR-002)', () => {
       await db.as(o.member, `select public.submit_task($1)`, [t.id])
       const [done] = await db.as<Task>(otherAdmin, `select * from public.approve_task($1)`, [t.id])
       expect(done.status).toBe('approved')
-    } finally {
-      await db.sql(`update app.team_owner set email = null`)
     }
+  })
+
+  it('each company has its own owner; ownership is handed over only by the owner, to an active admin', async () => {
+    const a = await db.seedOrg('Company A', 'UTC')
+    const b = await db.seedOrg('Company B', 'UTC')
+    // A's owner has no say in B.
+    await expectCode(db.as(a.admin, `select public.invite_member($1, 'x@b.test', 'member')`, [b.orgId]), 'OT403')
+    const [{ can }] = await db.as<{ can: boolean }>(a.admin, `select public.can_manage_team($1) as can`, [b.orgId])
+    expect(can).toBe(false)
+
+    const admin2 = await db.createUser(`admin2-${randomUUID().slice(0, 8)}@a.test`)
+    await db.sql(`insert into public.memberships (organization_id, user_id, role) values ($1, $2, 'admin')`, [a.orgId, admin2.id])
+    await expectCode(db.as(admin2, `select public.transfer_team_ownership($1, $2)`, [a.orgId, admin2.id]), 'OT403')
+    await expectCode(db.as(a.admin, `select public.transfer_team_ownership($1, $2)`, [a.orgId, a.member.id]), 'OT422')
+    await db.as(a.admin, `select public.transfer_team_ownership($1, $2)`, [a.orgId, admin2.id])
+    const [{ can: now }] = await db.as<{ can: boolean }>(admin2, `select public.can_manage_team($1) as can`, [a.orgId])
+    const [{ can: before }] = await db.as<{ can: boolean }>(a.admin, `select public.can_manage_team($1) as can`, [a.orgId])
+    expect([now, before]).toEqual([true, false])
+
+    // No owner set: any admin manages people (as before).
+    await db.sql(`update public.organizations set owner_id = null where id = $1`, [a.orgId])
+    const [{ can: any }] = await db.as<{ can: boolean }>(a.admin, `select public.can_manage_team($1) as can`, [a.orgId])
+    expect(any).toBe(true)
   })
 })
 

@@ -7,7 +7,6 @@ import Link from 'next/link'
 import { requireContext } from '@/lib/auth/context'
 import { loadCalendlyState } from '@/lib/meetings/load'
 import { ago } from '@/lib/leads/metrics'
-import { serverEnv } from '@/lib/server-env'
 import { dateInZone } from '@/lib/dates'
 import { Notice, PageHeader } from '@/components/ui/states'
 import { MeetingsTabs } from './tabs'
@@ -16,13 +15,12 @@ import { AutoSync, SyncNowButton } from './controls'
 export default async function MeetingsLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireContext(['admin', 'reviewer'])
   const state = await loadCalendlyState(ctx.organization.id)
-  const configured = Boolean(serverEnv().CALENDLY_TOKEN)
   return (
     <>
       <PageHeader title="Meetings" description="Every booking on your Calendly, fetched automatically. Harvey's are tagged “Booked by Harvey”.">
-        {state && configured && <SyncNowButton />}
+        {state && <SyncNowButton />}
       </PageHeader>
-      {!configured || !state ? (
+      {!state ? (
         <div className="mb-4">
           <Notice tone="warn">
             Calendly isn&apos;t connected yet.{' '}
@@ -36,7 +34,7 @@ export default async function MeetingsLayout({ children }: { children: React.Rea
       )}
       {/* The page shows at once; if the last sync is over 2 minutes old, new
           bookings are fetched in the background and appear when they arrive. */}
-      {state && configured && <AutoSync />}
+      {state && <AutoSync />}
       <Suspense fallback={null}><MeetingsTabs today={dateInZone(ctx.organization.timezone)} /></Suspense>
       <div className="mt-5">{children}</div>
     </>

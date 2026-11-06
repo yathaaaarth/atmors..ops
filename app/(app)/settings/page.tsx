@@ -3,7 +3,7 @@
 import type { Metadata } from 'next'
 import { requireContext } from '@/lib/auth/context'
 import { PageHeader } from '@/components/ui/states'
-import { OrgSettingsForm, ProfileForm } from './forms'
+import { CompanyProfileForm, OrgSettingsForm, ProfileForm } from './forms'
 import { PasswordForm } from './password-form'
 import { DesktopNotificationSetting } from '@/components/layout/notification-popups'
 import { InstallApp } from '@/components/layout/install-app'
@@ -16,7 +16,7 @@ import { LINK_LIMITS } from '@/lib/auth/access'
 import { loadSyncKey } from '@/lib/leads/load'
 import { HarveySyncKey } from './harvey-key'
 import { loadCalendlyState } from '@/lib/meetings/load'
-import { LinkCalendlyButton, SyncNowButton } from '../meetings/controls'
+import { CalendlyConnect } from './calendly-connect'
 
 export const metadata: Metadata = { title: 'Settings' }
 
@@ -31,7 +31,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     : []
   const syncKey = ctx.role === 'admin' ? await loadSyncKey(ctx.organization.id) : null
   const calendly = ctx.role === 'admin' ? await loadCalendlyState(ctx.organization.id) : null
-  const calendlyToken = Boolean(serverEnv().CALENDLY_TOKEN)
+  const company = ctx.role === 'admin'
+    ? (await (await createClient()).from('company_profiles').select('tagline, knowledge, booking_url').eq('organization_id', ctx.organization.id)
+        .maybeSingle<{ tagline: string; knowledge: string; booking_url: string }>()).data
+    : null
   return (
     <>
       <PageHeader title="Settings" />
@@ -67,27 +70,23 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </section>
         )}
         {ctx.role === 'admin' && (
+          <section id="company" className="card scroll-mt-24 lg:col-span-2" aria-labelledby="company-h">
+            <h2 id="company-h" className="h2 mb-1">Company profile</h2>
+            <p className="muted mb-3">What Lincoln, Content and Audit know about {ctx.organization.name}. Lincoln won&apos;t draft DMs until the details and booking link are filled in.</p>
+            <CompanyProfileForm tagline={company?.tagline ?? ''} knowledge={company?.knowledge ?? ''} bookingUrl={company?.booking_url ?? ''} />
+          </section>
+        )}
+        {ctx.role === 'admin' && (
           <section id="calendly" className="card scroll-mt-24" aria-labelledby="calendly-h">
             <h2 id="calendly-h" className="h2 mb-1">Calendly</h2>
             <p className="muted mb-3">Bookings on your Calendly appear in Meetings automatically (any Calendly plan). Harvey&apos;s are tagged “Booked by Harvey”.</p>
-            {!calendlyToken ? (
-              <ol className="list-decimal space-y-1.5 pl-5 text-sm text-ink-soft">
-                <li>In Calendly: <b>Integrations → API &amp; Webhooks → Personal access tokens → Generate new token</b>. Copy it.</li>
-                <li>In Vercel: this project → <b>Settings → Environment Variables</b> → add <code>CALENDLY_TOKEN</code> (Production) with the token, then redeploy.</li>
-                <li>Come back here and press <b>Use Calendly for this organization</b>.</li>
-              </ol>
-            ) : !calendly ? (
-              <LinkCalendlyButton />
-            ) : (
-              <div className="space-y-2 text-sm">
-                <p>
-                  Connected{calendly.account_name && <> to <b>{calendly.account_name}</b></>}.{' '}
-                  {calendly.last_synced_at ? `Last synced ${formatDateTime(calendly.last_synced_at, ctx.organization.timezone)}.` : 'Not synced yet.'}
-                </p>
-                {calendly.last_error && <p className="text-danger">Last sync failed: {calendly.last_error}</p>}
-                <SyncNowButton />
-              </div>
-            )}
+            <CalendlyConnect connected={calendly ? {
+              account: calendly.account_name,
+              hint: calendly.token_hint,
+              serverToken: calendly.uses_server_token,
+              lastSynced: calendly.last_synced_at ? formatDateTime(calendly.last_synced_at, ctx.organization.timezone) : null,
+              error: calendly.last_error,
+            } : null} />
           </section>
         )}
         {ctx.role === 'admin' && (

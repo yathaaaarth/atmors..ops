@@ -39,22 +39,6 @@ export function AutoSync() {
   return null
 }
 
-export function LinkCalendlyButton() {
-  const [working, setBusy] = useState(false)
-  const [refreshing, refresh] = useRefresh()
-  const busy = working || refreshing
-  return (
-    <button type="button" className="btn-primary" disabled={busy} onClick={async () => {
-      setBusy(true)
-      const res = await api<{ ok: boolean; skipped?: string; error?: string }>('/api/meetings/link', 'POST')
-      setBusy(false)
-      if (!res.ok) return toast(res.message, 'error')
-      toast(res.data.skipped ? `Linked. ${res.data.skipped}.` : 'Calendly linked and synced')
-      refresh()
-    }}>{busy ? 'Linking…' : 'Use Calendly for this organization'}</button>
-  )
-}
-
 export function DayPicker({ date }: { date: string }) {
   const router = useRouter()
   const [loading, start] = useTransition()

@@ -5,6 +5,7 @@
 import 'server-only'
 import { z } from 'zod'
 import { ask } from '@/lib/linkedin/ai'
+import { withCompany, type Company } from '@/lib/company/profile'
 import { buildReplyPrompt, cleanReply, LINCOLN_MODELS, REPLY_SYSTEM_PROMPT, REPLY_VERDICTS, type DraftInput, type ReplyVerdict, type ThreadMessage } from '@/lib/linkedin/message'
 
 const Output = z.object({ verdict: z.enum(REPLY_VERDICTS), reason: z.string(), reply: z.string() })
@@ -13,8 +14,8 @@ const { $schema: _ignored, ...SCHEMA } = z.toJSONSchema(Output) as Record<string
 
 export type JudgeResult = { ok: true; verdict: ReplyVerdict; reason: string; reply: string } | { ok: false; status: number; message: string }
 
-export async function judgeThread(lead: DraftInput, thread: Pick<ThreadMessage, 'direction' | 'body'>[]): Promise<JudgeResult> {
-  const res = await ask(LINCOLN_MODELS.replies.id, REPLY_SYSTEM_PROMPT, [{ role: 'user', text: buildReplyPrompt(lead, thread) }],
+export async function judgeThread(lead: DraftInput, thread: Pick<ThreadMessage, 'direction' | 'body'>[], company: Company): Promise<JudgeResult> {
+  const res = await ask(LINCOLN_MODELS.replies.id, withCompany(REPLY_SYSTEM_PROMPT, company), [{ role: 'user', text: buildReplyPrompt(lead, thread) }],
     { json: SCHEMA, maxTokens: 4000, timeoutMs: 60_000, thinking: 'low', topModelsOnly: true, hedgeMs: 8_000 })
   if (!res.ok) return res
   let parsed: unknown

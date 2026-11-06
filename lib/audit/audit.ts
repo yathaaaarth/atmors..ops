@@ -95,7 +95,7 @@ ${fence(profile)}
 </profile>`
 }
 
-export const PROFILE_SCORE_PROMPT = `You audit LinkedIn profiles for Atmors, a B2B growth agency. A profile is not a resume: it answers "should I message this person" in about four seconds, from the headline and the first two lines of the about.
+export const PROFILE_SCORE_PROMPT = `You audit LinkedIn profiles for {{company}}{{company_desc}}. A profile is not a resume: it answers "should I message this person" in about four seconds, from the headline and the first two lines of the about.
 
 Score the profile in <profile> against every item in <rubric>. For each item give a whole-number score from 0 to that item's points and a one-line note (under 25 words) saying exactly what lost the points, quoting a few words from the profile where you can. Be honest: most profiles land in the 30s and 40s on a first pass, and a generous score is useless.
 
@@ -116,7 +116,7 @@ Total: ${scored.reduce((s, i) => s + i.score, 0)}/100
 </score>`
 }
 
-export const PROFILE_FIX_PROMPT = `You rewrite LinkedIn profiles for Atmors, a B2B growth agency. You are given a profile and its audit score. Write copy-ready fixes the person can paste straight into LinkedIn.
+export const PROFILE_FIX_PROMPT = `You rewrite LinkedIn profiles for {{company}}{{company_desc}}. You are given a profile and its audit score. Write copy-ready fixes the person can paste straight into LinkedIn.
 
 - headlines: three options, each under 220 characters, using the shape "{what they do for whom} | {proof} | {how to start}". Not the job title. Never start with "Helping".
 - about_open: the first two lines of the About section (under 250 characters). Who they help and what changes. No "passionate", no "results-driven", no third person, don't open with their name.
@@ -238,7 +238,7 @@ ${byRate.map(line).join('\n')}
 </posts>`
 }
 
-export const POSTS_FINDINGS_PROMPT = `You audit a LinkedIn account's past posts for Atmors, a B2B growth agency. The table in <posts> is sorted by engagement rate ((reactions + comments + reposts) / impressions). The numbers are already computed: don't recompute or change them.
+export const POSTS_FINDINGS_PROMPT = `You audit a LinkedIn account's past posts for {{company}}{{company_desc}}. The table in <posts> is sorted by engagement rate ((reactions + comments + reposts) / impressions). The numbers are already computed: don't recompute or change them.
 
 Raw impressions mostly reflect follower count, so judge posts by engagement rate, comment ratio (comments / reactions: did it start a conversation) and reach multiple (impressions / followers: did it travel past the existing audience). A post with 900 impressions and 40 comments beat one with 12,000 impressions and 6.
 

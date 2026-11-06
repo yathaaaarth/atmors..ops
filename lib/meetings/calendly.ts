@@ -74,7 +74,7 @@ export class CalendlyError extends Error {}
 async function get<T>(url: string, token: string): Promise<T> {
   if (!url.startsWith(`${API}/`)) throw new CalendlyError('Unexpected Calendly URL')
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, signal: AbortSignal.timeout(15_000), cache: 'no-store' })
-  if (res.status === 401 || res.status === 403) throw new CalendlyError('Calendly refused the token. Create a new personal access token and update CALENDLY_TOKEN.')
+  if (res.status === 401 || res.status === 403) throw new CalendlyError('Calendly refused the token. Create a new personal access token in Calendly and paste it in Settings → Calendly.')
   if (res.status === 429) throw new CalendlyError('Calendly rate limit reached; will retry on the next sync.')
   if (!res.ok) throw new CalendlyError(`Calendly returned HTTP ${res.status}.`)
   return (await res.json()) as T
@@ -94,8 +94,9 @@ async function all<T>(first: string, token: string, maxPages = 20): Promise<T[]>
 }
 
 /** Fetch events in [now - 30 days, now + 180 days]; invitees only for events that changed. */
-export async function fetchCalendly(token: string, stored: Map<string, string | null>, now = Date.now()) {
+export async function fetchCalendly(token: string, stored: Map<string, string | null>, now = Date.now(), opts: { accountOnly?: boolean } = {}) {
   const me = await get<{ resource: { uri: string; name?: string } }>(`${API}/users/me`, token)
+  if (opts.accountOnly) return { accountName: me.resource.name ?? '', rows: [] as MeetingRow[], events: 0, refreshed: 0 }
   const q = new URLSearchParams({
     user: me.resource.uri,
     min_start_time: new Date(now - 30 * 86400_000).toISOString(),

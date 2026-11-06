@@ -1,4 +1,4 @@
-// GET /api/cron/calendly — scheduled Calendly fetch. Called every 30 seconds by
+// GET /api/cron/calendly — scheduled Calendly fetch for every linked company. Called every 30 seconds by
 // the database scheduler (pg_cron, token kept in Supabase Vault), plus the
 // daily Vercel Cron and optional GitHub Actions schedule (Bearer CRON_SECRET,
 // compared in constant time). New bookings are alerted by push + email, so they
@@ -7,7 +7,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { timingSafeEqual } from 'node:crypto'
 import { serverEnv } from '@/lib/server-env'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { syncCalendly } from '@/lib/meetings/sync'
+import { syncAllCalendly } from '@/lib/meetings/sync'
 import { deliverPending } from '@/lib/notifications/worker'
 
 export const dynamic = 'force-dynamic'
@@ -32,8 +32,8 @@ export async function GET(req: NextRequest) {
   if (!token || !(matchesCronSecret(token, serverEnv().CRON_SECRET) || (await matchesSchedulerToken(token)))) {
     return NextResponse.json({ error: { code: 'unauthenticated', message: 'Unauthorized' } }, { status: 401 })
   }
-  const result = await syncCalendly()
+  const result = await syncAllCalendly()
   // New-booking alerts were queued by the sync; send them now (push + email).
-  if (result.ok && result.new) await deliverPending().catch((e) => console.error('[calendly] delivery failed:', (e as Error).message))
+  if (result.new) await deliverPending().catch((e) => console.error('[calendly] delivery failed:', (e as Error).message))
   return NextResponse.json({ data: result }, { status: result.ok ? 200 : 502, headers: { 'Cache-Control': 'no-store' } })
 }

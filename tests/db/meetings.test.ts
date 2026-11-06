@@ -24,13 +24,42 @@ beforeAll(async () => {
   s = await db.seedOrg('Meetings Co', 'UTC')
 }, 60_000)
 
+const TOKEN = 'eyJraWQiOiIxY2UxZTEzNjE3ZGNmNzY2YjNjZWJjY2Y4ZGM1YmFmYThhNjVlNjg0MDIzZjdjMzJiZTgzNDliMjM4MDEzNWI0'
+const connect = (who: { id: string }, org: string, token = TOKEN) =>
+  db.as(who, `select * from public.connect_calendly($1, $2, 'Meetings Co Calendly')`, [org, token])
+const linked = () => db.as<{ organization_id: string; token: string | null; uses_server_token: boolean }>('service_role', `select * from public.calendly_linked_orgs()`)
+
 describe('linking Calendly', () => {
-  it('only an admin links; the sync refuses an unlinked organization', async () => {
+  it('only an admin connects; the sync refuses an unlinked organization', async () => {
     await expectCode(sync([row(1)]), 'OT404')
-    await expectCode(db.as(s.reviewer, `select public.link_calendly($1)`, [s.orgId]), 'OT403')
-    await expectCode(db.as(s.member, `select public.link_calendly($1)`, [s.orgId]), 'OT403')
-    await db.as(s.admin, `select public.link_calendly($1)`, [s.orgId])
-    expect((await db.as(s.reviewer, `select organization_id from public.calendly_sync_state`)).length).toBe(1)
+    await expectCode(connect(s.reviewer, s.orgId), 'OT403')
+    await expectCode(connect(s.member, s.orgId), 'OT403')
+    await expectCode(connect(s.admin, s.orgId, 'short'), 'OT422')
+    await connect(s.admin, s.orgId)
+    const [st] = await db.as<{ organization_id: string; token_hint: string; uses_server_token: boolean }>(s.reviewer, `select * from public.calendly_sync_state`)
+    expect(st).toMatchObject({ organization_id: s.orgId, token_hint: TOKEN.slice(-4), uses_server_token: false })
+  })
+
+  it('each company has its own token, readable only by the service role', async () => {
+    const other = await db.seedOrg('Other Co', 'UTC')
+    await connect(other.admin, other.orgId, `${TOKEN}other`)
+    await expectCode(connect(s.admin, other.orgId), 'OT403')
+    const byOrg = new Map((await linked()).map((r) => [r.organization_id, r.token]))
+    expect(byOrg.get(s.orgId)).toBe(TOKEN)
+    expect(byOrg.get(other.orgId)).toBe(`${TOKEN}other`)
+    // Users can't read tokens in any way.
+    await expect(db.as(s.admin, `select * from public.calendly_linked_orgs()`)).rejects.toThrow()
+    await expect(db.as(s.admin, `select * from app.calendly_tokens`)).rejects.toThrow()
+    await expect(db.as(s.admin, `select * from vault.decrypted_secrets`)).rejects.toThrow()
+    expect(await db.as(s.admin, `select organization_id from public.calendly_sync_state where organization_id = $1`, [other.orgId])).toEqual([])
+    // Reconnecting replaces the token; disconnecting removes it and stops the sync.
+    await connect(other.admin, other.orgId, `${TOKEN}new`)
+    expect((await linked()).find((r) => r.organization_id === other.orgId)?.token).toBe(`${TOKEN}new`)
+    expect((await db.sql<{ n: number }>(`select count(*)::int n from vault.secrets where name = $1`, [`calendly_token:${other.orgId}`]))[0].n).toBe(1)
+    await expectCode(db.as(other.member, `select public.disconnect_calendly($1)`, [other.orgId]), 'OT403')
+    await db.as(other.admin, `select public.disconnect_calendly($1)`, [other.orgId])
+    expect((await linked()).some((r) => r.organization_id === other.orgId)).toBe(false)
+    expect((await db.sql<{ n: number }>(`select count(*)::int n from vault.secrets where name = $1`, [`calendly_token:${other.orgId}`]))[0].n).toBe(0)
   })
 
   it('users cannot call the sync themselves', async () => {

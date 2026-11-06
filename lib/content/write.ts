@@ -5,6 +5,7 @@
 import 'server-only'
 import { z } from 'zod'
 import { ask, type Turn } from '@/lib/linkedin/ai'
+import { withCompany, type Company } from '@/lib/company/profile'
 import {
   buildIdeasPrompt, buildVoicePrompt, buildWritePrompt, cleanPost, CONTENT_MODELS, IDEAS_PROMPT, postProblem, VOICE_PROMPT, WRITE_PROMPT,
   type PostInput, type VoiceInput, type VoiceMode,
@@ -18,8 +19,8 @@ const Slides = z.object({ slides: z.array(z.object({ title: z.string(), body: z.
 const { $schema: _ignoredSlides, ...SLIDES_SCHEMA } = z.toJSONSchema(Slides) as Record<string, unknown>
 
 /** Gemini turns a post into carousel slides in the person's voice. */
-export async function draftCarousel(person: VoiceInput, post: PostInput): Promise<{ ok: true; slides: Slide[] } | Fail> {
-  const res = await ask(CONTENT_MODELS.writer.id, CAROUSEL_PROMPT, [{ role: 'user', text: buildCarouselPrompt(person, post) }],
+export async function draftCarousel(person: VoiceInput, post: PostInput, company: Company): Promise<{ ok: true; slides: Slide[] } | Fail> {
+  const res = await ask(CONTENT_MODELS.writer.id, withCompany(CAROUSEL_PROMPT, company), [{ role: 'user', text: withCompany(buildCarouselPrompt(person, post), company) }],
     { json: SLIDES_SCHEMA, maxTokens: 6000, timeoutMs: 90_000, priority: 'low' })
   if (!res.ok) return res
   let parsed: unknown
@@ -36,8 +37,8 @@ const { $schema: _ignoredVoice, ...VOICE_SCHEMA } = z.toJSONSchema(Voice) as Rec
 export type VoiceDraft = z.infer<typeof Voice>
 
 /** Gemini drafts a voice profile from pasted LinkedIn posts or interview answers. Nothing is saved here. */
-export async function draftVoice(person: Pick<VoiceInput, 'name' | 'role' | 'kind'>, mode: VoiceMode, text: string): Promise<{ ok: true; voice: VoiceDraft } | Fail> {
-  const res = await ask(CONTENT_MODELS.writer.id, VOICE_PROMPT, [{ role: 'user', text: buildVoicePrompt(person, mode, text) }],
+export async function draftVoice(person: Pick<VoiceInput, 'name' | 'role' | 'kind'>, mode: VoiceMode, text: string, company: Company): Promise<{ ok: true; voice: VoiceDraft } | Fail> {
+  const res = await ask(CONTENT_MODELS.writer.id, withCompany(VOICE_PROMPT, company), [{ role: 'user', text: withCompany(buildVoicePrompt(person, mode, text), company) }],
     { json: VOICE_SCHEMA, maxTokens: 8000, timeoutMs: 90_000, priority: 'low' })
   if (!res.ok) return res
   let parsed: unknown
@@ -51,10 +52,11 @@ export async function draftVoice(person: Pick<VoiceInput, 'name' | 'role' | 'kin
   return { ok: true, voice }
 }
 
-export async function writePost(person: VoiceInput, post: PostInput, instructions = ''): Promise<{ ok: true; text: string } | Fail> {
-  const turns: Turn[] = [{ role: 'user', text: buildWritePrompt(person, post, instructions) }]
+export async function writePost(person: VoiceInput, post: PostInput, company: Company, instructions = ''): Promise<{ ok: true; text: string } | Fail> {
+  const turns: Turn[] = [{ role: 'user', text: withCompany(buildWritePrompt(person, post, instructions), company) }]
+  const system = withCompany(WRITE_PROMPT, company)
   for (let attempt = 0; attempt <= MAX_FIXES; attempt++) {
-    const res = await ask(CONTENT_MODELS.writer.id, WRITE_PROMPT, turns, { maxTokens: 6000, timeoutMs: 60_000, priority: 'low' })
+    const res = await ask(CONTENT_MODELS.writer.id, system, turns, { maxTokens: 6000, timeoutMs: 60_000, priority: 'low' })
     if (!res.ok) return res
     const text = cleanPost(res.text)
     const problem = postProblem(text)
@@ -67,8 +69,8 @@ export async function writePost(person: VoiceInput, post: PostInput, instruction
 const Ideas = z.object({ ideas: z.array(z.object({ topic: z.string(), angle: z.string() })) })
 const { $schema: _ignored, ...IDEAS_SCHEMA } = z.toJSONSchema(Ideas) as Record<string, unknown>
 
-export async function suggestIdeas(person: VoiceInput, recentTopics: string[], count: number): Promise<{ ok: true; ideas: { topic: string; angle: string }[] } | Fail> {
-  const res = await ask(CONTENT_MODELS.ideas.id, IDEAS_PROMPT, [{ role: 'user', text: buildIdeasPrompt(person, recentTopics, count) }],
+export async function suggestIdeas(person: VoiceInput, recentTopics: string[], count: number, company: Company): Promise<{ ok: true; ideas: { topic: string; angle: string }[] } | Fail> {
+  const res = await ask(CONTENT_MODELS.ideas.id, withCompany(IDEAS_PROMPT, company), [{ role: 'user', text: withCompany(buildIdeasPrompt(person, recentTopics, count), company) }],
     { json: IDEAS_SCHEMA, maxTokens: 4000, timeoutMs: 60_000, priority: 'low' })
   if (!res.ok) return res
   let parsed: unknown
