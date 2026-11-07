@@ -852,6 +852,12 @@ describe('push devices and notification undo', () => {
 
 describe('sign-in link guard', () => {
   const h = (c: string) => c.repeat(64).slice(0, 64)
+  // Refused sign-ins belong to no company: only platform admins see them.
+  let other: Awaited<ReturnType<Db['seedOrg']>>
+  beforeAll(async () => {
+    await db.sql(`insert into app.platform_admins (user_id) values ($1) on conflict do nothing`, [s.admin.id])
+    other = await db.seedOrg('Other company', 'UTC')
+  })
   it('counts attempts per network/address and distinct refused emails', async () => {
     const ip = h('a')
     for (const e of ['1', '2', '2']) await db.as('service_role', `select public.record_auth_link_attempt($1, $2, 'denied', 'x@y.com')`, [ip, h(e)])
@@ -873,6 +879,7 @@ describe('sign-in link guard', () => {
     expect(rows).toHaveLength(1)
     expect(rows[0].payload.reason).toBe('deactivated')
     expect(await db.as(s.member, `select id from public.notifications where type = 'sign_in_refused'`)).toHaveLength(0)
+    expect(await db.as(other.admin, `select id from public.notifications where type in ('sign_in_refused', 'security_alert')`)).toHaveLength(0)
   })
 
   it('only admins can see refused attempts (full email); nobody can touch the table directly', async () => {
@@ -882,6 +889,7 @@ describe('sign-in link guard', () => {
     await db.as('service_role', `select public.record_auth_link_attempt($1, $2, 'sent', 'member@acme.test')`, ['s'.repeat(64), 't'.repeat(64)])
     expect(await db.sql(`select 1 from public.auth_link_attempts where email = 'member@acme.test'`)).toHaveLength(0)
     await expectCode(db.as(s.member, `select * from public.recent_refused_sign_ins()`), 'OT403')
+    await expectCode(db.as(other.admin, `select * from public.recent_refused_sign_ins()`), 'OT403')
     await expectCode(db.as(s.admin, `select * from public.auth_link_attempts`), '42501')
     await expectCode(db.as('anon', `select public.record_auth_link_attempt('a', 'b', 'sent')`), '42501')
   })

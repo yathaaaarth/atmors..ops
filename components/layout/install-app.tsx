@@ -103,7 +103,7 @@ export function InstallBanner() {
   return (
     <div role="region" aria-label="Install the app" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-brand/30 bg-brand/10 px-3 py-2 text-sm">
       <IconDownload className="size-4 shrink-0 text-brand" />
-      <span className="min-w-0 flex-1">Install <b>Atmors Ops</b> as an app for a cleaner window and pop-up notifications. If you had the old app, remove it after.</span>
+      <span className="min-w-0 flex-1">Install <b>Atmors Operations</b> as an app for a cleaner window and pop-up notifications. If you had the old app, remove it after.</span>
       <button type="button" className="btn-primary btn-sm" onClick={install}>Install</button>
       <button type="button" className="btn-ghost btn-sm" onClick={later}>Not now</button>
     </div>

@@ -16,6 +16,7 @@ import { OrgSwitcher } from '@/components/layout/org-switcher'
 import { MobileBell, MobileNav } from '@/components/layout/mobile-nav'
 import { LogoMark } from '@/components/ui/icons'
 import { InstallBanner } from '@/components/layout/install-app'
+import { Notice } from '@/components/ui/states'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,7 +40,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="flex items-center justify-between gap-3 pb-2 md:mb-2 md:pb-0">
           <Link href="/" className="flex shrink-0 items-center gap-2 font-semibold tracking-tight">
             <LogoMark className="size-7" />
-            <span className="text-[15px]">Atmors Ops</span>
+            <span className="text-[15px]">Atmors Operations</span>
           </Link>
           <div className="flex min-w-0 items-center gap-2 text-sm">
             <div className="min-w-0 truncate">
@@ -58,6 +59,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <AppNav role={ctx.role} unread={unread.count ?? 0} pendingReviews={pending.count ?? 0} />
       </header>
       <InstallBanner />
+      {!ctx.organization.ai_enabled && ctx.role !== 'member' && (
+        <div className="mb-4">
+          <Notice tone="info">Welcome to Atmors Operations. Tasks, reports, meetings and your team work now. AI features (Lincoln, Content, Audit) switch on once Atmors approves your company.</Notice>
+        </div>
+      )}
       <main id="main">{children}</main>
       <MobileNav role={ctx.role} pendingReviews={pending.count ?? 0} account={{ name, role: ctx.role }} />
       <Suspense fallback={null}><NavProgress /></Suspense>

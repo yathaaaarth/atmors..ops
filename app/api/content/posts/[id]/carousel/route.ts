@@ -9,7 +9,7 @@ import { requireUuid } from '@/lib/api/params'
 import { voiceComplete, type PostInput, type VoiceInput } from '@/lib/content/ai'
 import { DEFAULT_ACCENT, type Carousel } from '@/lib/content/carousel'
 import { draftCarousel } from '@/lib/content/write'
-import { loadCompany } from '@/lib/company/load'
+import { loadAiCompany } from '@/lib/company/load'
 
 export const maxDuration = 300 // Gemini retries + fallbacks; waiting is not billed as CPU
 
@@ -24,7 +24,7 @@ export const POST = route<{ id: string }>({ limit: 20 }, async ({ params, supaba
   if (!voiceComplete(person)) throw new ApiError(422, 'validation', 'Fill in their voice profile first, so the slides sound like them.')
   const { data: existing } = await supabase.from('content_carousels').select('theme, accent, cover_media_id').eq('post_id', id)
     .maybeSingle<Pick<Carousel, 'theme' | 'accent' | 'cover_media_id'>>()
-  const r = await draftCarousel(person, post, await loadCompany(supabase, person.organization_id))
+  const r = await draftCarousel(person, post, await loadAiCompany(supabase, person.organization_id))
   if (!r.ok) throw new ApiError(r.status, r.status === 429 ? 'rate_limited' : r.status === 422 ? 'validation' : 'server_error', r.message)
   return unwrap(await supabase.rpc('save_content_carousel', {
     p_post_id: id, p_slides: r.slides, p_theme: existing?.theme ?? 'light', p_accent: existing?.accent ?? DEFAULT_ACCENT,

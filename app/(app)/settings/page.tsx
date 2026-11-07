@@ -17,6 +17,7 @@ import { loadSyncKey } from '@/lib/leads/load'
 import { HarveySyncKey } from './harvey-key'
 import { loadCalendlyState } from '@/lib/meetings/load'
 import { CalendlyConnect } from './calendly-connect'
+import Link from 'next/link'
 
 export const metadata: Metadata = { title: 'Settings' }
 
@@ -26,7 +27,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const prompt = sp.reset === '1' ? 'reset' : sp.welcome === '1' ? 'welcome' : null
   const zones = Intl.supportedValuesOf('timeZone')
   // Admins: recent sign-in-link attempts from emails that aren't on the team.
-  const refused = ctx.role === 'admin'
+  // Platform admins only: refused sign-ins belong to no company.
+  const platformAdmin = ctx.role === 'admin' && (await (await createClient()).rpc('is_platform_admin')).data === true
+  const refused = platformAdmin
     ? ((await (await createClient()).rpc('recent_refused_sign_ins', { p_limit: 15 })).data as { email: string | null; outcome: string; attempts: number; last_at: string }[] | null) ?? []
     : []
   const syncKey = ctx.role === 'admin' ? await loadSyncKey(ctx.organization.id) : null
@@ -37,7 +40,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     : null
   return (
     <>
-      <PageHeader title="Settings" />
+      <PageHeader title="Settings">
+        {platformAdmin && <Link href="/platform" className="btn-secondary btn-sm">Platform: all companies</Link>}
+      </PageHeader>
       <div className="grid gap-6 lg:grid-cols-2">
         <section id="password" className={`card ${prompt ? 'border-brand ring-2 ring-brand/30' : ''}`} aria-labelledby="pw-h">
           <h2 id="pw-h" className="h2 mb-3">Password</h2>
@@ -45,7 +50,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </section>
         <section className="card" aria-labelledby="pop-h">
           <h2 id="pop-h" className="h2 mb-3">Pop-up notifications</h2>
-          <p className="muted mb-3">In-app pop-ups always appear while Atmors Ops is open. Turn on pop-ups on each phone or computer you use to get alerts there even when the app is closed. Without them, you’ll get an email instead.</p>
+          <p className="muted mb-3">In-app pop-ups always appear while Atmors Operations is open. Turn on pop-ups on each phone or computer you use to get alerts there even when the app is closed. Without them, you’ll get an email instead.</p>
           <DesktopNotificationSetting vapidKey={serverEnv().VAPID_PUBLIC_KEY ?? null} />
           <PushDevices vapidKey={serverEnv().VAPID_PUBLIC_KEY ?? null} />
         </section>
@@ -56,7 +61,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </section>
         <section id="install" className="card" aria-labelledby="install-h">
           <h2 id="install-h" className="h2 mb-3">Install the app</h2>
-          <p className="muted mb-3">Open Atmors Ops like an app: from your home screen on a phone, or in its own window on a computer.</p>
+          <p className="muted mb-3">Open Atmors Operations like an app: from your home screen on a phone, or in its own window on a computer.</p>
           <InstallApp />
         </section>
         <section className="card" aria-labelledby="me-h">
@@ -100,7 +105,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             } : null} />
           </section>
         )}
-        {ctx.role === 'admin' && (
+        {platformAdmin && (
           <section id="security" className="card scroll-mt-24" aria-labelledby="sec-h">
             <h2 id="sec-h" className="h2 mb-1">Sign-in security</h2>
             <p className="muted mb-3">

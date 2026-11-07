@@ -238,6 +238,10 @@ export const leadDecisionSchema = z.discriminatedUnion('action', [
 ])
 // Meetings (Calendly): how a past meeting went; null clears it.  Tags: MEETINGS
 /** Sync now (manual) or, with if_stale, the quiet refresh when Meetings opens. */
+export const createCompanySchema = z.object({
+  name: z.string().trim().min(1, 'Enter your company name').max(120),
+  timezone: z.string().trim().min(1).max(64),
+}).strict()
 export const companyProfileSchema = z.object({
   tagline: z.string().trim().max(200, 'Keep the description under 200 characters'),
   knowledge: z.string().trim().max(8000, 'Keep the details under 8,000 characters'),

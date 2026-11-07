@@ -11,7 +11,7 @@ import { draftFirstDm, draftFollowup } from '@/lib/linkedin/draft'
 import { judgeThread } from '@/lib/linkedin/reply'
 import { followupDue, type LinkedinLead, type ThreadMessage } from '@/lib/linkedin/message'
 import { linkedinDraftSchema } from '@/lib/validation/schemas'
-import { loadCompany } from '@/lib/company/load'
+import { loadAiCompany } from '@/lib/company/load'
 import { lincolnMissing } from '@/lib/company/profile'
 
 export const maxDuration = 300 // Gemini retries + fallbacks; waiting is not billed as CPU
@@ -26,7 +26,7 @@ export const POST = route<{ id: string }>({ limit: 60 }, async ({ params, supaba
   if (!lead) throw new ApiError(404, 'not_found', 'Prospect not found.')
   const isFollowup = followupDue(lead, Date.now())
   if (!['accepted', 'replied', 'interested'].includes(lead.status) && !isFollowup) throw new ApiError(409, 'conflict', 'No DM is due for this person.')
-  const company = await loadCompany(supabase, lead.organization_id)
+  const company = await loadAiCompany(supabase, lead.organization_id)
   const missing = lincolnMissing(company)
   if (missing) throw new ApiError(409, 'conflict', missing)
 

@@ -12,7 +12,7 @@ const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-int
 const THEME_SCRIPT = `try{var t=localStorage.getItem('ot:theme');var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}`
 
 export const metadata: Metadata = {
-  title: { default: 'Atmors Ops', template: '%s · Atmors Ops' },
+  title: { default: 'Atmors Operations', template: '%s · Atmors Operations' },
   description: 'Internal workspace for daily planning, task ownership, approvals and end-of-day reporting.',
   robots: { index: false, follow: false }, // internal tool
   // Installable to the home screen (see app/manifest.ts).

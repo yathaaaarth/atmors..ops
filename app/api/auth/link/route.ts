@@ -91,7 +91,9 @@ export async function POST(req: NextRequest) {
     return reply(BLOCKED, 429)
   }
 
-  const access = decideAccess({ profile, memberships: memberships ?? [], invitations: invitations ?? [] })
+  let access = decideAccess({ profile, memberships: memberships ?? [], invitations: invitations ?? [] })
+  // Signed up but hasn't created their company yet: let them back in to finish.
+  if (access === 'not_invited' && (await admin.rpc('signup_pending', { p_email: email })).data === true) access = 'invited'
   if (access !== 'member' && access !== 'invited') {
     record('denied', access)
     return reply({ status: access, title: ACCESS_TITLE[access], message: ACCESS_MESSAGE[access] })
@@ -111,7 +113,7 @@ export async function POST(req: NextRequest) {
       : reply({ status: 'error', message: 'We couldn’t send the code right now. Try again in a minute.' }, 502)
   }
   const callback = new URL('/auth/callback', origin)
-  callback.searchParams.set('next', access === 'invited' && !profile ? '/onboarding' : reset ? '/settings?reset=1' : safeNextPath(next))
+  callback.searchParams.set('next', access === 'invited' && (!profile || !memberships?.length) ? '/onboarding' : reset ? '/settings?reset=1' : safeNextPath(next))
 
   // Existing account → one-time link. Invited but never signed up → (re)send the invitation.
   const { error } = profile
@@ -143,7 +145,7 @@ async function emailResetCode(admin: ReturnType<typeof createAdminClient>, email
     body: JSON.stringify({
       from,
       to: [email],
-      subject: `${code} is your Atmors Ops code`,
+      subject: `${code} is your Atmors Operations code`,
       text: `Your code to set a new password is ${code}\n\nIt works once and expires in 15 minutes. If you didn’t ask for it, ignore this email.`,
       html: `<p style="font:16px system-ui,sans-serif">Your code to set a new password:</p>`
         + `<p style="font:700 28px ui-monospace,monospace;letter-spacing:4px">${code}</p>`

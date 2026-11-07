@@ -10,7 +10,7 @@ import { ideaDueDates, voiceComplete, type VoiceInput } from '@/lib/content/ai'
 import { suggestIdeas } from '@/lib/content/write'
 import { dateInZone } from '@/lib/dates'
 import { contentIdeasSchema } from '@/lib/validation/schemas'
-import { loadCompany } from '@/lib/company/load'
+import { loadAiCompany } from '@/lib/company/load'
 
 export const maxDuration = 300 // Gemini retries + fallbacks; waiting is not billed as CPU
 
@@ -23,7 +23,7 @@ export const POST = route<{ id: string }, typeof contentIdeasSchema>({ body: con
   if (!voiceComplete(person)) throw new ApiError(422, 'validation', 'Fill in their voice profile first (how they sound and what they post about, or a few example posts).')
   const { data: recent } = await supabase.from('content_posts').select('topic').eq('person_id', id)
     .order('created_at', { ascending: false }).limit(60).returns<{ topic: string }[]>()
-  const r = await suggestIdeas(person, (recent ?? []).map((x) => x.topic), body.count, await loadCompany(supabase, person.organization_id))
+  const r = await suggestIdeas(person, (recent ?? []).map((x) => x.topic), body.count, await loadAiCompany(supabase, person.organization_id))
   if (!r.ok) throw new ApiError(r.status, r.status === 429 ? 'rate_limited' : r.status === 422 ? 'validation' : 'server_error', r.message)
   const dates = ideaDueDates(dateInZone(ctx.organization.timezone), r.ideas.length)
   return unwrap(await supabase.rpc('add_content_ideas', {

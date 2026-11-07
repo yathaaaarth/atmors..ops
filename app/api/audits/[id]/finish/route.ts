@@ -7,7 +7,7 @@ import { apiContext } from '@/lib/api/context'
 import { requireUuid } from '@/lib/api/params'
 import { findingsPostsAudit, fixProfileAudit } from '@/lib/audit/run'
 import type { PostsResult, ProfileResult } from '@/lib/audit/audit'
-import { loadCompany } from '@/lib/company/load'
+import { loadAiCompany } from '@/lib/company/load'
 
 export const maxDuration = 60
 
@@ -21,12 +21,12 @@ export const POST = route<{ id: string }>({ limit: 20 }, async ({ params, supaba
   let result: ProfileResult | PostsResult
   if (a.kind === 'profile') {
     const p = a.result as ProfileResult
-    const r = await fixProfileAudit(a.name, a.input, p.items, await loadCompany(supabase, a.organization_id))
+    const r = await fixProfileAudit(a.name, a.input, p.items, await loadAiCompany(supabase, a.organization_id))
     if (!r.ok) throw new ApiError(r.status, r.status === 429 ? 'rate_limited' : 'server_error', r.message)
     result = { ...p, fixes: r.fixes }
   } else {
     const p = a.result as PostsResult
-    const r = await findingsPostsAudit(a.name, p.posts, p.followers, await loadCompany(supabase, a.organization_id))
+    const r = await findingsPostsAudit(a.name, p.posts, p.followers, await loadAiCompany(supabase, a.organization_id))
     if (!r.ok) throw new ApiError(r.status, r.status === 429 ? 'rate_limited' : 'server_error', r.message)
     result = { ...p, findings: r.findings }
   }

@@ -65,5 +65,9 @@ describe('upgrading Atmors to multi-company', () => {
     // Only the owner manages people; the other admin doesn't.
     const can = async (id: string) => (await up.as<{ can: boolean }>({ id }, `select public.can_manage_team($1) as can`, [org.id]))[0].can
     expect([await can(owner), await can(staff)]).toEqual([true, false])
+    // Sign-up migration: Atmors keeps AI, and its owner runs the platform.
+    expect((await up.sql<{ ai_enabled: boolean }>(`select ai_enabled from public.organizations`))[0].ai_enabled).toBe(true)
+    const admin = async (id: string) => (await up.as<{ yes: boolean }>({ id }, `select public.is_platform_admin() as yes`))[0].yes
+    expect([await admin(owner), await admin(staff)]).toEqual([true, false])
   }, 60_000)
 })

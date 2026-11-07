@@ -166,13 +166,13 @@ async function sendEmail(env: Env, d: Claimed): Promise<string | null> {
       body: JSON.stringify({
         from: env.EMAIL_FROM,
         to: [d.recipient_email],
-        subject: `${title} · Atmors Ops`,
+        subject: `${title} · Atmors Operations`,
         // Lets mail clients offer "unsubscribe" instead of "report spam".
         headers: { 'List-Unsubscribe': `<${env.APP_URL}/settings>` },
-        text: `${title}\n\nOpen it in Atmors Ops: ${link}\n\nTurn these emails off in Settings: ${env.APP_URL}/settings`,
+        text: `${title}\n\nOpen it in Atmors Operations: ${link}\n\nTurn these emails off in Settings: ${env.APP_URL}/settings`,
         html: `<p><img src="${escapeHtml(env.APP_URL)}/brand/logo.png" alt="Atmors" width="56" style="display:block;width:56px;height:auto"></p>`
           + `<p style="font:16px system-ui,sans-serif">${escapeHtml(title)}</p>`
-          + `<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 16px;background:#1f6f6b;color:#fff;border-radius:8px;text-decoration:none;font:600 15px system-ui,sans-serif">Open in Atmors Ops</a></p>`
+          + `<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 16px;background:#1f6f6b;color:#fff;border-radius:8px;text-decoration:none;font:600 15px system-ui,sans-serif">Open in Atmors Operations</a></p>`
           + `<p style="font:13px system-ui,sans-serif;color:#475569">Turn these emails off in <a href="${escapeHtml(env.APP_URL)}/settings">Settings</a>.</p>`,
       }),
       signal: AbortSignal.timeout(10_000),

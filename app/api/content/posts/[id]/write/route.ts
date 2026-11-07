@@ -9,7 +9,7 @@ import { requireUuid } from '@/lib/api/params'
 import { voiceComplete, type PostInput, type VoiceInput } from '@/lib/content/ai'
 import { writePost } from '@/lib/content/write'
 import { contentDraftSchema, contentWriteSchema } from '@/lib/validation/schemas'
-import { loadCompany } from '@/lib/company/load'
+import { loadAiCompany } from '@/lib/company/load'
 
 export const maxDuration = 300 // Gemini retries + fallbacks; waiting is not billed as CPU
 
@@ -22,7 +22,7 @@ export const POST = route<{ id: string }, typeof contentWriteSchema>({ body: con
     .select('organization_id, name, role, kind, voice, pillars, audience, avoid, sample_posts, notes').eq('id', post.person_id).maybeSingle<VoiceInput & { organization_id: string }>()
   if (!person) throw new ApiError(404, 'not_found', 'Person not found.')
   if (!voiceComplete(person)) throw new ApiError(422, 'validation', 'Fill in their voice profile first (how they sound and what they post about, or a few example posts).')
-  const r = await writePost(person, post, await loadCompany(supabase, person.organization_id), body.instructions)
+  const r = await writePost(person, post, await loadAiCompany(supabase, person.organization_id), body.instructions)
   if (!r.ok) throw new ApiError(r.status, r.status === 429 ? 'rate_limited' : r.status === 422 ? 'validation' : 'server_error', r.message)
   return unwrap(await supabase.rpc('save_content_draft', { p_id: id, p_draft: r.text, p_source: 'ai' }))
 })

@@ -5,8 +5,8 @@ import type { MetadataRoute } from 'next'
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: 'Ops Tracker',
-    short_name: 'Ops',
+    name: 'Atmors Operations',
+    short_name: 'Atmors',
     description: 'Daily planning, task ownership, approvals and end-of-day reporting.',
     start_url: '/',
     scope: '/',

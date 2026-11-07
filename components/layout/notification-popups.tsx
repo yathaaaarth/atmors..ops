@@ -190,7 +190,7 @@ export function NotificationPopups({ vapidKey }: { vapidKey: string | null }) {
   async function welcome() {
     setShowHelp(false)
     await syncPush(vapidKey)
-    void showDesktop({ id: 'welcome', title: 'Pop-ups are on', detail: 'You’ll get Atmors Ops alerts on this device, even when the app is closed.', href: '/notifications' })
+    void showDesktop({ id: 'welcome', title: 'Pop-ups are on', detail: 'You’ll get Atmors Operations alerts on this device, even when the app is closed.', href: '/notifications' })
   }
 
   function hidePrompt() {

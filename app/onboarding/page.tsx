@@ -1,9 +1,10 @@
-// Signed in but no active membership: accept a pending invitation, or see why
-// access is unavailable (e.g. deactivated).  Tags: FR-002 §3.2
+// Signed in but no active membership: create the company you signed up for,
+// accept a pending invitation, or see why access is unavailable.  Tags: FR-002 §3.2
 import { redirect } from 'next/navigation'
 import { getContext } from '@/lib/auth/context'
 import { createClient } from '@/lib/supabase/server'
 import { AcceptInvitation } from './accept'
+import { CreateCompany } from './create-company'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,11 +22,18 @@ export default async function Onboarding() {
     .returns<{ id: string; role: string; expires_at: string; organization_id: string }[]>()
   // Already a member (e.g. the bootstrapped admin following their invite link) and nothing to accept.
   if (ctx !== 'no-membership' && !invites?.length) redirect('/')
+  // Signed up from /signup and hasn't created the company yet.
+  const { data: signup } = invites?.length ? { data: null } : await supabase.rpc('my_signup').maybeSingle<{ company_name: string }>()
 
   return (
     <main id="main" className="mx-auto max-w-lg px-4 py-16">
       <h1 className="h1 mb-2">Welcome</h1>
-      {invites && invites.length > 0 ? (
+      {signup ? (
+        <div className="space-y-4">
+          <p className="muted">Create your company to get started.</p>
+          <CreateCompany suggested={signup.company_name} zones={Intl.supportedValuesOf('timeZone')} />
+        </div>
+      ) : invites && invites.length > 0 ? (
         <div className="space-y-3">
           <p className="muted">You have been invited to join a workspace.</p>
           {invites.map((i) => (

@@ -18,7 +18,7 @@ export function decideAccess(input: {
 }
 
 export const ACCESS_MESSAGE: Record<Exclude<AccessStatus, 'member' | 'invited'>, string> = {
-  not_invited: 'This email hasn’t been invited. Ask your admin to send you an invitation.',
+  not_invited: 'This email isn’t on a team yet. Ask your admin to invite you, or create your own company from “Create your company” below.',
   invite_expired: 'Your invitation has expired or was withdrawn. Ask your admin to invite you again.',
   deactivated: 'Your access to this team has been removed. Contact your admin if this is a mistake.',
 }
