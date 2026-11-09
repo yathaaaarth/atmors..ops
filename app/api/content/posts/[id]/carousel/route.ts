@@ -24,8 +24,9 @@ export const POST = route<{ id: string }>({ limit: 20 }, async ({ params, supaba
   if (!voiceComplete(person)) throw new ApiError(422, 'validation', 'Fill in their voice profile first, so the slides sound like them.')
   const { data: existing } = await supabase.from('content_carousels').select('theme, accent, cover_media_id').eq('post_id', id)
     .maybeSingle<Pick<Carousel, 'theme' | 'accent' | 'cover_media_id'>>()
-  const r = await draftCarousel(person, post, await loadAiCompany(supabase, person.organization_id))
-  if (!r.ok) throw new ApiError(r.status, r.status === 429 ? 'rate_limited' : r.status === 422 ? 'validation' : 'server_error', r.message)
+  const company = await loadAiCompany(supabase, person.organization_id, 'content')
+  const r = await draftCarousel(person, post, company)
+  if (!r.ok) { await company.ai.refund(); throw new ApiError(r.status, r.status === 429 ? 'rate_limited' : r.status === 422 ? 'validation' : 'server_error', r.message) }
   return unwrap(await supabase.rpc('save_content_carousel', {
     p_post_id: id, p_slides: r.slides, p_theme: existing?.theme ?? 'light', p_accent: existing?.accent ?? DEFAULT_ACCENT,
     p_cover_media_id: existing?.cover_media_id ?? null,

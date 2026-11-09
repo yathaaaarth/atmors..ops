@@ -24,7 +24,7 @@ vi.mock('@google/genai', () => {
   return { ApiError, GoogleGenAI, ThinkingLevel: { MINIMAL: 'MINIMAL', LOW: 'LOW' } }
 })
 
-const { ask, markModel, healthyFirst, keyFor } = await import('@/lib/linkedin/ai')
+const { ask, markModel, healthyFirst, keyFor, keyForRoute } = await import('@/lib/linkedin/ai')
 const opts = { maxTokens: 100, timeoutMs: 5_000, topModelsOnly: true, hedgeMs: 50 }
 
 beforeEach(() => { ['gemini-3.8-flash', 'gemini-3.6-flash'].forEach((m) => { markModel(m, 'ok'); markModel(m, 'ok', Date.now(), 'other') }); calls.length = 0; aborted.length = 0; for (const k of Object.keys(delays)) delete delays[k] })
@@ -70,6 +70,14 @@ describe('two keys', () => {
   it('sends low-priority work (Audit, Content) to the other key, Lincoln to the main one', () => {
     expect(keyFor(true, both)).toBe('other')
     expect(keyFor(false, both)).toBe('main')
+  })
+  it('other companies never use Lincoln’s key: shared work goes to the other key or nowhere', () => {
+    expect(keyForRoute({ kind: 'shared' }, false, both)).toBe('other')
+    expect(keyForRoute({ kind: 'shared' }, true, both)).toBe('other')
+    expect(keyForRoute({ kind: 'shared' }, false, { GEMINI_API_KEY: 'm'.repeat(30) })).toBeNull()
+    expect(keyForRoute({ kind: 'house' }, false, both)).toBe('main')
+    expect(keyForRoute(undefined, true, both)).toBe('other')
+    expect(keyForRoute({ kind: 'own', orgId: 'org-1', apiKey: 'k'.repeat(39) }, false, both)).toBe('own:org-1')
   })
   it('falls back to the main key when there is no other key, and to nothing when neither is set', () => {
     expect(keyFor(true, { GEMINI_API_KEY: 'm'.repeat(30) })).toBe('main')

@@ -1,4 +1,4 @@
-// Gemini calls for Lincoln and Content (one GEMINI_API_KEY for every job).
+// Gemini calls for Lincoln, Content and Audit, on the key the company's route allows.
 // Server only: the key stays on the server. Google's models get busy at times
 // (503 "high demand") or hit a free-tier limit (429), so a call that fails
 // that way is retried once on the same model and then on the next model in
@@ -27,8 +27,26 @@ const MIN_ATTEMPT_MS = 10_000
  * GEMINI_API_KEY is Lincoln's; GEMINI_OTHER_API_KEY, when set, carries every
  * low-priority job (Audit, Content) so they can never use up Lincoln's share.
  */
-export type KeyName = 'main' | 'other'
+export type KeyName = 'main' | 'other' | `own:${string}`
 const clients = new Map<KeyName, GoogleGenAI>()
+const ownKeys = new Map<KeyName, string>()
+
+/**
+ * Whose key pays for a call (lib/ai/usage.ts decides per company):
+ *  - house: Atmors. Lincoln on GEMINI_API_KEY, low-priority work on GEMINI_OTHER_API_KEY.
+ *  - shared: other companies within their monthly limit. Only GEMINI_OTHER_API_KEY,
+ *    never Lincoln's key.
+ *  - own: a company's own Gemini key.
+ */
+export type AiRoute = { kind: 'house' } | { kind: 'shared' } | { kind: 'own'; orgId: string; apiKey: string }
+
+export function keyForRoute(route: AiRoute | undefined, low: boolean, env: { GEMINI_API_KEY?: string; GEMINI_OTHER_API_KEY?: string } = serverEnv()): KeyName | null {
+  if (!route || route.kind === 'house') return keyFor(low, env)
+  if (route.kind === 'shared') return env.GEMINI_OTHER_API_KEY ? 'other' : null
+  const name: KeyName = `own:${route.orgId}`
+  if (ownKeys.get(name) !== route.apiKey) { ownKeys.set(name, route.apiKey); clients.delete(name) }
+  return name
+}
 
 /** Which key a call uses: low-priority work goes to the other key when there is one. */
 export function keyFor(low: boolean, env: { GEMINI_API_KEY?: string; GEMINI_OTHER_API_KEY?: string } = serverEnv()): KeyName | null {
@@ -40,7 +58,7 @@ function client(key: KeyName) {
   let c = clients.get(key)
   if (!c) {
     const env = serverEnv()
-    c = new GoogleGenAI({ apiKey: (key === 'other' ? env.GEMINI_OTHER_API_KEY : env.GEMINI_API_KEY)! })
+    c = new GoogleGenAI({ apiKey: (key === 'other' ? env.GEMINI_OTHER_API_KEY : key === 'main' ? env.GEMINI_API_KEY : ownKeys.get(key))! })
     clients.set(key, c)
   }
   return c
@@ -124,7 +142,11 @@ async function askOnce(model: string, system: string, turns: Turn[], opts: CallO
       console.error('[gemini] API error', model, e.status)
       markModel(model, e.status, Date.now(), key)
       const next = retryKind(e.status, false)
-      if (e.status === 401 || e.status === 403) return { ok: false, status: 503, message: `Gemini rejected the key (${why}). Check GEMINI_API_KEY in the AppSail settings.` }
+      if (e.status === 401 || e.status === 403) {
+        return key.startsWith('own:')
+          ? { ok: false, status: 503, message: 'Gemini rejected your company’s key. Check it, or add a new one, in Settings → AI.' }
+          : { ok: false, status: 503, message: `Gemini rejected the key (${why}). Check GEMINI_API_KEY in the AppSail settings.` }
+      }
       if (next) return { ok: false, status: e.status, message: why, next }
       return { ok: false, status: 502, message: `Gemini had a problem (${why}). Try again.` }
     }
@@ -186,11 +208,15 @@ function hedged(a: string, b: string, hedgeMs: number, system: string, turns: Tu
  *    key's own quota; without it they share Lincoln's key, so a daily-limit
  *    error (429) stops instead of moving on and burning Lincoln's quota.
  */
-export async function ask(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; timeoutMs: number; priority?: 'high' | 'low'; thinking?: Thinking; topModelsOnly?: boolean; hedgeMs?: number; key?: KeyName }): Promise<AskResult> {
+export async function ask(model: string, system: string, turns: Turn[], opts: { json?: Record<string, unknown>; maxTokens: number; timeoutMs: number; priority?: 'high' | 'low'; thinking?: Thinking; topModelsOnly?: boolean; hedgeMs?: number; key?: KeyName; route?: AiRoute }): Promise<AskResult> {
   const low = opts.priority === 'low'
-  const key = keyFor(low)
-  if (!key) return { ok: false, status: 503, message: 'Gemini isn’t set up yet: add GEMINI_API_KEY in the AppSail settings, then redeploy.' }
-  const ownQuota = key === 'other' // Lincoln's quota isn't at stake on the other key
+  const key = keyForRoute(opts.route, low)
+  if (!key) {
+    return opts.route?.kind === 'shared'
+      ? { ok: false, status: 503, message: 'Shared AI isn’t available right now. Add your own Gemini key in Settings → AI to keep going.' }
+      : { ok: false, status: 503, message: 'Gemini isn’t set up yet: add GEMINI_API_KEY in the AppSail settings, then redeploy.' }
+  }
+  const ownQuota = key !== 'main' // Lincoln's quota isn't at stake on any other key
   opts = { ...opts, key } as typeof opts
   // Hosts that cut requests off (AppSail: 30 s) set REQUEST_BUDGET_MS so every
   // Gemini call, races and fallbacks included, ends in time with a clear answer.

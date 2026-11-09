@@ -14,11 +14,11 @@ const code = (s: number) => (s === 429 ? 'rate_limited' : s === 422 ? 'validatio
 
 export const POST = route({ body: auditCreateSchema, limit: 20, maxBytes: 128 * 1024 }, async ({ body, supabase }) => {
   const ctx = await apiContext(['admin', 'reviewer'])
-  const company = await loadAiCompany(supabase, ctx.organization.id)
+  const company = await loadAiCompany(supabase, ctx.organization.id, 'audit')
   const r = body.kind === 'profile'
     ? await scoreProfileAudit(body.name, body.input, { banner: body.banner, photo: body.photo, featured: body.featured }, company)
-    : await readPostsAudit(body.input, body.followers)
-  if (!r.ok) throw new ApiError(r.status, code(r.status), r.message)
+    : await readPostsAudit(body.input, body.followers, company)
+  if (!r.ok) { await company.ai.refund(); throw new ApiError(r.status, code(r.status), r.message) }
   const score = 'total' in r.result ? r.result.total : null
   const row = unwrap(await supabase.rpc('save_linkedin_audit', {
     p_organization_id: ctx.organization.id, p_kind: body.kind, p_whose: body.whose, p_name: body.name,

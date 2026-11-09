@@ -15,7 +15,7 @@ export async function draftFirstDm(lead: DraftInput, company: Company): Promise<
   const system = withCompany(FIRST_DM_PROMPT, company)
   const turns: Turn[] = [{ role: 'user', text: buildUserPrompt(lead) }]
   for (let attempt = 0; attempt <= MAX_FIXES; attempt++) {
-    const res = await ask(LINCOLN_MODELS.notes.id, system, turns, { maxTokens: 4000, timeoutMs: 40_000, thinking: 'low', topModelsOnly: true, hedgeMs: 7_000 })
+    const res = await ask(LINCOLN_MODELS.notes.id, system, turns, { route: company.ai?.route, maxTokens: 4000, timeoutMs: 40_000, thinking: 'low', topModelsOnly: true, hedgeMs: 7_000 })
     if (!res.ok) return res
     const dm = stripOpener(cleanDm(res.text), lead.name)
     const problem = dmProblem(dm)
@@ -30,7 +30,7 @@ export async function draftFollowup(lead: DraftInput, thread: Pick<ThreadMessage
   const system = withCompany(FOLLOWUP_PROMPT, company)
   const turns: Turn[] = [{ role: 'user', text: buildFollowupPrompt(lead, thread, n) }]
   for (let attempt = 0; attempt <= MAX_FIXES; attempt++) {
-    const res = await ask(LINCOLN_MODELS.notes.id, system, turns, { maxTokens: 3000, timeoutMs: 40_000, thinking: 'low', topModelsOnly: true, hedgeMs: 7_000 })
+    const res = await ask(LINCOLN_MODELS.notes.id, system, turns, { route: company.ai?.route, maxTokens: 3000, timeoutMs: 40_000, thinking: 'low', topModelsOnly: true, hedgeMs: 7_000 })
     if (!res.ok) return res
     const dm = stripOpener(cleanDm(res.text), lead.name)
     const problem = dmProblem(dm) ?? (dm.length > 500 ? `That is ${dm.length} characters. Shorten it to under 400.` : null)

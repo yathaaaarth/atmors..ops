@@ -2,12 +2,10 @@
 // reviewers). Server only.  Tags: LEADS SEC-AUTHZ
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { ApiError } from '@/lib/api/errors'
 import type { Company } from '@/lib/company/profile'
+import { takeAi, type AiFeature, type AiTake } from '@/lib/ai/usage'
 
 export type CompanyProfileRow = { tagline: string; knowledge: string; booking_url: string; updated_at: string }
-
-export const AI_OFF_MESSAGE = 'AI features switch on once Atmors approves your company. Everything else works already.'
 
 export async function loadCompany(supabase: SupabaseClient, organizationId: string): Promise<Company & { ai_enabled: boolean }> {
   const [{ data: org }, { data: profile }] = await Promise.all([
@@ -21,9 +19,12 @@ export async function loadCompany(supabase: SupabaseClient, organizationId: stri
   }
 }
 
-/** The company, for an AI call: refused until the company is approved. */
-export async function loadAiCompany(supabase: SupabaseClient, organizationId: string) {
-  const company = await loadCompany(supabase, organizationId)
-  if (!company.ai_enabled) throw new ApiError(403, 'forbidden', AI_OFF_MESSAGE)
-  return company
+/**
+ * The company, for one AI call: takes one AI action (refused if AI is off or
+ * the month's allowance is used up) and says whose key to use. Call
+ * `ai.refund()` if the AI call fails.
+ */
+export async function loadAiCompany(supabase: SupabaseClient, organizationId: string, feature: AiFeature): Promise<Company & { ai: AiTake }> {
+  const [company, ai] = await Promise.all([loadCompany(supabase, organizationId), takeAi(supabase, organizationId, feature)])
+  return { ...company, ai }
 }

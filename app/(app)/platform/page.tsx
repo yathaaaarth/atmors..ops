@@ -7,10 +7,12 @@ import { createClient } from '@/lib/supabase/server'
 import { formatDateTime } from '@/lib/dates'
 import { PageHeader } from '@/components/ui/states'
 import { AiSwitch } from './ai-switch'
+import { AiLimit } from './ai-limit'
 
 export const metadata: Metadata = { title: 'Platform' }
 
-type Company = { id: string; name: string; created_at: string; owner_email: string | null; owner_name: string | null; members: number; ai_enabled: boolean; created_via_signup: boolean }
+type Company = { id: string; name: string; created_at: string; owner_email: string | null; owner_name: string | null; members: number; ai_enabled: boolean; created_via_signup: boolean
+  ai_house: boolean; ai_monthly_limit: number | null; ai_used: number; ai_own_key: boolean }
 
 export default async function PlatformPage() {
   const ctx = await requireContext()
@@ -23,13 +25,14 @@ export default async function PlatformPage() {
     <>
       <PageHeader title="Platform" description={`${companies.length} ${companies.length === 1 ? 'company' : 'companies'}${waiting ? `, ${waiting} waiting for AI approval` : ''}.`} />
       <div className="card overflow-x-auto p-0">
-        <table className="w-full min-w-[640px] text-sm">
+        <table className="w-full min-w-[760px] text-sm">
           <thead className="text-left text-ink-soft">
             <tr className="border-b border-line">
               <th className="px-4 py-2 font-medium">Company</th>
               <th className="px-4 py-2 font-medium">Owner</th>
               <th className="px-4 py-2 font-medium">People</th>
               <th className="px-4 py-2 font-medium">Joined</th>
+              <th className="px-4 py-2 font-medium">AI this month</th>
               <th className="px-4 py-2 font-medium">AI</th>
             </tr>
           </thead>
@@ -40,6 +43,15 @@ export default async function PlatformPage() {
                 <td className="px-4 py-3">{c.owner_name || '—'}<div className="muted">{c.owner_email ?? 'no owner'}</div></td>
                 <td className="px-4 py-3">{c.members}</td>
                 <td className="px-4 py-3">{formatDateTime(c.created_at, ctx.organization.timezone)}</td>
+                <td className="px-4 py-3 tabular-nums">
+                  {c.ai_house ? <span className="muted">{c.ai_used.toLocaleString()} · house keys</span> : (
+                    <span className="flex flex-wrap items-center gap-x-2">
+                      <span>{c.ai_used.toLocaleString()}{c.ai_monthly_limit !== null ? ` / ${c.ai_monthly_limit.toLocaleString()}` : ' · no limit'}</span>
+                      {c.ai_own_key && <span className="muted">own key</span>}
+                      <AiLimit id={c.id} name={c.name} limit={c.ai_monthly_limit} />
+                    </span>
+                  )}
+                </td>
                 <td className="px-4 py-3"><AiSwitch id={c.id} name={c.name} enabled={c.ai_enabled} /></td>
               </tr>
             ))}

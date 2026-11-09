@@ -11,7 +11,8 @@ import { draftFirstDm, draftFollowup } from '@/lib/linkedin/draft'
 import { judgeThread } from '@/lib/linkedin/reply'
 import { followupDue, type LinkedinLead, type ThreadMessage } from '@/lib/linkedin/message'
 import { linkedinDraftSchema } from '@/lib/validation/schemas'
-import { loadAiCompany } from '@/lib/company/load'
+import { loadCompany } from '@/lib/company/load'
+import { takeAi } from '@/lib/ai/usage'
 import { lincolnMissing } from '@/lib/company/profile'
 
 export const maxDuration = 300 // Gemini retries + fallbacks; waiting is not billed as CPU
@@ -26,25 +27,27 @@ export const POST = route<{ id: string }>({ limit: 60 }, async ({ params, supaba
   if (!lead) throw new ApiError(404, 'not_found', 'Prospect not found.')
   const isFollowup = followupDue(lead, Date.now())
   if (!['accepted', 'replied', 'interested'].includes(lead.status) && !isFollowup) throw new ApiError(409, 'conflict', 'No DM is due for this person.')
-  const company = await loadAiCompany(supabase, lead.organization_id)
-  const missing = lincolnMissing(company)
+  const profile = await loadCompany(supabase, lead.organization_id)
+  const missing = lincolnMissing(profile)
   if (missing) throw new ApiError(409, 'conflict', missing)
+  const company = { ...profile, ai: await takeAi(supabase, lead.organization_id, 'lincoln') }
+  const failed = async (r: { status: number; message: string }) => { await company.ai.refund(); return fail(r) }
 
   let text: string
   if (lead.status === 'accepted') {
     const r = await draftFirstDm(lead, company)
-    if (!r.ok) throw fail(r)
+    if (!r.ok) throw await failed(r)
     text = r.message
   } else {
     const { data: thread } = await supabase.from('linkedin_messages').select('direction, body').eq('lead_id', id).eq('attempt', lead.attempt)
       .order('created_at').limit(200).returns<Pick<ThreadMessage, 'direction' | 'body'>[]>()
     if (isFollowup) {
       const f = await draftFollowup(lead, thread ?? [], lead.followups_sent + 1, company)
-      if (!f.ok) throw fail(f)
+      if (!f.ok) throw await failed(f)
       return unwrap(await supabase.rpc('save_linkedin_draft', { p_id: id, p_draft: f.message, p_source: 'claude' }))
     }
     const r = await judgeThread(lead, thread ?? [], company)
-    if (!r.ok) throw fail(r)
+    if (!r.ok) throw await failed(r)
     text = r.reply
   }
   return unwrap(await supabase.rpc('save_linkedin_draft', { p_id: id, p_draft: text, p_source: 'claude' }))

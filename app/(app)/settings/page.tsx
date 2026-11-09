@@ -11,12 +11,13 @@ import { ThemeSwitcher } from '@/components/layout/theme'
 import { PushDevices } from '@/components/layout/push-devices'
 import { serverEnv } from '@/lib/server-env'
 import { createClient } from '@/lib/supabase/server'
-import { formatDateTime } from '@/lib/dates'
+import { formatDate, formatDateTime } from '@/lib/dates'
 import { LINK_LIMITS } from '@/lib/auth/access'
 import { loadSyncKey } from '@/lib/leads/load'
 import { HarveySyncKey } from './harvey-key'
 import { loadCalendlyState } from '@/lib/meetings/load'
 import { CalendlyConnect } from './calendly-connect'
+import { AiSettings, type AiStatus } from './ai-settings'
 import Link from 'next/link'
 
 export const metadata: Metadata = { title: 'Settings' }
@@ -34,6 +35,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     : []
   const syncKey = ctx.role === 'admin' ? await loadSyncKey(ctx.organization.id) : null
   const calendly = ctx.role === 'admin' ? await loadCalendlyState(ctx.organization.id) : null
+  const aiStatus = ctx.role === 'admin'
+    ? ((await (await createClient()).rpc('ai_status', { p_organization_id: ctx.organization.id })).data as AiStatus[] | null)?.[0] ?? null
+    : null
+  const now = new Date()
+  const resetsOn = formatDate(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString().slice(0, 10))
   const company = ctx.role === 'admin'
     ? (await (await createClient()).from('company_profiles').select('tagline, knowledge, booking_url').eq('organization_id', ctx.organization.id)
         .maybeSingle<{ tagline: string; knowledge: string; booking_url: string }>()).data
@@ -79,6 +85,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <h2 id="company-h" className="h2 mb-1">Company profile</h2>
             <p className="muted mb-3">What Lincoln, Content and Audit know about {ctx.organization.name}. Lincoln won&apos;t draft DMs until the details and booking link are filled in.</p>
             <CompanyProfileForm tagline={company?.tagline ?? ''} knowledge={company?.knowledge ?? ''} bookingUrl={company?.booking_url ?? ''} />
+          </section>
+        )}
+        {aiStatus && (
+          <section id="ai" className="card scroll-mt-24" aria-labelledby="ai-h">
+            <h2 id="ai-h" className="h2 mb-3">AI</h2>
+            <AiSettings status={aiStatus} resetsOn={resetsOn} />
           </section>
         )}
         {ctx.role === 'admin' && (

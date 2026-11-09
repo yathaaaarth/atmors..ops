@@ -1126,3 +1126,14 @@ describe('review reminders and re-push', () => {
     await expectCode(db.as(s.admin, `select public.enqueue_review_reminders()`), '42501')
   })
 })
+
+describe('internal functions are private', () => {
+  it('a signed-in user cannot send alerts or write audit entries directly, in any company', async () => {
+    const other = await db.seedOrg('Elsewhere', 'UTC')
+    await expect(db.as(s.member, `select app.audit($1, 'x', 'y', $1)`, [other.orgId])).rejects.toThrow()
+    await expect(db.as(s.member, `select app.notify($1, $2, null, 'security_alert', '{"title":"x"}'::jsonb, 'probe')`, [other.orgId, other.admin.id])).rejects.toThrow()
+    const open = await db.sql<{ f: string }>(`select p.proname f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'app' and p.provolatile = 'v' and p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute')`)
+    expect(open).toEqual([])
+  })
+})

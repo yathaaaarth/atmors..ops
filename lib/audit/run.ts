@@ -4,7 +4,7 @@
 // Gemini capacity or free quota from Lincoln.  Tags: AUDIT SEC-SECRETS SEC-ERRORS
 import 'server-only'
 import { z } from 'zod'
-import { ask } from '@/lib/linkedin/ai'
+import { ask, type AiRoute } from '@/lib/linkedin/ai'
 import { withCompany, type Company } from '@/lib/company/profile'
 import {
   AUDIT_MODELS, PostsFindingsOutput, PostsReadOutput, ProfileFixOutput, ProfileScoreOutput, POSTS_FINDINGS_PROMPT, POSTS_READ_PROMPT,
@@ -15,8 +15,8 @@ import {
 type Fail = { ok: false; status: number; message: string }
 const schemaOf = (s: z.ZodType) => { const { $schema: _x, ...rest } = z.toJSONSchema(s) as Record<string, unknown>; return rest }
 
-async function askJson<S extends z.ZodType>(model: string, system: string, user: string, schema: S, opts: { maxTokens: number; thinking: 'low' | 'minimal'; topModelsOnly?: boolean }): Promise<{ ok: true; data: z.infer<S> } | Fail> {
-  const res = await ask(model, system, [{ role: 'user', text: user }], { json: schemaOf(schema), maxTokens: opts.maxTokens, timeoutMs: 25_000, priority: 'low', thinking: opts.thinking, topModelsOnly: opts.topModelsOnly, hedgeMs: 6_000 })
+async function askJson<S extends z.ZodType>(model: string, system: string, user: string, schema: S, opts: { maxTokens: number; thinking: 'low' | 'minimal'; topModelsOnly?: boolean; route?: AiRoute }): Promise<{ ok: true; data: z.infer<S> } | Fail> {
+  const res = await ask(model, system, [{ role: 'user', text: user }], { route: opts.route, json: schemaOf(schema), maxTokens: opts.maxTokens, timeoutMs: 25_000, priority: 'low', thinking: opts.thinking, topModelsOnly: opts.topModelsOnly, hedgeMs: 6_000 })
   if (!res.ok) return res
   let parsed: unknown
   try { parsed = JSON.parse(res.text.replace(/^```(?:json)?\s*|\s*```$/g, '')) } catch { parsed = null }
@@ -27,14 +27,14 @@ async function askJson<S extends z.ZodType>(model: string, system: string, user:
 
 /** Step 1 of a profile audit: the 12-part score. */
 export async function scoreProfileAudit(name: string, profile: string, visuals: Visuals, company: Company): Promise<{ ok: true; result: ProfileResult } | Fail> {
-  const r = await askJson(AUDIT_MODELS.judge.id, withCompany(PROFILE_SCORE_PROMPT, company), buildProfilePrompt(name, profile, visuals), ProfileScoreOutput, { maxTokens: 4000, thinking: 'low', topModelsOnly: true })
+  const r = await askJson(AUDIT_MODELS.judge.id, withCompany(PROFILE_SCORE_PROMPT, company), buildProfilePrompt(name, profile, visuals), ProfileScoreOutput, { maxTokens: 4000, thinking: 'low', topModelsOnly: true, route: company.ai?.route })
   if (!r.ok) return r
   return { ok: true, result: { ...scoreProfile(r.data), summary: cleanAi(r.data.summary, 500) } }
 }
 
 /** Step 2: copy-ready rewrites, humanized. */
 export async function fixProfileAudit(name: string, profile: string, items: ScoredItem[], company: Company): Promise<{ ok: true; fixes: NonNullable<ProfileResult['fixes']> } | Fail> {
-  const r = await askJson(AUDIT_MODELS.judge.id, withCompany(PROFILE_FIX_PROMPT, company), buildFixPrompt(name, profile, items), ProfileFixOutput, { maxTokens: 6000, thinking: 'low', topModelsOnly: true })
+  const r = await askJson(AUDIT_MODELS.judge.id, withCompany(PROFILE_FIX_PROMPT, company), buildFixPrompt(name, profile, items), ProfileFixOutput, { maxTokens: 6000, thinking: 'low', topModelsOnly: true, route: company.ai?.route })
   if (!r.ok) return r
   const f = r.data
   const total = items.reduce((s, i) => s + i.score, 0)
@@ -54,10 +54,10 @@ export async function fixProfileAudit(name: string, profile: string, items: Scor
 }
 
 /** Step 1 of a posts audit: read the pasted analytics (a table is read in code; anything else by Gemini) and compute the numbers. */
-export async function readPostsAudit(text: string, followers: number | null): Promise<{ ok: true; result: PostsResult } | Fail> {
+export async function readPostsAudit(text: string, followers: number | null, company: Company): Promise<{ ok: true; result: PostsResult } | Fail> {
   let rows: PostRow[] | null = parsePostsTable(text)
   if (!rows) {
-    const r = await askJson(AUDIT_MODELS.reader.id, POSTS_READ_PROMPT, `<pasted>\n${text.replace(/<\/?\s*pasted\b[^>]*>/gi, '')}\n</pasted>`, PostsReadOutput, { maxTokens: 12000, thinking: 'minimal' })
+    const r = await askJson(AUDIT_MODELS.reader.id, POSTS_READ_PROMPT, `<pasted>\n${text.replace(/<\/?\s*pasted\b[^>]*>/gi, '')}\n</pasted>`, PostsReadOutput, { maxTokens: 12000, thinking: 'minimal', route: company.ai?.route })
     if (!r.ok) return r
     rows = r.data.posts
   }
@@ -68,7 +68,7 @@ export async function readPostsAudit(text: string, followers: number | null): Pr
 
 /** Step 2: what separates the best posts from the worst. */
 export async function findingsPostsAudit(name: string, posts: RankedPost[], followers: number | null, company: Company): Promise<{ ok: true; findings: NonNullable<PostsResult['findings']> } | Fail> {
-  const r = await askJson(AUDIT_MODELS.judge.id, withCompany(POSTS_FINDINGS_PROMPT, company), buildFindingsPrompt(name, posts, followers), PostsFindingsOutput, { maxTokens: 4000, thinking: 'low', topModelsOnly: true })
+  const r = await askJson(AUDIT_MODELS.judge.id, withCompany(POSTS_FINDINGS_PROMPT, company), buildFindingsPrompt(name, posts, followers), PostsFindingsOutput, { maxTokens: 4000, thinking: 'low', topModelsOnly: true, route: company.ai?.route })
   if (!r.ok) return r
   return {
     ok: true,

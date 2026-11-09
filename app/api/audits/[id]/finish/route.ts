@@ -18,16 +18,17 @@ export const POST = route<{ id: string }>({ limit: 20 }, async ({ params, supaba
   const id = requireUuid(params.id)
   const { data: a } = await supabase.from('linkedin_audits').select('organization_id, kind, name, input, result').eq('id', id).maybeSingle<Row>()
   if (!a) throw new ApiError(404, 'not_found', 'Audit not found.')
+  const company = await loadAiCompany(supabase, a.organization_id, 'audit')
   let result: ProfileResult | PostsResult
   if (a.kind === 'profile') {
     const p = a.result as ProfileResult
-    const r = await fixProfileAudit(a.name, a.input, p.items, await loadAiCompany(supabase, a.organization_id))
-    if (!r.ok) throw new ApiError(r.status, r.status === 429 ? 'rate_limited' : 'server_error', r.message)
+    const r = await fixProfileAudit(a.name, a.input, p.items, company)
+    if (!r.ok) { await company.ai.refund(); throw new ApiError(r.status, r.status === 429 ? 'rate_limited' : 'server_error', r.message) }
     result = { ...p, fixes: r.fixes }
   } else {
     const p = a.result as PostsResult
-    const r = await findingsPostsAudit(a.name, p.posts, p.followers, await loadAiCompany(supabase, a.organization_id))
-    if (!r.ok) throw new ApiError(r.status, r.status === 429 ? 'rate_limited' : 'server_error', r.message)
+    const r = await findingsPostsAudit(a.name, p.posts, p.followers, company)
+    if (!r.ok) { await company.ai.refund(); throw new ApiError(r.status, r.status === 429 ? 'rate_limited' : 'server_error', r.message) }
     result = { ...p, findings: r.findings }
   }
   unwrap(await supabase.rpc('finish_linkedin_audit', { p_id: id, p_result: result }))

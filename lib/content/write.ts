@@ -21,7 +21,7 @@ const { $schema: _ignoredSlides, ...SLIDES_SCHEMA } = z.toJSONSchema(Slides) as 
 /** Gemini turns a post into carousel slides in the person's voice. */
 export async function draftCarousel(person: VoiceInput, post: PostInput, company: Company): Promise<{ ok: true; slides: Slide[] } | Fail> {
   const res = await ask(CONTENT_MODELS.writer.id, withCompany(CAROUSEL_PROMPT, company), [{ role: 'user', text: withCompany(buildCarouselPrompt(person, post), company) }],
-    { json: SLIDES_SCHEMA, maxTokens: 6000, timeoutMs: 90_000, priority: 'low' })
+    { route: company.ai?.route, json: SLIDES_SCHEMA, maxTokens: 6000, timeoutMs: 90_000, priority: 'low' })
   if (!res.ok) return res
   let parsed: unknown
   try { parsed = JSON.parse(res.text.replace(/^```(?:json)?\s*|\s*```$/g, '')) } catch { parsed = null }
@@ -39,7 +39,7 @@ export type VoiceDraft = z.infer<typeof Voice>
 /** Gemini drafts a voice profile from pasted LinkedIn posts or interview answers. Nothing is saved here. */
 export async function draftVoice(person: Pick<VoiceInput, 'name' | 'role' | 'kind'>, mode: VoiceMode, text: string, company: Company): Promise<{ ok: true; voice: VoiceDraft } | Fail> {
   const res = await ask(CONTENT_MODELS.writer.id, withCompany(VOICE_PROMPT, company), [{ role: 'user', text: withCompany(buildVoicePrompt(person, mode, text), company) }],
-    { json: VOICE_SCHEMA, maxTokens: 8000, timeoutMs: 90_000, priority: 'low' })
+    { route: company.ai?.route, json: VOICE_SCHEMA, maxTokens: 8000, timeoutMs: 90_000, priority: 'low' })
   if (!res.ok) return res
   let parsed: unknown
   try { parsed = JSON.parse(res.text.replace(/^```(?:json)?\s*|\s*```$/g, '')) } catch { parsed = null }
@@ -56,7 +56,7 @@ export async function writePost(person: VoiceInput, post: PostInput, company: Co
   const turns: Turn[] = [{ role: 'user', text: withCompany(buildWritePrompt(person, post, instructions), company) }]
   const system = withCompany(WRITE_PROMPT, company)
   for (let attempt = 0; attempt <= MAX_FIXES; attempt++) {
-    const res = await ask(CONTENT_MODELS.writer.id, system, turns, { maxTokens: 6000, timeoutMs: 60_000, priority: 'low' })
+    const res = await ask(CONTENT_MODELS.writer.id, system, turns, { route: company.ai?.route, maxTokens: 6000, timeoutMs: 60_000, priority: 'low' })
     if (!res.ok) return res
     const text = cleanPost(res.text)
     const problem = postProblem(text)
@@ -71,7 +71,7 @@ const { $schema: _ignored, ...IDEAS_SCHEMA } = z.toJSONSchema(Ideas) as Record<s
 
 export async function suggestIdeas(person: VoiceInput, recentTopics: string[], count: number, company: Company): Promise<{ ok: true; ideas: { topic: string; angle: string }[] } | Fail> {
   const res = await ask(CONTENT_MODELS.ideas.id, withCompany(IDEAS_PROMPT, company), [{ role: 'user', text: withCompany(buildIdeasPrompt(person, recentTopics, count), company) }],
-    { json: IDEAS_SCHEMA, maxTokens: 4000, timeoutMs: 60_000, priority: 'low' })
+    { route: company.ai?.route, json: IDEAS_SCHEMA, maxTokens: 4000, timeoutMs: 60_000, priority: 'low' })
   if (!res.ok) return res
   let parsed: unknown
   try { parsed = JSON.parse(res.text.replace(/^```(?:json)?\s*|\s*```$/g, '')) } catch { parsed = null }

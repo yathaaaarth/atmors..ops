@@ -15,7 +15,8 @@ export const POST = route<{ id: string }, typeof contentVoiceDraftSchema>({ body
   const { data: person } = await supabase.from('content_people').select('organization_id, name, role, kind').eq('id', requireUuid(params.id))
     .maybeSingle<{ organization_id: string; name: string; role: string; kind: 'inhouse' | 'client' }>()
   if (!person) throw new ApiError(404, 'not_found', 'Person not found.')
-  const r = await draftVoice(person, body.mode, body.text, await loadAiCompany(supabase, person.organization_id))
-  if (!r.ok) throw new ApiError(r.status, r.status === 429 ? 'rate_limited' : r.status === 422 ? 'validation' : 'server_error', r.message)
+  const company = await loadAiCompany(supabase, person.organization_id, 'content')
+  const r = await draftVoice(person, body.mode, body.text, company)
+  if (!r.ok) { await company.ai.refund(); throw new ApiError(r.status, r.status === 429 ? 'rate_limited' : r.status === 422 ? 'validation' : 'server_error', r.message) }
   return r.voice
 })

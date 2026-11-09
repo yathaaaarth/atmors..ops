@@ -6,7 +6,7 @@
 // Tags: LEADS SEC-INPUT SEC-SECRETS
 import 'server-only'
 import { z } from 'zod'
-import { ask } from '@/lib/linkedin/ai'
+import { ask, type AiRoute } from '@/lib/linkedin/ai'
 import { cleanPastedLeads, PASTE_MAX_LEADS, type PastedLead } from '@/lib/linkedin/paste'
 import { LINCOLN_MODELS } from '@/lib/linkedin/message'
 
@@ -37,9 +37,9 @@ Rules:
 
 export type ExtractResult = { ok: true; leads: PastedLead[] } | { ok: false; status: number; message: string }
 
-export async function extractLeads(page: string): Promise<ExtractResult> {
+export async function extractLeads(page: string, route?: AiRoute): Promise<ExtractResult> {
   const res = await ask(LINCOLN_MODELS.scraper.id, SYSTEM, [{ role: 'user', text: `<page>\n${page.replace(/<\/?\s*page\b[^>]*>/gi, '')}\n</page>` }],
-    { json: SCHEMA, maxTokens: 16000, timeoutMs: 100_000, thinking: 'minimal' })
+    { route, json: SCHEMA, maxTokens: 16000, timeoutMs: 100_000, thinking: 'minimal' })
   if (!res.ok) return res
   let parsed: unknown
   try { parsed = JSON.parse(res.text.replace(/^```(?:json)?\s*|\s*```$/g, '')) } catch { parsed = null }

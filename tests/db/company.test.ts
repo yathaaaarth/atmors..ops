@@ -69,5 +69,10 @@ describe('upgrading Atmors to multi-company', () => {
     expect((await up.sql<{ ai_enabled: boolean }>(`select ai_enabled from public.organizations`))[0].ai_enabled).toBe(true)
     const admin = async (id: string) => (await up.as<{ yes: boolean }>({ id }, `select public.is_platform_admin() as yes`))[0].yes
     expect([await admin(owner), await admin(staff)]).toEqual([true, false])
+    // AI usage migration: Atmors is the house company, with no limit, and Lincoln runs on the house key.
+    const [ai] = await up.sql<{ ai_house: boolean; ai_monthly_limit: number | null }>(`select ai_house, ai_monthly_limit from public.organizations`)
+    expect(ai).toEqual({ ai_house: true, ai_monthly_limit: null })
+    const [{ r }] = await up.as<{ r: { route: string } }>({ id: owner }, `select public.ai_take($1, 'lincoln') as r`, [org.id])
+    expect(r.route).toBe('house')
   }, 60_000)
 })

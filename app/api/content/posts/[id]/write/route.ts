@@ -22,8 +22,9 @@ export const POST = route<{ id: string }, typeof contentWriteSchema>({ body: con
     .select('organization_id, name, role, kind, voice, pillars, audience, avoid, sample_posts, notes').eq('id', post.person_id).maybeSingle<VoiceInput & { organization_id: string }>()
   if (!person) throw new ApiError(404, 'not_found', 'Person not found.')
   if (!voiceComplete(person)) throw new ApiError(422, 'validation', 'Fill in their voice profile first (how they sound and what they post about, or a few example posts).')
-  const r = await writePost(person, post, await loadAiCompany(supabase, person.organization_id), body.instructions)
-  if (!r.ok) throw new ApiError(r.status, r.status === 429 ? 'rate_limited' : r.status === 422 ? 'validation' : 'server_error', r.message)
+  const company = await loadAiCompany(supabase, person.organization_id, 'content')
+  const r = await writePost(person, post, company, body.instructions)
+  if (!r.ok) { await company.ai.refund(); throw new ApiError(r.status, r.status === 429 ? 'rate_limited' : r.status === 422 ? 'validation' : 'server_error', r.message) }
   return unwrap(await supabase.rpc('save_content_draft', { p_id: id, p_draft: r.text, p_source: 'ai' }))
 })
 

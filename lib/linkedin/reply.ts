@@ -16,7 +16,7 @@ export type JudgeResult = { ok: true; verdict: ReplyVerdict; reason: string; rep
 
 export async function judgeThread(lead: DraftInput, thread: Pick<ThreadMessage, 'direction' | 'body'>[], company: Company): Promise<JudgeResult> {
   const res = await ask(LINCOLN_MODELS.replies.id, withCompany(REPLY_SYSTEM_PROMPT, company), [{ role: 'user', text: buildReplyPrompt(lead, thread) }],
-    { json: SCHEMA, maxTokens: 4000, timeoutMs: 60_000, thinking: 'low', topModelsOnly: true, hedgeMs: 8_000 })
+    { route: company.ai?.route, json: SCHEMA, maxTokens: 4000, timeoutMs: 60_000, thinking: 'low', topModelsOnly: true, hedgeMs: 8_000 })
   if (!res.ok) return res
   let parsed: unknown
   try { parsed = JSON.parse(res.text.replace(/^```(?:json)?\s*|\s*```$/g, '')) } catch { parsed = null }

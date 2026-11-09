@@ -23,8 +23,9 @@ export const POST = route<{ id: string }, typeof contentIdeasSchema>({ body: con
   if (!voiceComplete(person)) throw new ApiError(422, 'validation', 'Fill in their voice profile first (how they sound and what they post about, or a few example posts).')
   const { data: recent } = await supabase.from('content_posts').select('topic').eq('person_id', id)
     .order('created_at', { ascending: false }).limit(60).returns<{ topic: string }[]>()
-  const r = await suggestIdeas(person, (recent ?? []).map((x) => x.topic), body.count, await loadAiCompany(supabase, person.organization_id))
-  if (!r.ok) throw new ApiError(r.status, r.status === 429 ? 'rate_limited' : r.status === 422 ? 'validation' : 'server_error', r.message)
+  const company = await loadAiCompany(supabase, person.organization_id, 'content')
+  const r = await suggestIdeas(person, (recent ?? []).map((x) => x.topic), body.count, company)
+  if (!r.ok) { await company.ai.refund(); throw new ApiError(r.status, r.status === 429 ? 'rate_limited' : r.status === 422 ? 'validation' : 'server_error', r.message) }
   const dates = ideaDueDates(dateInZone(ctx.organization.timezone), r.ideas.length)
   return unwrap(await supabase.rpc('add_content_ideas', {
     p_person_id: id, p_ideas: r.ideas.map((i, k) => ({ ...i, due_date: dates[k] })),
