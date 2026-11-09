@@ -95,6 +95,10 @@ a, button, summary, input, select, textarea { transition: color .15s ease, backg
   dialog::backdrop { transition: background-color .22s ease, overlay .22s allow-discrete, display .22s allow-discrete; }
   @starting-style { dialog[open]::backdrop { background-color: transparent; } }
   .rise-in { animation: rise-in .24s var(--ease-out-soft) both; }
+  /* The phone menu slides in from the left instead of rising. */
+  dialog.drawer { translate: -100% 0; opacity: 1; }
+  dialog.drawer[open] { translate: 0 0; }
+  @starting-style { dialog.drawer[open] { translate: -100% 0; } }
 }
 @keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
@@ -141,6 +145,8 @@ a, button, summary, select, label, input, textarea { -webkit-tap-highlight-color
   .link { @apply font-medium text-brand underline-offset-2 hover:underline; }
   /* Native <dialog>: bottom sheet on phones, centred card from sm up. */
   .sheet { @apply mx-0 mt-auto mb-0 max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-line bg-surface p-0 pb-[env(safe-area-inset-bottom)] text-ink shadow-xl backdrop:bg-black/35 dark:backdrop:bg-black/60 sm:m-auto sm:w-[min(32rem,calc(100vw-2rem))] sm:rounded-xl sm:pb-0; }
+  /* Phone menu: the sidebar as a drawer from the left edge. */
+  .drawer { @apply fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[min(86vw,20rem)] max-w-none overflow-hidden border-0 p-0 shadow-2xl backdrop:bg-black/45; }
   .sheet-actions { @apply flex flex-col-reverse gap-2 sm:flex-row sm:justify-end; }
   .sheet-actions > * { @apply w-full sm:w-auto; }
   /* Status: small coloured dot + plain text (calmer than filled pills). */

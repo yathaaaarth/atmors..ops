@@ -1,6 +1,6 @@
 // Primary navigation: grouped by what the work is for. Items shown per role
 // (convenience only — every page and API re-checks access server-side).
-// Desktop/tablet render it as the Sidebar; phones get MobileNav.
+// Rendered by the Sidebar (fixed on laptops/tablets, a drawer on phones).
 // Tags: UX-RESPONSIVE §8 IA
 import type { Role } from '@/lib/types'
 
@@ -25,7 +25,7 @@ export const NAV_ITEMS: { href: string; label: string; short?: string; group: Na
 
 export const NAV_GROUPS: NavGroup[] = ['Work', 'Growth', 'Team']
 
-/** 24×24 stroke paths for each destination (shared by Sidebar and MobileNav). */
+/** 24×24 stroke paths for each destination (Sidebar and the phone top bar). */
 export const NAV_ICON: Record<string, string> = {
   '/dashboard': 'M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10',
   '/my-work': 'M9 11l3 3 8-8M20 12v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1h11',
