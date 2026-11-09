@@ -308,7 +308,7 @@ export function DesktopNotificationSetting({ vapidKey }: { vapidKey: string | nu
 }
 
 /** Sign-out that first stops pushes to this device for the departing user. */
-export function SignOutButton({ className }: { className: string }) {
+export function SignOutButton({ className, iconOnly = false }: { className: string; iconOnly?: boolean }) {
   const [busy, setBusy] = useState(false)
   return (
     <form
@@ -323,7 +323,15 @@ export function SignOutButton({ className }: { className: string }) {
         form.submit()
       }}
     >
-      <button className={className} disabled={busy}>{busy ? 'Signing out…' : 'Sign out'}</button>
+      {iconOnly ? (
+        <button className={className} disabled={busy} aria-label="Sign out" title="Sign out">
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" />
+          </svg>
+        </button>
+      ) : (
+        <button className={className} disabled={busy}>{busy ? 'Signing out…' : 'Sign out'}</button>
+      )}
     </form>
   )
 }

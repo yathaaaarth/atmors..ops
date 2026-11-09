@@ -4,12 +4,19 @@
 /* Light theme tokens. Utilities read these variables, so the dark theme below
    only has to redefine them. Tones: text colour, *-soft background, *-line border. */
 @theme {
-  --color-ink: #0f1b2d;
-  --color-ink-soft: #526077;
-  --color-line: #dfe5ec;
+  --color-ink: #14202b;
+  --color-ink-soft: #55626f;
+  --color-line: #dde3e1;
   --color-surface: #ffffff;
-  --color-canvas: #f3f5f8;
-  --color-bubble: #edf1f5;
+  --color-canvas: #f3f5f4;
+  --color-bubble: #ebf0ee;
+  /* Sidebar: deep pine panel with mint for the current page. */
+  --color-pine: #0e2624;
+  --color-pine-hover: #183634;
+  --color-pine-active: #21423f;
+  --color-pine-ink: #b9cdc9;
+  --color-pine-muted: #7d9893;
+  --color-mint: #9fd8cf;
   --color-brand: #1f6f6b;
   --color-brand-strong: #17524f;
   --color-info: #1d4ed8;
@@ -24,8 +31,8 @@
   --color-success: #157347;
   --color-success-soft: #eefbf3;
   --color-success-line: #b9ebcd;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --shadow-card: 0 1px 2px rgb(15 27 45 / 0.05);
+  --font-sans: var(--font-app), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --shadow-card: 0 1px 2px rgb(14 38 36 / 0.05);
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -35,12 +42,18 @@
 html { color-scheme: light; }
 html[data-theme=dark] {
   color-scheme: dark;
-  --color-ink: #e7edf5;
-  --color-ink-soft: #9aa8ba;
-  --color-line: #253247;
-  --color-surface: #111a28;
-  --color-canvas: #0a111c;
-  --color-bubble: #1c2738;
+  --color-ink: #e5ecea;
+  --color-ink-soft: #9aaba7;
+  --color-line: #233230;
+  --color-surface: #111b1a;
+  --color-canvas: #0a1211;
+  --color-bubble: #1a2725;
+  --color-pine: #10221f;
+  --color-pine-hover: #1a302c;
+  --color-pine-active: #234039;
+  --color-pine-ink: #a9bfba;
+  --color-pine-muted: #6f8a85;
+  --color-mint: #8fd0c6;
   --color-brand: #1f8f87;
   --color-brand-strong: #26a59c;
   --color-info: #8ab6ff;
@@ -60,7 +73,7 @@ html[data-theme=dark] {
 
 body {
   background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss01"; letter-spacing: -0.006em;
+  -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 0; letter-spacing: -0.004em;
 }
 
 /* No visible scrollbars anywhere; pages, lists, tables and sheets still scroll
@@ -119,11 +132,11 @@ a, button, summary, select, label, input, textarea { -webkit-tap-highlight-color
   .label { @apply mb-1 block text-sm font-medium text-ink; }
   .hint { @apply mt-1 text-xs text-ink-soft; }
   .field-error { @apply mt-1 text-xs font-medium text-danger; }
-  .h1 { @apply text-2xl leading-tight font-semibold tracking-[-0.02em]; }
+  .h1 { @apply text-[1.65rem] leading-tight font-bold tracking-[-0.025em]; }
   .h2 { @apply text-[1.05rem] font-semibold tracking-[-0.01em]; }
   .muted { @apply text-sm text-ink-soft; }
   .table { @apply w-full border-collapse text-left text-sm; }
-  .table th { @apply border-b border-line px-3 py-2 text-xs font-semibold uppercase tracking-wide text-ink-soft; }
+  .table th { @apply border-b border-line px-3 py-2 text-xs font-semibold text-ink-soft; }
   .table td { @apply border-b border-line px-3 py-2 align-top; }
   .link { @apply font-medium text-brand underline-offset-2 hover:underline; }
   /* Native <dialog>: bottom sheet on phones, centred card from sm up. */
