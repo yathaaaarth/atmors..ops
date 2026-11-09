@@ -15,6 +15,13 @@ export async function loadSyncState(orgId: string) {
   return data
 }
 
+/** Harvey has synced for this company at least once (it runs on a laptop; most companies don't have it). */
+export async function harveyConnected(orgId: string) {
+  const supabase = await createClient()
+  const { data } = await supabase.from('harvey_sync_state').select('organization_id').eq('organization_id', orgId).maybeSingle()
+  return Boolean(data)
+}
+
 export async function loadCompanies(orgId: string) {
   const supabase = await createClient()
   const { data } = await supabase.from('lead_companies').select(COMPANY_COLS).eq('organization_id', orgId).order('name').limit(10000).returns<LeadCompany[]>()

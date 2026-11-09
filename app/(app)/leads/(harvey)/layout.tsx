@@ -1,6 +1,7 @@
 // Harvey's part of Leads: what the cold-email agent on the founder's laptop
 // found, drafted and heard back, with its sync status. Admins approve drafts.
 // Tags: LEADS
+import { redirect } from 'next/navigation'
 import { requireContext } from '@/lib/auth/context'
 import { loadSyncState } from '@/lib/leads/load'
 import { LeadsTabs } from './tabs'
@@ -10,6 +11,8 @@ import { HarveySyncNow } from './sync-now'
 export default async function HarveyLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireContext(['admin', 'reviewer'])
   const state = await loadSyncState(ctx.organization.id)
+  // No Harvey for this company: Leads is Lincoln.
+  if (!state) redirect('/leads/linkedin')
   return (
     <>
       <div className="flex flex-wrap items-start gap-3">

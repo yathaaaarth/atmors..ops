@@ -94,7 +94,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             } : null} />
           </section>
         )}
-        {ctx.role === 'admin' && (
+        {ctx.role === 'admin' && (syncKey || platformAdmin) && (
           <section id="harvey" className="card scroll-mt-24" aria-labelledby="harvey-h">
             <h2 id="harvey-h" className="h2 mb-1">Harvey</h2>
             <p className="muted mb-3">Harvey, the cold-email agent, runs on the founder&apos;s laptop. A sync script there sends its leads to the Leads page and picks up your approvals. It signs in with this key.</p>

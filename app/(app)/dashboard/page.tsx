@@ -14,6 +14,7 @@ import { TaskTable } from '@/components/tasks/task-table'
 import { EmptyState, PageHeader } from '@/components/ui/states'
 import { OutreachCard } from './outreach-card'
 import { LeadsCard } from './leads-card'
+import { SetupChecklist } from '@/components/onboarding/setup-checklist'
 
 export const metadata: Metadata = { title: 'Dashboard' }
 
@@ -50,6 +51,8 @@ export default async function DashboardPage() {
         {ctx.role === 'admin' && <Link href="/tasks/new" className="btn-primary">Quick create</Link>}
         <Link href={`/reports/${today}`} className="btn-secondary">Today&apos;s report</Link>
       </PageHeader>
+
+      {ctx.role === 'admin' && <SetupChecklist organizationId={ctx.organization.id} aiEnabled={ctx.organization.ai_enabled} />}
 
       <MetricsGrid m={metrics} />
 

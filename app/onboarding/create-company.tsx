@@ -10,7 +10,7 @@ export function CreateCompany({ suggested, zones }: { suggested: string; zones: 
   const guess = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'Asia/Kolkata'
   return (
     <form
-      className="card space-y-4"
+      className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault()
         const fd = new FormData(e.currentTarget)

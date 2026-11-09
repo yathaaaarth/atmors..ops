@@ -3,19 +3,16 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { LoginForm } from './login-form'
 import { safeNextPath } from '@/lib/validation/schemas'
+import { AuthShell } from '@/components/layout/auth-shell'
 
 export const metadata: Metadata = { title: 'Sign in' }
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
   const sp = await searchParams
   return (
-    <main id="main" className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4">
-      {/* eslint-disable-next-line @next/next/no-img-element -- small static logo */}
-      <img src="/brand/logo.png" alt="Atmors" width={640} height={607} className="mb-6 h-auto w-24 dark:invert" />
-      <h1 className="h1 mb-1">Atmors Operations</h1>
-      <p className="muted mb-6">Sign in with your work email and password, or get a one-time link by email.</p>
+    <AuthShell title="Sign in" intro="Use your work email and password, or get a one-time link by email.">
       <LoginForm next={safeNextPath(sp.next)} linkError={sp.error === 'link'} />
-      <p className="muted mt-6 text-sm">New to Atmors Operations? <Link className="link" href="/signup">Create your company</Link></p>
-    </main>
+      <p className="muted mt-8 border-t border-line pt-5">New to Atmors Operations? <Link className="link" href="/signup">Create your company</Link></p>
+    </AuthShell>
   )
 }

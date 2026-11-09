@@ -197,7 +197,7 @@ export function LoginForm({ next, linkError }: { next: string; linkError: boolea
           </button>
         </form>
       )}
-      <p className="hint">Access is by invitation only. Ask your admin if you need an account.</p>
+      <p className="hint">Joining a team? Ask its admin to invite you.</p>
     </div>
   )
 }

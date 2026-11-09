@@ -4,8 +4,8 @@ import Link from 'next/link'
 
 export function EmptyState({ title, children, action }: { title: string; children?: React.ReactNode; action?: { href: string; label: string } }) {
   return (
-    <div className="rounded-2xl border border-dashed border-line bg-surface p-8 text-center">
-      <p className="font-medium">{title}</p>
+    <div className="rounded-xl border border-line/70 bg-surface/60 px-6 py-7 text-center">
+      <p className="text-sm font-medium text-ink-soft">{title}</p>
       {children && <div className="muted mt-1">{children}</div>}
       {action && (
         <Link href={action.href} className="btn-primary mt-4">

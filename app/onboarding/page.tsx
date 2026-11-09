@@ -5,6 +5,7 @@ import { getContext } from '@/lib/auth/context'
 import { createClient } from '@/lib/supabase/server'
 import { AcceptInvitation } from './accept'
 import { CreateCompany } from './create-company'
+import { AuthShell } from '@/components/layout/auth-shell'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,11 +27,10 @@ export default async function Onboarding() {
   const { data: signup } = invites?.length ? { data: null } : await supabase.rpc('my_signup').maybeSingle<{ company_name: string }>()
 
   return (
-    <main id="main" className="mx-auto max-w-lg px-4 py-16">
-      <h1 className="h1 mb-2">Welcome</h1>
+    <AuthShell title={signup ? 'Name your company' : 'Welcome'}>
       {signup ? (
         <div className="space-y-4">
-          <p className="muted">Create your company to get started.</p>
+          <p className="muted">This is how your team will see it. You can change it later in Settings.</p>
           <CreateCompany suggested={signup.company_name} zones={Intl.supportedValuesOf('timeZone')} />
         </div>
       ) : invites && invites.length > 0 ? (
@@ -50,9 +50,9 @@ export default async function Onboarding() {
             : 'You already have access.'}
         </p>
       )}
-      <form action="/auth/signout" method="post" className="mt-8">
-        <button className="btn-secondary">Sign out</button>
+      <form action="/auth/signout" method="post" className="mt-8 border-t border-line pt-5">
+        <button className="btn-ghost -ml-3">Sign out</button>
       </form>
-    </main>
+    </AuthShell>
   )
 }
