@@ -10,8 +10,9 @@ export const metadata: Metadata = { title: 'Create your company' }
 
 export default function SignupPage() {
   return (
-    <AuthShell title="Create your company" intro="We'll email you a link to finish setting up. It takes about two minutes.">
+    <AuthShell title="Create your company" intro="14 days free, no card needed. We'll email you a link to finish setting up.">
       <SignupForm />
+      <p className="hint mt-4">By creating a company you agree to the <Link className="link" href="/terms">terms</Link> and <Link className="link" href="/privacy">privacy policy</Link>.</p>
       <p className="muted mt-8 border-t border-line pt-5">Already on a team? <Link className="link" href="/login">Sign in</Link></p>
     </AuthShell>
   )

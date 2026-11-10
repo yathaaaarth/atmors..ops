@@ -74,5 +74,9 @@ describe('upgrading Atmors to multi-company', () => {
     expect(ai).toEqual({ ai_house: true, ai_monthly_limit: null })
     const [{ r }] = await up.as<{ r: { route: string } }>({ id: owner }, `select public.ai_take($1, 'lincoln') as r`, [org.id])
     expect(r.route).toBe('house')
+    // Billing migration: Atmors is on the house plan, with no seat limit.
+    expect((await up.sql<{ plan: string }>(`select plan from public.organizations`))[0].plan).toBe('house')
+    const [{ seats }] = await up.sql<{ seats: number | null }>(`select seats from app.plan_limits(app.effective_plan($1))`, [org.id])
+    expect(seats).toBeNull()
   }, 60_000)
 })

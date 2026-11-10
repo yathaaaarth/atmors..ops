@@ -8,7 +8,7 @@ export type Role = (typeof ROLES)[number]
 /** Roles that can be given to people. */
 export const ASSIGNABLE_ROLES = ROLES
 
-export type Organization = { id: string; name: string; timezone: string; created_at: string; ai_enabled: boolean; owner_id: string | null }
+export type Organization = { id: string; name: string; timezone: string; created_at: string; ai_enabled: boolean; owner_id: string | null; plan: string; trial_ends_at: string | null }
 export type Profile = { user_id: string; email: string; full_name: string; is_active: boolean; notify_email: boolean }
 export type Membership = { id: string; organization_id: string; user_id: string; role: Role; status: 'active' | 'deactivated'; created_at: string }
 

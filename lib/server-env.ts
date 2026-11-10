@@ -22,6 +22,13 @@ const schema = z.object({
   GEMINI_API_KEY: z.string().min(20).optional(),
   // Optional second key (another Google account/project, its own free quota) for Audit and Content, so they never use Lincoln's.
   GEMINI_OTHER_API_KEY: z.string().min(20).optional(),
+  // Dodo Payments (merchant of record): API key, webhook signing secret, the two
+  // subscription products, and which side to use (test until the account is live).
+  DODO_API_KEY: z.string().min(20).optional(),
+  DODO_WEBHOOK_SECRET: z.string().min(20).optional(),
+  DODO_PRODUCT_STARTER: z.string().min(3).optional(),
+  DODO_PRODUCT_AGENCY: z.string().min(3).optional(),
+  DODO_MODE: z.enum(['test', 'live']).optional(), // anything but 'live' is test
 })
 
 // Trim whitespace/newlines and one pair of wrapping quotes — common copy-paste damage.
@@ -47,6 +54,11 @@ export function serverEnv() {
     CALENDLY_TOKEN: blankToUndefined(process.env.CALENDLY_TOKEN),
     GEMINI_API_KEY: blankToUndefined(process.env.GEMINI_API_KEY),
     GEMINI_OTHER_API_KEY: blankToUndefined(process.env.GEMINI_OTHER_API_KEY),
+    DODO_API_KEY: blankToUndefined(process.env.DODO_API_KEY),
+    DODO_WEBHOOK_SECRET: blankToUndefined(process.env.DODO_WEBHOOK_SECRET),
+    DODO_PRODUCT_STARTER: blankToUndefined(process.env.DODO_PRODUCT_STARTER),
+    DODO_PRODUCT_AGENCY: blankToUndefined(process.env.DODO_PRODUCT_AGENCY),
+    DODO_MODE: blankToUndefined(process.env.DODO_MODE),
   })
   return cached
 }
