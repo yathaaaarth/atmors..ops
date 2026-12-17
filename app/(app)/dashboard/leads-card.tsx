@@ -18,7 +18,7 @@ export async function LeadsCard({ orgId, timeZone }: { orgId: string; timeZone: 
   return (
     <section aria-labelledby="leads-h" className="mt-6">
       <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h2 id="leads-h" className="h2">Harvey email today</h2>
+        <h2 id="leads-h" className="h2">Miller email today</h2>
         <Link href="/leads" className="link text-sm">Open leads →</Link>
       </div>
       <div className="card space-y-3">

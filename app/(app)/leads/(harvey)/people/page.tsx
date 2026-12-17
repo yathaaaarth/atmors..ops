@@ -49,7 +49,7 @@ export default async function LeadsList({ searchParams }: { searchParams: Promis
   const [companies, prospects, stages, meetings] = await Promise.all([loadCompanies(org), loadProspects(org), loadStages(org), meetingsByProspect(org)])
 
   if (!companies.length && !prospects.length) {
-    return <EmptyState title="No leads yet.">Harvey adds companies and founders here as it finds them.</EmptyState>
+    return <EmptyState title="No leads yet.">Miller adds companies and founders here as it finds them.</EmptyState>
   }
 
   const byCompany = new Map(companies.map((c) => [c.harvey_id, c]))
@@ -172,7 +172,7 @@ async function LeadDrawer({ org, row, closeHref, timeZone }: { org: string; row:
       {p && (
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-line p-3">
           {row.meeting
-            ? <p className="text-sm"><Pill tone="success">Booked by Harvey</Pill> <b className="ml-1">{formatDateTime(row.meeting.start_at, timeZone)}</b>{' '}
+            ? <p className="text-sm"><Pill tone="success">Booked by Miller</Pill> <b className="ml-1">{formatDateTime(row.meeting.start_at, timeZone)}</b>{' '}
                 <Link className="link" href={'/meetings?date=' + dateInZone(timeZone, new Date(row.meeting.start_at))}>Open in Meetings →</Link></p>
             : <p className="muted">No meeting booked yet. Calendly bookings appear here automatically.</p>}
         </div>
@@ -193,7 +193,7 @@ async function LeadDrawer({ org, row, closeHref, timeZone }: { org: string; row:
 
       {p?.personalization_notes && (
         <>
-          <h3 className="mt-5 mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-soft">Harvey&apos;s notes</h3>
+          <h3 className="mt-5 mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-soft">Miller&apos;s notes</h3>
           <PlainText text={p.personalization_notes} />
         </>
       )}
@@ -225,7 +225,7 @@ async function LeadDrawer({ org, row, closeHref, timeZone }: { org: string; row:
             <ol className="space-y-2">
               {thread.flatMap((t) => t.thread).map((m, i) => (
                 <li key={i} className={`rounded-lg border p-3 ${m.sender === 'prospect' ? 'border-brand/40 bg-brand/5' : 'border-line'}`}>
-                  <p className="mb-1 text-xs text-ink-soft">{m.sender === 'prospect' ? 'Prospect' : 'Harvey'}{isDate(m.timestamp) && ` · ${formatDateTime(m.timestamp, timeZone)}`}</p>
+                  <p className="mb-1 text-xs text-ink-soft">{m.sender === 'prospect' ? 'Prospect' : 'Miller'}{isDate(m.timestamp) && ` · ${formatDateTime(m.timestamp, timeZone)}`}</p>
                   <PlainText text={m.content} />
                 </li>
               ))}

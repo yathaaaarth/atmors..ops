@@ -17,7 +17,7 @@ export default async function MeetingsLayout({ children }: { children: React.Rea
   const state = await loadCalendlyState(ctx.organization.id)
   return (
     <>
-      <PageHeader title="Meetings" description="Every booking on your Calendly, fetched automatically. Harvey's are tagged “Booked by Harvey”.">
+      <PageHeader title="Meetings" description="Every booking on your Calendly, fetched automatically. Miller's are tagged “Booked by Miller”.">
         {state && <SyncNowButton />}
       </PageHeader>
       {!state ? (

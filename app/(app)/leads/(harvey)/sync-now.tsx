@@ -21,7 +21,7 @@ export function HarveySyncNow({ lastPushAt }: { lastPushAt: string | null }) {
   useEffect(() => {
     if (waitingSince !== null && lastPushAt && lastPushAt !== lastSeen.current) {
       setWaitingSince(null)
-      toast('Harvey synced')
+      toast('Miller synced')
     }
     lastSeen.current = lastPushAt
   }, [lastPushAt, waitingSince])

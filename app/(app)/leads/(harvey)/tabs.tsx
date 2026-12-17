@@ -13,7 +13,7 @@ const TABS = [
 export function LeadsTabs() {
   const path = usePathname()
   return (
-    <nav aria-label="Harvey" className="-mx-1 flex gap-1 overflow-x-auto border-b border-line px-1">
+    <nav aria-label="Miller" className="-mx-1 flex gap-1 overflow-x-auto border-b border-line px-1">
       {TABS.map((t) => {
         const active = t.href === '/leads' ? path === t.href : path.startsWith(t.href)
         return (

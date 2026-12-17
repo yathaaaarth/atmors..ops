@@ -36,15 +36,15 @@ export async function MonthView({ orgId, tz, month }: { orgId: string; tz: strin
         <Link href={`/meetings?month=${addMonths(month, -1)}`} className="btn-secondary btn-sm px-2.5" aria-label="Previous month">‹</Link>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-xl font-semibold tracking-[-0.02em]">{monthTitle(month)}</h2>
-          <p className="muted">{inMonth.length} {inMonth.length === 1 ? 'meeting' : 'meetings'} · {harvey} booked by Harvey · {inMonth.length - harvey} outside Harvey</p>
+          <p className="muted">{inMonth.length} {inMonth.length === 1 ? 'meeting' : 'meetings'} · {harvey} booked by Miller · {inMonth.length - harvey} outside Miller</p>
         </div>
         {month !== thisMonth && <Link href={`/meetings?month=${thisMonth}`} className="btn-secondary btn-sm">Today</Link>}
         <Link href={`/meetings?month=${addMonths(month, 1)}`} className="btn-secondary btn-sm px-2.5" aria-label="Next month">›</Link>
       </div>
 
       <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-soft">
-        <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-success" aria-hidden />Booked by Harvey</span>
-        <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-ink-soft/60" aria-hidden />Outside Harvey</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-success" aria-hidden />Booked by Miller</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-ink-soft/60" aria-hidden />Outside Miller</span>
         <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm border border-line" aria-hidden /><s>Cancelled</s></span>
       </div>
 

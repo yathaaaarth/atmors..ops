@@ -11,7 +11,7 @@ export function ChannelSwitch({ harvey, lincoln, scout }: { harvey: number | nul
   const onLincoln = path.startsWith('/leads/linkedin')
   const onScout = path.startsWith('/leads/scout')
   const items = [
-    ...(harvey === null ? [] : [{ href: '/leads', name: 'Harvey', what: 'Cold email', icon: '✉', waiting: harvey, active: !onLincoln && !onScout }]),
+    ...(harvey === null ? [] : [{ href: '/leads', name: 'Miller', what: 'Cold email', icon: '✉', waiting: harvey, active: !onLincoln && !onScout }]),
     { href: '/leads/linkedin', name: 'Lincoln', what: 'LinkedIn', icon: 'in', waiting: lincoln, active: onLincoln },
     { href: '/leads/scout', name: 'Scout', what: 'Reddit · X', icon: '⌕', waiting: scout, active: onScout, unit: 'new' },
   ]

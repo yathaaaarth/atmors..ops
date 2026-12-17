@@ -18,15 +18,15 @@ export default async function LeadsOverview() {
 
   if (!state) {
     return (
-      <EmptyState title="Harvey hasn't synced yet." action={ctx.role === 'admin' ? { href: '/settings#harvey', label: 'Set up Harvey sync' } : undefined}>
+      <EmptyState title="Miller hasn't synced yet." action={ctx.role === 'admin' ? { href: '/settings#harvey', label: 'Set up Miller sync' } : undefined}>
         {ctx.role === 'admin'
-          ? 'Create a sync key in Settings, then run the sync script on the laptop where Harvey runs.'
-          : 'An admin connects Harvey; then its leads, drafts and replies show here.'}
+          ? 'Create a sync key in Settings, then run the sync script on the laptop where Miller runs.'
+          : 'An admin connects Miller; then its leads, drafts and replies show here.'}
       </EmptyState>
     )
   }
 
-  const steps = [...funnel(state.stats), { k: 'meetings', label: 'Meetings (Harvey)', n: meetings.size }]
+  const steps = [...funnel(state.stats), { k: 'meetings', label: 'Meetings (Miller)', n: meetings.size }]
   const max = Math.max(1, ...steps.map((s) => s.n))
   const drafts = pending.filter((o) => o.kind !== 'reply').length
   const replyDrafts = pending.filter((o) => o.kind === 'reply').length
@@ -46,7 +46,7 @@ export default async function LeadsOverview() {
 
       <h2 className="h2 mt-6 mb-2">Waiting on you</h2>
       {drafts + replyDrafts + hot === 0
-        ? <EmptyState title="Nothing waiting. Harvey is on it." />
+        ? <EmptyState title="Nothing waiting. Miller is on it." />
         : (
           <ul className="space-y-1.5">
             {drafts > 0 && (
@@ -78,7 +78,7 @@ export default async function LeadsOverview() {
             <span className="text-right font-semibold tabular-nums">{s.n}</span>
           </div>
         ))}
-        <p className="muted border-t border-line pt-3">Harvey only emails verified addresses, and only after an admin approves the draft.</p>
+        <p className="muted border-t border-line pt-3">Miller only emails verified addresses, and only after an admin approves the draft.</p>
       </section>
     </>
   )

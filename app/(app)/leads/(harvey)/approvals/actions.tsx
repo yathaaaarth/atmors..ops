@@ -7,7 +7,7 @@ import { api } from '@/lib/client/api'
 import { toast } from '@/lib/client/toast'
 import { useRefresh } from '@/lib/client/use-refresh'
 
-const QUEUED = 'Queued — Harvey applies it on next sync.'
+const QUEUED = 'Queued — Miller applies it on next sync.'
 
 // `pending` is the action in flight, so its button says what it's doing; it
 // stays set until the refreshed page (with the decision) is on screen.
@@ -55,7 +55,7 @@ export function DraftActions({ id, kind, subject, body }: { id: string; kind: st
       <dialog ref={ref} aria-labelledby={`${fid}-h`} className="sheet sm:w-[min(44rem,calc(100vw-2rem))]">
         <form onSubmit={saveEdit} className="space-y-3 p-4">
           <h2 id={`${fid}-h`} className="h2">Edit {isReply ? 'reply' : 'email'}</h2>
-          <p className="muted">Harvey saves your text and keeps it waiting for approval. Approve it afterwards to send.</p>
+          <p className="muted">Miller saves your text and keeps it waiting for approval. Approve it afterwards to send.</p>
           <div>
             <label htmlFor={`${fid}-s`} className="label">Subject{isReply && ' (kept so the reply stays in their thread)'}</label>
             <input id={`${fid}-s`} name="subject" className="input" defaultValue={subject} maxLength={300} required={!isReply} readOnly={isReply} aria-readonly={isReply} />

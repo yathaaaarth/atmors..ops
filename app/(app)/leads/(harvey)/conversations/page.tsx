@@ -29,7 +29,7 @@ export default async function LeadConversations() {
   return (
     <>
       <Notice tone="info">
-        Bookings on {bookingUrl ? <span className="font-medium">{bookingUrl}</span> : 'your Calendly'} are fetched from Calendly automatically. Harvey&apos;s show here as <b>Booked by Harvey</b>; every booking is in <Link className="link" href="/meetings">Meetings</Link>.
+        Bookings on {bookingUrl ? <span className="font-medium">{bookingUrl}</span> : 'your Calendly'} are fetched from Calendly automatically. Miller&apos;s show here as <b>Booked by Miller</b>; every booking is in <Link className="link" href="/meetings">Meetings</Link>.
       </Notice>
       {!ordered.length ? <div className="mt-4"><EmptyState title="No replies yet." /></div> : (
         <ul className="mt-4 space-y-3">
@@ -50,22 +50,22 @@ export default async function LeadConversations() {
                   <div className="flex flex-wrap gap-1.5">
                     <Pill tone={im.tone}>{im.label}</Pill>
                     {c.stage && <Pill tone={stageTone(c.stage)}>{stageLabel(c.stage)}</Pill>}
-                    {mt && <Pill tone="success">Booked by Harvey · {formatDateTime(mt.start_at, tz)}</Pill>}
+                    {mt && <Pill tone="success">Booked by Miller · {formatDateTime(mt.start_at, tz)}</Pill>}
                   </div>
                 </div>
                 {mt && <Link href={'/meetings?date=' + dateInZone(tz, new Date(mt.start_at))} className="link mt-2 inline-block text-sm">See the meeting →</Link>}
-                {draftFor.has(c.harvey_id) && <Link href="/leads/approvals" className="link mt-2 inline-block text-sm">Harvey drafted a reply — review it →</Link>}
+                {draftFor.has(c.harvey_id) && <Link href="/leads/approvals" className="link mt-2 inline-block text-sm">Miller drafted a reply — review it →</Link>}
                 {last && (
                   <details className="mt-3">
                     <summary className="cursor-pointer text-sm">
-                      <span className="text-ink-soft">{last.sender === 'prospect' ? 'They wrote' : 'Harvey wrote'}: </span>
+                      <span className="text-ink-soft">{last.sender === 'prospect' ? 'They wrote' : 'Miller wrote'}: </span>
                       {last.content.slice(0, 140)}{last.content.length > 140 ? '…' : ''}
                       <span className="text-ink-soft"> · {c.thread.length} {c.thread.length === 1 ? 'message' : 'messages'}</span>
                     </summary>
                     <ol className="mt-3 space-y-2">
                       {c.thread.map((m, i) => (
                         <li key={i} className={`rounded-lg border p-3 ${m.sender === 'prospect' ? 'border-brand/40 bg-brand/5' : 'border-line'}`}>
-                          <p className="mb-1 text-xs text-ink-soft">{m.sender === 'prospect' ? 'Prospect' : 'Harvey'}{isDate(m.timestamp) && ` · ${formatDateTime(m.timestamp, tz)}`}</p>
+                          <p className="mb-1 text-xs text-ink-soft">{m.sender === 'prospect' ? 'Prospect' : 'Miller'}{isDate(m.timestamp) && ` · ${formatDateTime(m.timestamp, tz)}`}</p>
                           <PlainText text={m.content} />
                         </li>
                       ))}

@@ -41,10 +41,10 @@ export function HarveySyncKey({ active }: { active: { hint: string; created: str
         <div className="rounded-lg border border-warn-line bg-warn-soft p-3">
           <p className="text-sm font-medium text-warn">Copy this key now. It won&apos;t be shown again.</p>
           <div className="mt-2 flex gap-2">
-            <input readOnly value={key} aria-label="Harvey sync key" className="input font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
+            <input readOnly value={key} aria-label="Miller sync key" className="input font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
             <button type="button" className="btn-secondary shrink-0" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
           </div>
-          <p className="muted mt-2">Put it in <code>.env.local</code> on the Harvey laptop as <code>HARVEY_SYNC_KEY=…</code>, then restart <code>npm run harvey:sync</code>.</p>
+          <p className="muted mt-2">Put it in <code>.env.local</code> on the Miller laptop as <code>HARVEY_SYNC_KEY=…</code>, then restart <code>npm run harvey:sync</code>.</p>
         </div>
       ) : active ? (
         <p className="text-sm">
@@ -58,7 +58,7 @@ export function HarveySyncKey({ active }: { active: { hint: string; created: str
         {active ? (
           <ActionDialog
             trigger="Replace key"
-            title="Replace the Harvey sync key?"
+            title="Replace the Miller sync key?"
             description="The current key stops working at once. Update .env.local on the laptop with the new one."
             confirmLabel="Replace key"
             onConfirm={async () => { await create(); return null }}
@@ -70,8 +70,8 @@ export function HarveySyncKey({ active }: { active: { hint: string; created: str
           <ActionDialog
             trigger="Revoke"
             triggerClass="btn-ghost text-danger"
-            title="Revoke the Harvey sync key?"
-            description="Harvey stops syncing until you create a new key. Leads already here stay visible."
+            title="Revoke the Miller sync key?"
+            description="Miller stops syncing until you create a new key. Leads already here stay visible."
             confirmLabel="Revoke key"
             confirmClass="btn-danger"
             onConfirm={async () => {
@@ -88,9 +88,9 @@ export function HarveySyncKey({ active }: { active: { hint: string; created: str
       <details className="text-sm">
         <summary className="cursor-pointer font-medium">Set up the laptop</summary>
         <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-ink-soft">
-          <li>On the laptop where Harvey runs, open this repo and run <code>npm ci</code> (Node 22.5 or newer).</li>
-          <li>In <code>.env.local</code> set <code>NEXT_PUBLIC_SUPABASE_URL</code>, <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> and <code>HARVEY_SYNC_KEY</code> (plus <code>HARVEY_DIR</code> if Harvey isn&apos;t in <code>C:\Users\Acer\harvey</code>).</li>
-          <li>Start Harvey&apos;s dashboard: <code>harvey dashboard</code>.</li>
+          <li>On the laptop where Miller runs, open this repo and run <code>npm ci</code> (Node 22.5 or newer).</li>
+          <li>In <code>.env.local</code> set <code>NEXT_PUBLIC_SUPABASE_URL</code>, <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> and <code>HARVEY_SYNC_KEY</code> (plus <code>HARVEY_DIR</code> if Miller isn&apos;t in <code>C:\Users\Acer\harvey</code>).</li>
+          <li>Start Miller&apos;s dashboard: <code>harvey dashboard</code>.</li>
           <li>Start the sync: <code>npm run harvey:sync</code>. It syncs every 2 minutes; leave it running.</li>
         </ol>
         <p className="muted mt-2">Full guide: <code>docs/HARVEY_SYNC.md</code>.</p>

@@ -37,13 +37,13 @@ export function SyncBanner({ state, now }: { state: SyncState | null; now: numbe
       <span className="font-medium">{h.label}</span>
       {state && (
         <>
-          <Pill tone={state.harvey_running ? 'success' : 'neutral'}>{state.harvey_running ? 'Harvey running' : 'Harvey stopped'}</Pill>
+          <Pill tone={state.harvey_running ? 'success' : 'neutral'}>{state.harvey_running ? 'Miller running' : 'Miller stopped'}</Pill>
           {state.sending_paused && <Pill tone="warn">Sending paused</Pill>}
         </>
       )}
       {h.tone !== 'success' && (
         <span className="text-ink-soft">
-          {state ? 'Showing the last snapshot. The laptop is probably asleep or off; it catches up by itself when it’s back (or press Sync now).' : 'Set it up in Settings → Harvey.'}
+          {state ? 'Showing the last snapshot. The laptop is probably asleep or off; it catches up by itself when it’s back (or press Sync now).' : 'Set it up in Settings → Miller.'}
         </span>
       )}
       {state?.last_error && <span className="basis-full text-ink-soft">{state.last_error}</span>}

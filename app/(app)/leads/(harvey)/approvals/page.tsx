@@ -31,7 +31,7 @@ export default async function LeadApprovals() {
     <>
       <p className="muted mb-3">
         {pending.length} {pending.length === 1 ? 'draft' : 'drafts'} for {groups.size} {groups.size === 1 ? 'person' : 'people'}.
-        {isAdmin ? ' Decisions are queued and applied by Harvey on its next sync.' : ' Only admins can approve.'}
+        {isAdmin ? ' Decisions are queued and applied by Miller on its next sync.' : ' Only admins can approve.'}
       </p>
       <div className="space-y-5">
         {[...groups.entries()].map(([pid, drafts]) => {
@@ -55,9 +55,9 @@ export default async function LeadApprovals() {
                     <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
                       <Pill tone={d.kind === 'reply' ? 'info' : 'neutral'}>{d.kind === 'reply' ? 'Reply' : `Email ${d.step ?? '?'} of 3`}</Pill>
                       <span className="break-all">to {d.to_email || '—'}</span>
-                      {v.kind === 'queued' && <Pill tone="info">{ACTION_LABEL[v.action]} queued — waiting for Harvey…</Pill>}
-                      {v.kind === 'stale' && <Pill tone="danger">{ACTION_LABEL[v.action]} queued over 24 h ago — Harvey hasn&apos;t picked it up</Pill>}
-                      {v.kind === 'failed' && <Pill tone="danger">Harvey refused: {v.message}</Pill>}
+                      {v.kind === 'queued' && <Pill tone="info">{ACTION_LABEL[v.action]} queued — waiting for Miller…</Pill>}
+                      {v.kind === 'stale' && <Pill tone="danger">{ACTION_LABEL[v.action]} queued over 24 h ago — Miller hasn&apos;t picked it up</Pill>}
+                      {v.kind === 'failed' && <Pill tone="danger">Miller refused: {v.message}</Pill>}
                       {v.kind === 'applied' && v.action === 'edit' && <Pill tone="success">Your edit is in</Pill>}
                     </div>
                     <p className="mb-1 font-medium break-words">{d.subject || '(no subject)'}</p>

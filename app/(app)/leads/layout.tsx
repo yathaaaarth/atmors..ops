@@ -16,7 +16,7 @@ export default async function LeadsLayout({ children }: { children: React.ReactN
   return (
     <>
       <PageHeader title="Leads" description={hasHarvey
-        ? 'Harvey sends cold emails. Lincoln writes LinkedIn notes that you send by hand. Scout finds people asking for help on Reddit and X.'
+        ? 'Miller sends cold emails. Lincoln writes LinkedIn notes that you send by hand. Scout finds people asking for help on Reddit and X.'
         : 'Lincoln finds what to say to each prospect on LinkedIn. Scout finds people asking for help on Reddit and X. You send everything by hand.'} />
       <ChannelSwitch harvey={hasHarvey ? harvey : null} lincoln={lincoln.firstDms + lincoln.replies} scout={scout} />
       <div className="mt-5">{children}</div>

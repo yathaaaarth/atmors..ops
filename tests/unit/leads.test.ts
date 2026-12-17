@@ -16,8 +16,8 @@ describe('sync health', () => {
     expect(syncHealth(minsAgo(3), NOW).tone).toBe('success')
     expect(syncHealth(minsAgo(11), NOW).tone).toBe('warn')
     expect(syncHealth(minsAgo(61), NOW).tone).toBe('danger')
-    expect(syncHealth(null, NOW)).toMatchObject({ tone: 'danger', label: 'Harvey has never synced' })
-    expect(syncHealth(minsAgo(25), NOW).label).toBe('Harvey last synced 25 min ago')
+    expect(syncHealth(null, NOW)).toMatchObject({ tone: 'danger', label: 'Miller has never synced' })
+    expect(syncHealth(minsAgo(25), NOW).label).toBe('Miller last synced 25 min ago')
   })
 })
 

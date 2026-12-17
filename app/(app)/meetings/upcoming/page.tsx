@@ -19,7 +19,7 @@ export default async function UpcomingMeetings() {
   const harvey = meetings.filter((m) => m.utm_source === 'harvey' || people.has(m.invitee_email)).length
   return (
     <>
-      <p className="muted mb-3">{meetings.length} upcoming · {harvey} booked by Harvey · {meetings.length - harvey} outside Harvey</p>
+      <p className="muted mb-3">{meetings.length} upcoming · {harvey} booked by Miller · {meetings.length - harvey} outside Miller</p>
       <div className="space-y-5">
         {[...byDay(meetings, tz).entries()].map(([d, ms]) => (
           <section key={d} aria-label={dayLabel(ms[0]!.start_at, tz)}>

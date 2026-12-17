@@ -56,12 +56,12 @@ export function ago(iso: string | null, now = Date.now()): string | null {
 
 /** Banner tone: amber after 10 min without a push, red after 1 h (or never). */
 export function syncHealth(lastPushAt: string | null, now = Date.now()): SyncHealth {
-  if (!lastPushAt) return { tone: 'danger', label: 'Harvey has never synced', ago: null }
+  if (!lastPushAt) return { tone: 'danger', label: 'Miller has never synced', ago: null }
   const mins = (now - new Date(lastPushAt).getTime()) / 60_000
   const a = ago(lastPushAt, now)
-  if (mins > 60) return { tone: 'danger', label: `Harvey last synced ${a}`, ago: a }
-  if (mins > 10) return { tone: 'warn', label: `Harvey last synced ${a}`, ago: a }
-  return { tone: 'success', label: `Harvey synced ${a}`, ago: a }
+  if (mins > 60) return { tone: 'danger', label: `Miller last synced ${a}`, ago: a }
+  if (mins > 10) return { tone: 'warn', label: `Miller last synced ${a}`, ago: a }
+  return { tone: 'success', label: `Miller synced ${a}`, ago: a }
 }
 
 // ---------------------------------------------------------- why they fit --
@@ -129,7 +129,7 @@ export function decisionView(decisions: LeadDecision[], now = Date.now()): Decis
   }
   const last = decisions[0]
   if (!last) return { kind: 'none' }
-  if (last.state === 'failed') return { kind: 'failed', action: last.action, message: last.result_message ?? 'Harvey refused it.' }
+  if (last.state === 'failed') return { kind: 'failed', action: last.action, message: last.result_message ?? 'Miller refused it.' }
   return { kind: 'applied', action: last.action }
 }
 

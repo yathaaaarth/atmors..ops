@@ -50,7 +50,7 @@ export function MeetingCard({ m, timeZone, people, showOutcome = false }: {
           {m.invitee_email && <p className="break-all text-sm text-ink-soft">{m.invitee_email}</p>}
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {harvey ? <Pill tone="success">Booked by Harvey</Pill> : <Pill tone="neutral">Outside Harvey</Pill>}
+          {harvey ? <Pill tone="success">Booked by Miller</Pill> : <Pill tone="neutral">Outside Miller</Pill>}
           {cancelled && <Pill tone="danger">Cancelled</Pill>}
           {m.rescheduled && <Pill tone="info">Rescheduled</Pill>}
           {m.outcome === 'held' && <Pill tone="success">Held</Pill>}
@@ -59,7 +59,7 @@ export function MeetingCard({ m, timeZone, people, showOutcome = false }: {
       </div>
       {person && (
         <p className="mt-2 text-sm">
-          Harvey lead: <Link className="link" href={`/leads/people?open=${person.id}`}>{[person.first_name, person.last_name].filter(Boolean).join(' ') || 'Open lead'}</Link>
+          Miller lead: <Link className="link" href={`/leads/people?open=${person.id}`}>{[person.first_name, person.last_name].filter(Boolean).join(' ') || 'Open lead'}</Link>
           {person.title && <span className="text-ink-soft">, {person.title}</span>}
         </p>
       )}

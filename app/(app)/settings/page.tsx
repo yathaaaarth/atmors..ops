@@ -108,7 +108,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         {ctx.role === 'admin' && (
           <section id="calendly" className="card scroll-mt-24" aria-labelledby="calendly-h">
             <h2 id="calendly-h" className="h2 mb-1">Calendly</h2>
-            <p className="muted mb-3">Bookings on your Calendly appear in Meetings automatically (any Calendly plan). Harvey&apos;s are tagged “Booked by Harvey”.</p>
+            <p className="muted mb-3">Bookings on your Calendly appear in Meetings automatically (any Calendly plan). Miller&apos;s are tagged “Booked by Miller”.</p>
             <CalendlyConnect connected={calendly ? {
               account: calendly.account_name,
               hint: calendly.token_hint,
@@ -120,8 +120,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         )}
         {ctx.role === 'admin' && (syncKey || platformAdmin) && (
           <section id="harvey" className="card scroll-mt-24" aria-labelledby="harvey-h">
-            <h2 id="harvey-h" className="h2 mb-1">Harvey</h2>
-            <p className="muted mb-3">Harvey, the cold-email agent, runs on the founder&apos;s laptop. A sync script there sends its leads to the Leads page and picks up your approvals. It signs in with this key.</p>
+            <h2 id="harvey-h" className="h2 mb-1">Miller</h2>
+            <p className="muted mb-3">Miller, the cold-email agent, runs on the founder&apos;s laptop. A sync script there sends its leads to the Leads page and picks up your approvals. It signs in with this key.</p>
             <HarveySyncKey active={syncKey ? {
               hint: syncKey.key_hint,
               created: formatDateTime(syncKey.created_at, ctx.organization.timezone),

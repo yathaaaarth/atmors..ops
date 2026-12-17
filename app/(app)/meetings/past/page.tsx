@@ -25,8 +25,8 @@ export default async function PastMeetings() {
   return (
     <>
       <p className="muted mb-3">
-        Last 90 days: {live.length} meetings · Harvey {live.filter(isHarvey).length} ({rate(live.filter(isHarvey))}) ·
-        outside Harvey {live.filter((m) => !isHarvey(m)).length} ({rate(live.filter((m) => !isHarvey(m)))})
+        Last 90 days: {live.length} meetings · Miller {live.filter(isHarvey).length} ({rate(live.filter(isHarvey))}) ·
+        outside Miller {live.filter((m) => !isHarvey(m)).length} ({rate(live.filter((m) => !isHarvey(m)))})
       </p>
       <div className="space-y-5">
         {[...byDay(all, tz).entries()].map(([d, ms]) => (
