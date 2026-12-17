@@ -258,7 +258,7 @@ declare v_state public.scout_state;
 begin
   if not app.can_review(p_organization_id) then perform app.fail('OT403', 'admins and reviewers only'); end if;
   select * into v_state from public.scout_state where organization_id = p_organization_id for update;
-  if not found then perform app.fail('OT404', 'the Scout laptop has not connected yet'); end if;
+  if not found then perform app.fail('OT404', 'the Reed laptop has not connected yet'); end if;
   if v_state.run_requested_at is null or v_state.run_requested_at < now() - interval '10 seconds' then
     update public.scout_state set run_requested_at = now() where organization_id = p_organization_id returning * into v_state;
   end if;

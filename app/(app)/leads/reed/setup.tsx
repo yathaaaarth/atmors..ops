@@ -29,7 +29,7 @@ export function ScoutSetup({ isAdmin, active, open }: { isAdmin: boolean; active
       <summary className="cursor-pointer font-semibold">Laptop setup</summary>
       <div className="mt-3 space-y-4 text-sm">
         <p className="text-ink-soft">
-          Scout reads Reddit and X from a laptop, through <a className="link" href="https://github.com/Panniantong/Agent-Reach" target="_blank" rel="noopener noreferrer">Agent Reach</a>,
+          Reed reads Reddit and X from a laptop, through <a className="link" href="https://github.com/Panniantong/Agent-Reach" target="_blank" rel="noopener noreferrer">Agent Reach</a>,
           logged in with <strong className="text-ink">spare accounts</strong>, never your main ones. OPS itself never logs in to Reddit or X, and nothing is ever posted or sent from there.
         </p>
         {isAdmin && (
@@ -38,7 +38,7 @@ export function ScoutSetup({ isAdmin, active, open }: { isAdmin: boolean; active
               <div className="rounded-lg border border-warn-line bg-warn-soft p-3">
                 <p className="font-medium text-warn">Copy this key now. It won&apos;t be shown again.</p>
                 <div className="mt-2 flex gap-2">
-                  <input readOnly value={key} aria-label="Scout key" className="input font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
+                  <input readOnly value={key} aria-label="Reed key" className="input font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
                   <button type="button" className="btn-secondary shrink-0" onClick={async () => {
                     try { await navigator.clipboard.writeText(key); setCopied(true) } catch { toast('Copy failed: select the key and copy it by hand.', 'error') }
                   }}>{copied ? 'Copied' : 'Copy'}</button>
@@ -52,20 +52,20 @@ export function ScoutSetup({ isAdmin, active, open }: { isAdmin: boolean; active
             )}
             <div className="flex flex-wrap gap-2">
               {active ? (
-                <ActionDialog trigger="Replace key" title="Replace the Scout key?" description="The current key stops working at once. Update .env.local on the laptop with the new one."
+                <ActionDialog trigger="Replace key" title="Replace the Reed key?" description="The current key stops working at once. Update .env.local on the laptop with the new one."
                   confirmLabel="Replace key" onConfirm={async () => { await create(); return null }} />
               ) : (
                 <button type="button" className="btn-primary btn-sm" disabled={busy} onClick={create}>{busy ? 'Creating…' : 'Create laptop key'}</button>
               )}
               {active && (
-                <ActionDialog trigger="Revoke" triggerClass="btn-ghost btn-sm text-danger" title="Revoke the Scout key?"
-                  description="Scout stops finding new posts until you create a new key. Posts already here stay."
+                <ActionDialog trigger="Revoke" triggerClass="btn-ghost btn-sm text-danger" title="Revoke the Reed key?"
+                  description="Reed stops finding new posts until you create a new key. Posts already here stay."
                   confirmLabel="Revoke key" confirmClass="btn-danger"
                   onConfirm={async () => {
                     const res = await api('/api/leads/scout/key', 'DELETE')
                     if (!res.ok) return res.message
                     setKey(null)
-                    toast('Scout key revoked')
+                    toast('Reed key revoked')
                     refresh()
                     return null
                   }} />

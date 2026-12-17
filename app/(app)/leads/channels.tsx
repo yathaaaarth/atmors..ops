@@ -9,11 +9,11 @@ import { usePathname } from 'next/navigation'
 export function ChannelSwitch({ harvey, lincoln, scout }: { harvey: number | null; lincoln: number; scout: number }) {
   const path = usePathname()
   const onLincoln = path.startsWith('/leads/linkedin')
-  const onScout = path.startsWith('/leads/scout')
+  const onScout = path.startsWith('/leads/reed')
   const items = [
     ...(harvey === null ? [] : [{ href: '/leads', name: 'Miller', what: 'Cold email', icon: '✉', waiting: harvey, active: !onLincoln && !onScout }]),
     { href: '/leads/linkedin', name: 'Lincoln', what: 'LinkedIn', icon: 'in', waiting: lincoln, active: onLincoln },
-    { href: '/leads/scout', name: 'Scout', what: 'Reddit · X', icon: '⌕', waiting: scout, active: onScout, unit: 'new' },
+    { href: '/leads/reed', name: 'Reed', what: 'Reddit · X', icon: '⌕', waiting: scout, active: onScout, unit: 'new' },
   ]
   return (
     <nav aria-label="Lead channels" className={`grid gap-2 sm:gap-3 ${items.length === 3 ? 'grid-cols-3 sm:max-w-3xl' : 'grid-cols-2 sm:max-w-xl'}`}>

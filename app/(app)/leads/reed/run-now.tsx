@@ -19,7 +19,7 @@ export function ScoutRunNow({ lastRunAt }: { lastRunAt: string | null }) {
   useEffect(() => {
     if (waitingSince !== null && lastRunAt && lastRunAt !== lastSeen.current) {
       setWaitingSince(null)
-      toast('Scout finished a run')
+      toast('Reed finished a run')
     }
     lastSeen.current = lastRunAt
   }, [lastRunAt, waitingSince])
@@ -29,7 +29,7 @@ export function ScoutRunNow({ lastRunAt }: { lastRunAt: string | null }) {
     const id = setInterval(() => {
       if (Date.now() - waitingSince > GIVE_UP_MS) {
         setWaitingSince(null)
-        toast('The Scout laptop didn’t finish a run in 5 minutes. It may be asleep or offline, or still working through many searches.', 'error')
+        toast('The Reed laptop didn’t finish a run in 5 minutes. It may be asleep or offline, or still working through many searches.', 'error')
       } else refresh()
     }, CHECK_MS)
     return () => clearInterval(id)

@@ -2,5 +2,5 @@
 import { redirect } from 'next/navigation'
 
 export default function ScoutPage() {
-  redirect('/leads/scout/reddit')
+  redirect('/leads/reed/reddit')
 }

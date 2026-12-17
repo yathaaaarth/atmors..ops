@@ -1,10 +1,10 @@
-# Scout: leads from Reddit and X
+# Reed: leads from Reddit and X
 
-Leads → **Scout** finds people asking for help on Reddit and X ("looking for a video editor", "can anyone recommend an agency"). Gemini scores each post against what your company sells and drafts a first message. A person then reaches out by hand. The **LinkedIn** tab is a placeholder for later. LinkedIn outreach today is Lincoln.
+Leads → **Reed** finds people asking for help on Reddit and X ("looking for a video editor", "can anyone recommend an agency"). Gemini scores each post against what your company sells and drafts a first message. A person then reaches out by hand. The **LinkedIn** tab is a placeholder for later. LinkedIn outreach today is Lincoln.
 
 ```
 laptop: Agent Reach (spare accounts) ─▶ scripts/scout.mjs ──anon key + SCOUT_KEY──▶ scout_pull / scout_push / scout_poll
-OPS:    Leads → Scout → Reddit / X  ──session──▶ searches, statuses, Gemini scores (/api/leads/scout/score)
+OPS:    Leads → Reed → Reddit / X  ──session──▶ searches, statuses, Gemini scores (/api/leads/scout/score)
 ```
 
 - OPS never logs in to Reddit or X and never scrapes from the server. The laptop does the reading with its own logins.
@@ -22,7 +22,7 @@ OPS:    Leads → Scout → Reddit / X  ──session──▶ searches, statuse
    Don't install `agent-reach` from PyPI: that package is a different project.
 2. Turn on the sources: `agent-reach add reddit` and `agent-reach add twitter`.
 3. Log in with **spare accounts**, never the business's main ones: `agent-reach login reddit`, `agent-reach login twitter`. Check with `agent-reach doctor --text`.
-4. In OPS → Leads → Scout → Laptop setup, an admin creates the **laptop key**.
+4. In OPS → Leads → Reed → Laptop setup, an admin creates the **laptop key**.
 5. In this repo's `.env.local` on the laptop:
    ```
    NEXT_PUBLIC_SUPABASE_URL=...
@@ -35,7 +35,7 @@ Options (env): `SCOUT_INTERVAL` minutes between runs (default 60, min 15), `SCOU
 
 ## Using it
 
-- **What Scout looks for**: keyword searches (Reddit and X) and subreddits to watch (Reddit). Write searches the way a buyer asks.
+- **What Reed looks for**: keyword searches (Reddit and X) and subreddits to watch (Reddit). Write searches the way a buyer asks.
 - **Run now** asks the laptop for a run, which it picks up within 30 s.
 - Gemini (3.6 Flash, one AI action per 8 posts, feature `scout`) scores new posts while the page is open. It gives each post a fit score (70+ hot, 40–69 maybe, under 40 low), what they need, why, and a first message. Your own edit of a message is never overwritten.
 - Work the posts: **New → Saved → Contacted → Replied → Won**, or **Skipped**. "Copy & message" copies the message and opens Reddit's message page or the X profile.

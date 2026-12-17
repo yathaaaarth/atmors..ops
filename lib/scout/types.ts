@@ -93,7 +93,7 @@ export function ago(iso: string | null, now: number): string {
 
 /** Has the laptop run recently enough? (Runs hourly by default.) */
 export function scoutHealth(lastRunAt: string | null, now: number): { tone: 'success' | 'warn' | 'danger'; label: string } {
-  if (!lastRunAt) return { tone: 'danger', label: 'The Scout laptop hasn’t connected yet' }
+  if (!lastRunAt) return { tone: 'danger', label: 'The Reed laptop hasn’t connected yet' }
   const mins = (now - new Date(lastRunAt).getTime()) / 60000
   const when = mins < 1 ? 'just now' : mins < 60 ? `${Math.round(mins)} min ago` : mins < 48 * 60 ? `${Math.round(mins / 60)} h ago` : `${Math.round(mins / 1440)} days ago`
   if (mins <= 150) return { tone: 'success', label: `Last run ${when}` }

@@ -6,7 +6,7 @@ import { loadCompany } from '@/lib/company/load'
 import { createClient } from '@/lib/supabase/server'
 import { ScoutBoard } from '../board'
 
-export const metadata: Metadata = { title: 'Scout · X' }
+export const metadata: Metadata = { title: 'Reed · X' }
 
 export default async function ScoutXPage() {
   const ctx = await requireContext(['admin', 'reviewer'])

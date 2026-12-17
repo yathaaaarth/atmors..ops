@@ -3,7 +3,7 @@
 import type { Metadata } from 'next'
 import { EmptyState } from '@/components/ui/states'
 
-export const metadata: Metadata = { title: 'Scout · LinkedIn' }
+export const metadata: Metadata = { title: 'Reed · LinkedIn' }
 
 export default function ScoutLinkedinPage() {
   return (

@@ -41,7 +41,7 @@ function checkConfig() {
   const problems = []
   if (!/^https:\/\/[^\s/]+/.test(SUPABASE_URL) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(SUPABASE_URL)) problems.push('NEXT_PUBLIC_SUPABASE_URL must be the https:// project URL')
   if (!ANON_KEY) problems.push('NEXT_PUBLIC_SUPABASE_ANON_KEY is missing')
-  if (!/^ssk_[0-9a-f]{64}$/.test(SCOUT_KEY)) problems.push('SCOUT_KEY is missing or malformed (create one in OPS → Leads → Scout → Laptop setup)')
+  if (!/^ssk_[0-9a-f]{64}$/.test(SCOUT_KEY)) problems.push('SCOUT_KEY is missing or malformed (create one in OPS → Leads → Reed → Laptop setup)')
   if (problems.length) throw new Fatal(problems.join('\n  - '))
 }
 
@@ -54,7 +54,7 @@ async function rpc(name, body) {
   try { json = text ? JSON.parse(text) : null } catch { /* below */ }
   if (!res.ok) {
     const code = json?.code ?? res.status
-    if (code === 'OT401') throw new Fatal('OPS refused the scout key (revoked or wrong). Create a new one in OPS → Leads → Scout.')
+    if (code === 'OT401') throw new Fatal('OPS refused the scout key (revoked or wrong). Create a new one in OPS → Leads → Reed.')
     throw new Error(`${name} failed (${code}${json?.message ? `: ${String(json.message).slice(0, 160)}` : ''})`)
   }
   return json
@@ -84,7 +84,7 @@ async function runOnce() {
   const { searches } = await rpc('scout_pull', { p_key: SCOUT_KEY })
   const runner = await runnerInfo()
   if (!searches.length) {
-    log('No searches set up yet. Add some in OPS → Leads → Scout.')
+    log('No searches set up yet. Add some in OPS → Leads → Reed.')
     if (!DRY) await rpc('scout_push', { p_key: SCOUT_KEY, p_payload: { runner, results: [] } })
     return
   }

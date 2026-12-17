@@ -6,7 +6,7 @@ import { loadCompany } from '@/lib/company/load'
 import { createClient } from '@/lib/supabase/server'
 import { ScoutBoard } from '../board'
 
-export const metadata: Metadata = { title: 'Scout · reddit' }
+export const metadata: Metadata = { title: 'Reed · Reddit' }
 
 export default async function ScoutRedditPage() {
   const ctx = await requireContext(['admin', 'reviewer'])

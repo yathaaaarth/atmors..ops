@@ -6,12 +6,12 @@ import { usePathname } from 'next/navigation'
 export function ScoutTabs({ counts }: { counts: { reddit: number; x: number } }) {
   const path = usePathname()
   const tabs = [
-    { href: '/leads/scout/reddit', label: 'Reddit', n: counts.reddit },
-    { href: '/leads/scout/x', label: 'X', n: counts.x },
-    { href: '/leads/scout/linkedin', label: 'LinkedIn', n: 0, later: true },
+    { href: '/leads/reed/reddit', label: 'Reddit', n: counts.reddit },
+    { href: '/leads/reed/x', label: 'X', n: counts.x },
+    { href: '/leads/reed/linkedin', label: 'LinkedIn', n: 0, later: true },
   ]
   return (
-    <nav aria-label="Scout sources" className="-mx-1 flex gap-1 overflow-x-auto border-b border-line px-1">
+    <nav aria-label="Reed sources" className="-mx-1 flex gap-1 overflow-x-auto border-b border-line px-1">
       {tabs.map((t) => {
         const active = path.startsWith(t.href)
         return (

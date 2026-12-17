@@ -49,7 +49,7 @@ export function Searches({ platform, searches, open }: { platform: ScoutPlatform
   return (
     <details className="card" open={open}>
       <summary className="cursor-pointer">
-        <span className="font-semibold">What Scout looks for</span>
+        <span className="font-semibold">What Reed looks for</span>
         <span className="muted ml-2">{active} active {active === 1 ? 'search' : 'searches'}</span>
       </summary>
       <div className="mt-3 space-y-4">
@@ -67,7 +67,7 @@ export function Searches({ platform, searches, open }: { platform: ScoutPlatform
         </form>
         <p className="hint">
           {kind === 'subreddit'
-            ? 'Scout reads the newest posts there and Gemini picks out the ones asking for help.'
+            ? 'Reed reads the newest posts there and Gemini picks out the ones asking for help.'
             : 'Write it the way a buyer would ask: “looking for…”, “need someone to…”, “can anyone recommend…”.' + (platform === 'x' ? ' Quotes keep the words together.' : '')}
         </p>
         {ideas.some((q) => !has(q)) && (

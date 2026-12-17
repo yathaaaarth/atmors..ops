@@ -24,7 +24,7 @@ export const POST = route({ limit: 30 }, async ({ supabase }) => {
 
   const profile = await loadCompany(supabase, org)
   if (!profile.knowledge.trim()) {
-    throw new ApiError(409, 'conflict', 'Scout needs to know what your company sells. An admin adds it in Settings → Company profile.')
+    throw new ApiError(409, 'conflict', 'Reed needs to know what your company sells. An admin adds it in Settings → Company profile.')
   }
   const ai = await takeAi(supabase, org, 'scout')
   const r = await scoreBatch(batch, { ...profile, ai })
