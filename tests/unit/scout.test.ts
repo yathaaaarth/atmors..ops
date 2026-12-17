@@ -49,6 +49,20 @@ describe('parsing Agent Reach output', () => {
     expect(t.posted_at).toBe('2026-12-17T10:00:00.000Z')
   })
 
+  it('reads real Agent Reach 1.6.2 X output (items at the top level)', () => {
+    const out = JSON.stringify({ schema_version: 1, ok: true, channel: 'twitter', action: 'search', backend: 'opencli', items: [{
+      title: null, url: 'https://x.com/i/status/2133476579863056502', author: 'Gypsytravellz', published_at: 'Thu Dec 17 08:17:09 +0000 2026',
+      text: 'Looking for a Video editor. DM If interested', raw: { id: '2133476579863056502', author: 'Gypsytravellz', text: 'Looking for a Video editor. DM If interested',
+        created_at: 'Thu Dec 17 08:17:09 +0000 2026', likes: 27, retweets: 0, replies: 36, views: '1701', url: 'https://x.com/i/status/2133476579863056502' } }],
+      meta: {}, error: null })
+    const env = parseEnvelope(out)
+    expect(env.ok).toBe(true)
+    expect(normalize(env.items[0], 'x')).toEqual({
+      external_id: '2133476579863056502', url: 'https://x.com/i/status/2133476579863056502', author: 'Gypsytravellz', community: '', title: '',
+      body: 'Looking for a Video editor. DM If interested', posted_at: '2026-12-17T08:17:09.000Z', engagement: { likes: 27, reposts: 0, comments: 36 },
+    })
+  })
+
   it('drops empty items and never keeps foreign links', () => {
     expect(normalize({ author: 'x' }, 'reddit')).toBeNull()
     const p = normalize({ title: 'hello', url: 'https://evil.test/r/a' }, 'reddit')
