@@ -271,6 +271,21 @@ export const linkedinStepSchema = z.object({ step: z.enum(['request', 'unrequest
 export const linkedinBulkStepSchema = z.object({ step: z.enum(['request', 'accept']), ids: z.array(uuid).min(1, 'Pick at least one person').max(100) })
 export const linkedinSendSchema = z.object({ body: z.string().trim().min(1, 'The message is empty').max(4000) })
 export const linkedinDraftSchema = z.object({ draft: z.string().trim().min(1, 'The message is empty').max(2000) })
+// Scout (Reddit / X lead finding).  Tags: LEADS SEC-INPUT
+export const scoutSearchSchema = z.object({
+  platform: z.enum(['reddit', 'x']),
+  kind: z.enum(['search', 'subreddit']).default('search'),
+  query: z.string().trim().min(2, 'Type at least 2 characters').max(200),
+}).refine((v) => v.kind === 'search' || v.platform === 'reddit', { message: 'Subreddits are Reddit only', path: ['kind'] })
+export const scoutSearchActiveSchema = z.object({ active: z.boolean() })
+export const scoutStatusSchema = z.object({
+  ids: z.array(uuid).min(1, 'Pick at least one post').max(500),
+  status: z.enum(['new', 'saved', 'contacted', 'replied', 'won', 'skipped']),
+})
+export const scoutLeadSchema = z.object({
+  message: z.string().max(2000).optional(),
+  note: z.string().max(2000).optional(),
+}).refine((v) => v.message !== undefined || v.note !== undefined, { message: 'Nothing to save' })
 // "Paste from Sales Navigator": the copied page, then the people picked from it.
 export const linkedinPasteReadSchema = z.object({ text: z.string().trim().min(200, 'That paste is too short to be a Sales Navigator page').max(50_000) })
 export const linkedinPasteAddSchema = z.object({

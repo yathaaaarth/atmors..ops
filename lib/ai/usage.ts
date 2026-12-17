@@ -9,7 +9,7 @@ import { ApiError } from '@/lib/api/errors'
 import { createAdminClient } from '@/lib/supabase/admin'
 import type { AiRoute } from '@/lib/linkedin/ai'
 
-export type AiFeature = 'lincoln' | 'content' | 'audit'
+export type AiFeature = 'lincoln' | 'content' | 'audit' | 'scout'
 export type AiTake = { route: AiRoute; refund: () => Promise<void>; used: number; limit: number | null }
 
 type Taken = { event_id: string; route: 'house' | 'shared' | 'own'; used: number; limit: number | null }
