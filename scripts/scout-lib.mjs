@@ -13,7 +13,8 @@ export function commandFor(search, limit = DEFAULT_LIMIT) {
   const n = String(Math.max(1, Math.min(50, Number(limit) || DEFAULT_LIMIT)))
   if (search.platform === 'reddit' && search.kind === 'subreddit') return ['reddit', 'subreddit', search.query, '--limit', n]
   if (search.platform === 'reddit') return ['reddit', 'search', search.query, '--limit', n]
-  if (search.platform === 'x') return ['twitter', 'search', search.query, '--limit', n]
+  // X search through Agent Reach finds nothing for "quoted phrases": search the words.
+  if (search.platform === 'x') return ['twitter', 'search', search.query.replace(/["“”]/g, ' ').replace(/\s+/g, ' ').trim(), '--limit', n]
   throw new Error(`unknown search ${search.platform}/${search.kind}`)
 }
 
@@ -29,6 +30,8 @@ export function parseEnvelope(stdout) {
   if (!env || typeof env !== 'object') return { ok: false, items: [], error: 'Agent Reach printed something that isn’t JSON' }
   if (env.ok === false) {
     const e = env.error ?? {}
+    // "Finished but returned no items" just means nothing matched: not a failure.
+    if (typeof e.message === 'string' && /returned no items/i.test(e.message)) return { ok: true, items: [], error: null }
     const msg = [e.code, e.message, e.hint].filter((x) => typeof x === 'string' && x).join(': ')
     return { ok: false, items: [], error: (msg || 'Agent Reach reported an error').slice(0, 300) }
   }

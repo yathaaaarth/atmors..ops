@@ -10,10 +10,10 @@ import { ago, type ScoutPlatform, type ScoutSearch } from '@/lib/scout/types'
 
 const IDEAS: Record<ScoutPlatform, { search: string[]; subreddit?: string[] }> = {
   reddit: {
-    search: ['looking for a video editor', 'need help with content', 'recommend a marketing agency', 'hire someone for social media'],
-    subreddit: ['smallbusiness', 'Entrepreneur', 'startups', 'forhire', 'SaaS', 'ecommerce'],
+    search: ['LinkedIn ghostwriter', 'help with LinkedIn posts', 'grow on LinkedIn', 'personal branding agency'],
+    subreddit: ['linkedin', 'Entrepreneur', 'startups', 'smallbusiness', 'consulting', 'SaaS'],
   },
-  x: { search: ['"looking for a video editor"', '"need a designer"', '"anyone know a good" agency', '"recommend a" marketing agency'] },
+  x: { search: ['LinkedIn ghostwriter', 'hiring LinkedIn ghostwriter', 'need help with LinkedIn', 'grow on LinkedIn', 'personal branding agency'] },
 }
 
 export function Searches({ platform, searches, open }: { platform: ScoutPlatform; searches: ScoutSearch[]; open: boolean }) {
@@ -62,13 +62,13 @@ export function Searches({ platform, searches, open }: { platform: ScoutPlatform
           )}
           <input className="input" value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)}
             aria-label={kind === 'subreddit' ? 'Subreddit name' : 'Search words'}
-            placeholder={kind === 'subreddit' ? 'smallbusiness (without r/)' : platform === 'x' ? '"looking for a video editor"' : 'looking for a video editor'} />
+            placeholder={kind === 'subreddit' ? 'smallbusiness (without r/)' : 'hiring LinkedIn ghostwriter'} />
           <button type="submit" className="btn-primary shrink-0" disabled={busy === 'add' || query.trim().length < 2}>{busy === 'add' ? 'Adding…' : 'Add'}</button>
         </form>
         <p className="hint">
           {kind === 'subreddit'
             ? 'Reed reads the newest posts there and Gemini picks out the ones asking for help.'
-            : 'Write it the way a buyer would ask: “looking for…”, “need someone to…”, “can anyone recommend…”.' + (platform === 'x' ? ' Quotes keep the words together.' : '')}
+            : 'A few plain words the way a buyer would write them, like “hiring LinkedIn ghostwriter”. One search per box; no quotes needed.'}
         </p>
         {ideas.some((q) => !has(q)) && (
           <div className="flex flex-wrap items-center gap-1.5">

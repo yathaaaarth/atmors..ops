@@ -15,6 +15,7 @@ describe('Agent Reach commands', () => {
       .toEqual(['reddit', 'search', 'need a "video" editor; rm -rf', '--limit', '10'])
     expect(commandFor({ platform: 'reddit', kind: 'subreddit', query: 'smallbusiness' })).toEqual(['reddit', 'subreddit', 'smallbusiness', '--limit', '20'])
     expect(commandFor({ platform: 'x', kind: 'search', query: 'q' }, 999)).toEqual(['twitter', 'search', 'q', '--limit', '50'])
+    expect(commandFor({ platform: 'x', kind: 'search', query: '"LinkedIn ghostwriter"  “hiring”' })[2]).toBe('LinkedIn ghostwriter hiring')
   })
 })
 
@@ -25,6 +26,7 @@ describe('parsing Agent Reach output', () => {
       .toMatchObject({ ok: false, error: 'login_required: Log in: agent-reach login reddit' })
     expect(parseEnvelope('warming up\n{"ok":true,"result":[{"title":"a"}]}').items).toEqual([{ title: 'a' }])
     expect(parseEnvelope('Traceback...').ok).toBe(false)
+    expect(parseEnvelope('{"ok":false,"items":[],"error":{"code":"UPSTREAM_BROKEN","message":"OpenCLI finished but returned no items"}}')).toEqual({ ok: true, items: [], error: null })
   })
 
   it('finds the list wherever it is', () => {
