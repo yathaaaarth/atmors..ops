@@ -4,6 +4,7 @@
 // others get an empty list.  Tags: OUTREACH LEADS
 import 'server-only'
 import { createClient } from '@/lib/supabase/server'
+import { fetchAll } from '@/lib/supabase/paged'
 import { addDays, zonedLocalToUtc } from '@/lib/dates'
 
 export type DayAction = 'requests' | 'accepted' | 'dms' | 'followups' | 'replies'
@@ -27,10 +28,10 @@ export async function loadLincolnDay(orgId: string, date: string, timeZone: stri
   const supabase = await createClient()
   const cols = 'id, name, outreach_id, tried_ids, attempt, requested_at, accepted_at'
   const [req, acc, msgs] = await Promise.all([
-    supabase.from('linkedin_leads').select(cols).eq('organization_id', orgId).gte('requested_at', from).lt('requested_at', to).limit(5000).returns<LeadRow[]>(),
-    supabase.from('linkedin_leads').select(cols).eq('organization_id', orgId).gte('accepted_at', from).lt('accepted_at', to).limit(5000).returns<LeadRow[]>(),
-    supabase.from('linkedin_messages').select('direction, kind, attempt, lead:linkedin_leads(name, outreach_id, tried_ids, attempt)')
-      .eq('organization_id', orgId).gte('created_at', from).lt('created_at', to).limit(10000).returns<MsgRow[]>(),
+    fetchAll((a, b) => supabase.from('linkedin_leads').select(cols).eq('organization_id', orgId).gte('requested_at', from).lt('requested_at', to).order('id').range(a, b).returns<LeadRow[]>(), 20_000),
+    fetchAll((a, b) => supabase.from('linkedin_leads').select(cols).eq('organization_id', orgId).gte('accepted_at', from).lt('accepted_at', to).order('id').range(a, b).returns<LeadRow[]>(), 20_000),
+    fetchAll((a, b) => supabase.from('linkedin_messages').select('direction, kind, attempt, lead:linkedin_leads(name, outreach_id, tried_ids, attempt)')
+      .eq('organization_id', orgId).gte('created_at', from).lt('created_at', to).order('id').range(a, b).returns<MsgRow[]>(), 40_000),
   ])
   const by = new Map<string, DayPeople>()
   const put = (id: string | null, action: DayAction, name: string) => {
@@ -39,9 +40,9 @@ export async function loadLincolnDay(orgId: string, date: string, timeZone: stri
     const list = by.get(k)![action]
     if (!list.includes(name)) list.push(name)
   }
-  for (const l of req.data ?? []) put(l.outreach_id, 'requests', l.name)
-  for (const l of acc.data ?? []) put(l.outreach_id, 'accepted', l.name)
-  for (const m of msgs.data ?? []) {
+  for (const l of req) put(l.outreach_id, 'requests', l.name)
+  for (const l of acc) put(l.outreach_id, 'accepted', l.name)
+  for (const m of msgs) {
     if (!m.lead) continue
     // A message from an earlier try belongs to the ID that made that try.
     const id = m.attempt === m.lead.attempt ? m.lead.outreach_id : (m.lead.tried_ids[m.attempt - 1] ?? m.lead.outreach_id)
